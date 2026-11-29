@@ -1,5 +1,6 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import clinicWelcome from '../assets/practice-welcome.webp'
+import PracticeContacts from './PracticeContacts'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
@@ -62,7 +63,7 @@ export default function PatientPortal({ section, onNavigate, displayName }: {
           <h2 ref={sectionHeading} tabIndex={-1}>{portalSections.find((item) => item.id === section)?.label}</h2>
           <p>{portalSectionDescriptions[section]}</p>
         </div>}
-        {section === 'home' && <PortalHome onNavigate={navigate} />}
+        {section === 'home' && <><PortalHome onNavigate={navigate} /><PracticeContacts /></>}
         {section === 'health' && <div className="portal-grid">
           <PortalProblemList />
           <PortalMedications />
@@ -79,7 +80,7 @@ export default function PatientPortal({ section, onNavigate, displayName }: {
           <PortalReferrals />
           <ImagingHistory />
         </div>}
-        {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /></div>}
+        {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /><PracticeContacts /></div>}
         {section === 'documents' && <Documents />}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">

@@ -1,0 +1,8 @@
+.practice-contacts { padding: 1rem 1.2rem; margin: 1rem 0; border: 1px solid #c4d4cb; border-radius: 12px; background: #f7faf5; color: #1a4539; }
+.practice-contacts header,.practice-contacts h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.practice-contacts header { justify-content: space-between; gap: .4rem 1rem; }
+.practice-contacts :is(h3,h4) { margin: .2rem 0; }
+.practice-contacts header small { color: #51645c; }
+.practice-contacts > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .9rem; margin-top: .8rem; }
+.practice-contacts a { display: block; width: fit-content; overflow-wrap: anywhere; color: #20584c; line-height: 1.7; text-underline-offset: .16em; }
+.practice-contacts a:focus-visible { outline: 3px solid #167289; outline-offset: 2px; }
