@@ -19,7 +19,7 @@ from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
 from backend.encounter_vitals import SNAPSHOT_FIELDS as VITAL_FIELDS
 from backend.vaccine_seed import seed_vaccination_history
 from backend.models import (
-    FinancialDocument, Allergy, Appointment, AppointmentStatusChange, CareGoal, CareGoalProgress,
+    FinancialDocument, Allergy, Appointment, AppointmentChangeRequest, AppointmentStatusChange, CareGoal, CareGoalProgress,
     Encounter, EncounterMedication, EncounterProblem, EncounterVital, FollowUpTask, ImagingReport, OutsideRecord, LabOrder, LabOrderIndication,
     LabResult, Medication, MedicationIndication, Patient, Problem, Referral, Vital,
 )
@@ -372,6 +372,35 @@ def _reference_documents(session, patient_id, as_of):
             plan="Begin gentle range of motion. Contact orthopedics if pain recurs or hand use fails to improve."))
 
 
+def _seed_appointment_requests(session: Session, as_of: date) -> None:
+    examples = (
+        ("reschedule", 2, time(15, 42)), ("cancel", 2, time(18, 16)),
+        ("reschedule", 1, time(13, 8)), ("cancel", 1, time(21, 27)),
+    )
+    candidates = session.execute(
+        select(Appointment, AppointmentStatusChange)
+        .join(AppointmentStatusChange, AppointmentStatusChange.appointment_id == Appointment.id)
+        .where(Appointment.status == "scheduled", Appointment.scheduled_date >= as_of,
+               AppointmentStatusChange.previous_status.is_(None), AppointmentStatusChange.new_status == "scheduled")
+        .order_by(Appointment.scheduled_date, Appointment.start_time, Appointment.id)
+    )
+    patients, visit_dates = set(), set()
+    for visit, booking in candidates:
+        if visit.patient_id in patients or visit.scheduled_date in visit_dates:
+            continue
+        kind, days_ago, sent_time = examples[len(patients)]
+        sent = datetime.combine(as_of - days_ago * DAY, sent_time, tzinfo=timezone.utc)
+        # Each patient could see the original booking before asking to change it.
+        if booking.changed_at.date() >= sent.date():
+            booking.changed_at = sent - 7 * DAY
+        session.add(AppointmentChangeRequest(appointment_id=visit.id, patient_id=visit.patient_id,
+                                             kind=kind, status="pending", created_at=sent))
+        patients.add(visit.patient_id)
+        visit_dates.add(visit.scheduled_date)
+        if len(patients) == len(examples):
+            break
+
+
 def add_clinic_population(session: Session, *, as_of: date,
                           total: int = POPULATION_SIZE,
                           reference_patients: tuple[Patient, ...] = (),
@@ -669,6 +698,7 @@ def add_clinic_population(session: Session, *, as_of: date,
         session.add(AppointmentStatusChange(appointment_id=appointment.id, previous_status=None,
                                              new_status="scheduled", changed_at=_timestamp(as_of, 7)))
     session.flush()
+    _seed_appointment_requests(session, as_of)
     for order, day, result in orders:
         reported = _timestamp(day + timedelta(days=1))
         session.add(LabResult(lab_order_id=order.id, collected_on=day, result_text=result,
