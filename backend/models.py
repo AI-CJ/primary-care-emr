@@ -821,3 +821,18 @@ class AssistanceApplication(Base):
     decision_note: Mapped[str | None] = mapped_column(String(500))
     award_cents: Mapped[int]
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+
+
+class ClaimEvent(Base):
+    """Staff actions on a simulated claim, in encounter-local sequence."""
+    __tablename__ = "claim_events"
+    __table_args__ = (UniqueConstraint("encounter_id", "sequence", name="uq_claim_sequence"),
+                      UniqueConstraint("encounter_id", "reference", name="uq_claim_request"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    encounter_id: Mapped[int] = mapped_column(ForeignKey("encounters.id"))
+    sequence: Mapped[int]
+    stage: Mapped[str] = mapped_column(String(20))
+    reference: Mapped[str] = mapped_column(String(36))
+    request: Mapped[dict] = mapped_column(JSON)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

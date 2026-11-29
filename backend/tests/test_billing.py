@@ -105,3 +105,33 @@ class PatientAccountsTests(TestCase):
         for path in (base, url):
             for role in (self.patient, self.clinician):
                 self.assertEqual(self.client.get(path, params=params, headers=role).status_code, 403)
+
+    def test_signed_visit_denial_resubmission_and_payer_remittance(self):
+        root = "/admin/billing/claims"
+        case = next(c for c in self.client.get(root, headers=self.admin).json() if c["patient_id"] == 1)
+        path = f"{root}/{case['id']}"
+        def action(revision, stage, **values):
+            return dict(revision=revision, stage=stage, reference=str(uuid4()), **values)
+        def post(data, status):
+            response = self.client.post(path, headers=self.admin, json=data)
+            self.assertEqual(response.status_code, status, response.text)
+        submit = action(0, "submitted", payer="Fictional PPO", amount_cents=18000)
+        for role in (self.patient, self.clinician):
+            self.assertEqual(self.client.get(root, headers=role).status_code, 403)
+            self.assertEqual(self.client.post(path, headers=role, json=submit).status_code, 403)
+        post(submit, 204)
+        post(submit, 204)
+        post({**submit, "amount_cents": 1}, 409)
+        post(action(1, "denied", note="Missing subscriber identifier"), 204)
+        post(action(1, "resubmitted", note="Stale revision"), 409)
+        post(action(2, "resubmitted", note="Corrected subscriber identifier"), 204)
+        self.assertIsNone(self.get_account()["balance_cents"])
+        post(action(3, "settled", payer_cents=20000, adjustment_cents=0, note="Demo EOB"), 422)
+        remit = action(3, "settled", payer_cents=9500, adjustment_cents=4500, note="Demo EOB 12")
+        post(remit, 204)
+        post(remit, 204)
+        account = self.get_account()
+        self.assertEqual((len(account["activity"]), account["balance_cents"]), (3, 4000))
+        case = next(c for c in self.client.get(root, headers=self.admin).json() if c["id"] == case["id"])
+        self.assertEqual([e["operator"] for e in case["history"]], ["admin"] * 4)
+        self.assertEqual(case["history"][1]["note"], "Missing subscriber identifier")

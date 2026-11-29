@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend import lab_desk, chart_documents
 from backend.database import engine
-from backend import billing, billing_reports
+from backend import billing, billing_reports, claim_work
 from backend.dashboard import WorkQueueCounts, read_work_queue_counts
 from backend.icd10_catalog import RELEASE, search_codes
 from backend.clinical_reference import medication_values, reference_search
@@ -1148,6 +1148,19 @@ def apply_for_assistance(data: billing.AssistanceForm, account=Depends(_current_
     with Session(engine) as session, session.begin():
         billing.apply(session, account.patient_id, data)
     return {"status": "pending"}
+
+
+@app.get("/admin/billing/claims")
+def claim_queue(account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return claim_work.worklist(session)
+
+
+@app.post("/admin/billing/claims/{encounter_id}", status_code=204)
+def update_claim(encounter_id: int, data: claim_work.ClaimAction, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        claim_work.record(session, encounter_id, data, account.id)
+    return Response(status_code=204)
 
 
 @app.get("/admin/billing/accounts")
