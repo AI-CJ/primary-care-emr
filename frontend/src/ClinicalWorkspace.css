@@ -645,3 +645,98 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .document-list dt { font-weight: 650; }
 .document-list dd { margin: .2rem 0 .7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .document-list details > button { margin: 0 1rem 1rem; }
+
+/* The workspace shell follows the job selected at sign-in across every destination. */
+.role-workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 100vh; }
+.role-clinician {
+  --workspace-nav: #22374a; --mist: #f1f5f8; --deep-sea: #265672;
+  --pale-aqua: #e5f0f6; --control-border: #778b99; --focus-ring: #135b80;
+  --surface-radius: 6px; --surface-shadow: none; --border: #cbd6de;
+}
+.role-admin {
+  --workspace-nav: #382d46; --mist: #f7f5f8; --deep-sea: #65437a;
+  --pale-aqua: #efe9f3; --control-border: #8e8194; --focus-ring: #72448a;
+  --surface-radius: 10px; --surface-shadow: none; --border: #dcd4df;
+}
+.role-workspace .workspace-content { background: var(--mist); }
+.role-clinician .session-bar { background: #172b3d; border-color: #496579; }
+.role-admin .session-bar { background: #30253c; border-color: #735c81; }
+.role-admin .workspace-nav button .workspace-icon { color: #d2bddc; }
+.role-clinician .workspace-nav button .workspace-icon { color: #b1d2e5; }
+.role-admin .workspace-nav button:hover { background: #51435f; }
+.role-clinician .workspace-nav button:hover { background: #324c62; }
+.role-admin .workspace-nav button[aria-current="page"] { background: #584264; box-shadow: inset 0 0 0 1px #8c7897; }
+.role-clinician .workspace-nav button[aria-current="page"] { background: #34546e; box-shadow: inset 0 0 0 1px #66869b; }
+.role-admin .workspace-nav button[aria-current="page"]::before { background: #e7c4e7; }
+.role-clinician .workspace-nav button[aria-current="page"]::before { background: #a6d8f4; }
+.role-workspace .role-heading { display: flex; gap: .85rem; align-items: center; }
+.role-heading .workspace-eyebrow { margin-bottom: .2rem; }
+.role-heading-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; color: var(--deep-sea); background: var(--pale-aqua); }
+.role-workspace .dashboard-heading { align-items: center; }
+.dashboard-columns { display: grid; gap: clamp(1rem, 2.5vw, 2.5rem); align-items: start; }
+.role-workspace .dashboard-schedule { display: block; background: var(--surface); box-shadow: none; border: 1px solid var(--border); border-top: 3px solid var(--deep-sea); border-radius: var(--surface-radius); color: var(--text); }
+.role-workspace .dashboard-kicker { color: var(--deep-sea); }
+.role-workspace .dashboard-kicker::before { display: none; }
+.role-workspace .dashboard-schedule h2 { color: var(--text); }
+.role-workspace .dashboard-metrics { column-gap: 0; padding-block: 1rem; border-block: 1px solid var(--border); margin: 1.1rem 0; }
+.role-workspace .dashboard-metrics div { border: 0; border-radius: 0; background: transparent; padding: 0 .5rem; }
+.role-workspace .dashboard-metrics div + div { border-left: 1px solid var(--border); }
+.role-workspace .dashboard-metrics div:first-child { padding-left: 0; }
+.role-workspace .dashboard-metrics dt { color: var(--text-muted); }
+.role-workspace .dashboard-metrics dd { color: var(--deep-sea); font-size: 1.65rem; }
+.role-workspace .dashboard-actions button { background: var(--deep-sea); border-color: var(--deep-sea); color: white; }
+.role-workspace .dashboard-actions button + button { color: var(--deep-sea); background: var(--surface); }
+.role-workspace .dashboard-actions button:hover { text-decoration: underline; }
+.role-workspace .dashboard-actions button:focus-visible { outline-color: var(--focus-ring); }
+.role-workspace .dashboard-section-title { margin: 0; font-size: 1.23rem; }
+.role-workspace .dashboard-queue-grid { display: block; margin: .75rem 0 0; border-block: 1px solid var(--border); }
+.role-workspace .dashboard-queue { display: grid; width: 100%; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 0; border-radius: 0; border: 0; box-shadow: none; padding: .6rem .7rem; background: transparent; }
+.role-workspace .dashboard-queue + .dashboard-queue { border-top: 1px solid var(--border); }
+.role-workspace .dashboard-queue:hover, .role-workspace .dashboard-queue:focus-visible { background: var(--pale-aqua); }
+.role-workspace .dashboard-queue .queue-heading { grid-template-columns: 24px minmax(0,1fr); padding: 0; border: 0; }
+.role-workspace .queue-heading > .workspace-icon { display: none; }
+.role-workspace .queue-icon { width: 24px; height: 30px; background: transparent; color: var(--deep-sea); }
+.role-workspace .dashboard-queue strong { grid-row: span 2; font-size: 1.15rem; color: var(--deep-sea); }
+.role-workspace .dashboard-queue > span:last-child { margin-left: 33px; }
+.role-admin .dashboard-schedule { background: linear-gradient(160deg,#f0e8f5,#fff 70%); }
+.role-admin .queue-section { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: clamp(.9rem,1.6vw,1.4rem); }
+.role-admin .dashboard-queue-grid { border-bottom: 0; }
+.role-admin .dashboard-queue strong { background: #eee7f3; border-radius: 7px; padding: .2rem .5rem; }
+.role-clinician .queue-section { padding-block: .35rem; }
+@media (min-width: 1020px) {
+  .dashboard-columns { grid-template-columns: minmax(245px, .85fr) minmax(0, 1.35fr); }
+  .role-admin .dashboard-columns { grid-template-columns: minmax(260px, 1fr) minmax(0, 1.2fr); }
+}
+.role-patient { background: #fcf9f3; --portal-canvas: #fcf9f3; --focus-ring: #235f50; }
+.role-patient .session-bar { background: #fffdf8; border-bottom: 1px solid #d6dfd2; }
+.role-patient .portal-header { border: 0; background: transparent; padding: .5rem 0; box-shadow: none; }
+.role-patient .portal-welcome { display: grid; grid-template-columns: minmax(0,1fr) minmax(135px,27%); align-items: center; gap: 1rem; overflow: hidden; padding: 0 0 0 clamp(1.2rem,3.3vw,3rem); background: #ecf3e8; border: 1px solid #c9d8c5; border-radius: 24px; }
+.role-patient .portal-welcome > div { padding-block: 1.5rem; }
+.role-patient .portal-welcome h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; font-size: clamp(2rem,4vw,3.1rem); letter-spacing: -.04em; }
+.role-patient .portal-welcome p:last-child { max-width: 48ch; }
+.role-patient .portal-welcome .care-illustration { display: block; align-self: end; width: 100%; max-height: 180px; margin: 0; }
+.role-patient .portal-next-visit { background: #fffdfa; border: 1px solid #d4c6ad; border-left: 5px solid #a66c45; color: #423b30; box-shadow: none; }
+.role-patient .portal-next-visit :is(h2,p,.next-visit-date) { color: #473a2d; }
+.role-patient .portal-next-visit button { color: white; background: #2b6555; border: 1px solid #2b6555; }
+.role-patient .portal-next-visit button:focus-visible { outline-color: #1a5849; }
+.role-patient .portal-task { border-color: #d9ddd1; background: #fffefb; border-radius: 15px; box-shadow: none; }
+.role-patient .portal-task:hover { background: #f1f5e9; border-color: #718e75; }
+.role-patient .portal-task-icon { border-radius: 50%; }
+.role-patient .portal-task:nth-child(3n+1) .portal-task-icon { background: #f5e5d9; color: #794a32; }
+.role-patient .portal-task:nth-child(3n) .portal-task-icon { background: #e7eaf4; color: #4c5778; }
+.role-phlebotomist { background: #edf5f3; }
+.role-phlebotomist .session-bar { background: #214943; }
+.role-phlebotomist .lab-desk { min-height: 0; padding-block: clamp(1rem,4vw,3.5rem); }
+.role-phlebotomist .search-panel { max-width: 58rem; border-top: 4px solid #3d7f70; }
+@media (max-width: 540px) {
+  .role-patient .portal-welcome { grid-template-columns: minmax(0,1fr); position: relative; }
+  .role-patient .portal-welcome > div { padding-right: 20%; }
+  .role-patient .portal-welcome .care-illustration { position: absolute; width: 22%; right: 0; bottom: 0; }
+  .role-workspace .dashboard-queue strong.queue-count-unavailable { font-size: .85rem; }
+}
+
+.arrival-list { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: .9rem; }
+.arrival-list h3 { margin: 0; font-size: .96rem; }
+.arrival-list p, .arrival-list ul { margin: .4rem 0 0; font-size: .9rem; color: var(--text-muted); }
+.arrival-list ul { list-style: none; padding: 0; }
+.arrival-list li { display: flex; align-items: baseline; gap: .65rem; padding-block: .25rem; }

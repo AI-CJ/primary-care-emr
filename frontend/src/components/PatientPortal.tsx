@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CareIllustration } from './BrandArtwork'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
@@ -44,10 +45,11 @@ export default function PatientPortal() {
   return (
     <main className="portal-preview patient-workspace">
       <div className="portal-shell">
-        <header className="portal-header">
-          <p className="portal-eyebrow">Patient portal</p>
+        <header className={section === 'home' ? 'portal-header portal-welcome' : 'portal-header'}>
+          <div><p className="portal-eyebrow">Primary care</p>
           <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1>
-          <p>Access your health record and manage your appointments in one place.</p>
+          {section === 'home' && <p>Check your next visit, read a note from your care team or find your latest results.</p>}</div>
+          {section === 'home' && <CareIllustration patient />}
         </header>
         {section !== 'home' && navigation}
         {section !== 'home' && <div className="portal-section-heading">

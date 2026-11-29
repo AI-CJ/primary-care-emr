@@ -71,11 +71,18 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
   const entries = schedule.status === 'ready' ? schedule.data : []
   const scheduled = entries.filter(entry => entry.appointment.status === 'scheduled').length
   const checkedIn = entries.filter(entry => entry.appointment.status === 'checked_in').length
+  const arrivals = entries.filter(entry => entry.appointment.status === 'checked_in')
+  const priority: QueueId[] = isAdmin
+    ? ['requests', 'labs', 'referrals', 'followups', 'results', 'goals']
+    : ['results', 'labs', 'followups', 'referrals', 'goals', 'requests']
+  const orderedQueues = [...queues].sort((a, b) => priority.indexOf(a.id) - priority.indexOf(b.id))
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
-      <div><p className="workspace-eyebrow">Clinical operations</p><h1>Dashboard</h1><p className="workspace-description">Today's schedule and outstanding work across the clinic.</p></div>
+      <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
+        <div><p className="workspace-eyebrow">{isAdmin ? 'Practice administration' : 'Care team workspace'}</p><h1>Dashboard</h1></div></div>
       <button type="button" className="secondary-action-button" onClick={refresh}>Refresh dashboard</button>
     </header>
+    <div className="dashboard-columns">
     <section className="dashboard-schedule" aria-labelledby="dashboard-schedule-title">
       <div><p className="dashboard-kicker"><WorkspaceIcon name="calendar" size={17} /> {formatPortalDate(day)}</p><h2 id="dashboard-schedule-title">Today's schedule</h2>
         {schedule.status === 'loading' && <p role="status">Loading schedule…</p>}
@@ -88,18 +95,25 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
       </div>
       <div className="dashboard-actions"><button type="button" onClick={() => onNavigate('schedule')}>Open clinic schedule <span aria-hidden="true">→</span></button>
         <button type="button" onClick={() => onNavigate('patients')}>Find a patient <span aria-hidden="true">→</span></button></div>
+      {!isAdmin && schedule.status === 'ready' && <section className="arrival-list" aria-label="Patients ready to be seen">
+        <h3>Ready to be seen</h3>
+        {arrivals.length ? <ul>{arrivals.map(({ appointment, patient }) => <li key={appointment.id}>
+          <time dateTime={appointment.start_time}>{appointment.start_time.slice(0, 5)}</time>
+          {patient.preferred_name || patient.first_name} {patient.last_name}</li>)}</ul> : <p>No patients are currently checked in.</p>}
+      </section>}
     </section>
-    <h2 className="dashboard-section-title">Work queues</h2>
-    <p className="workspace-description">Select a queue to review its records and take action.</p>
+    <section className="queue-section" aria-labelledby="work-queues-title">
+    <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
     {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
     <div className="dashboard-queue-grid">
-      {queues.map(queue => {
+      {orderedQueues.map(queue => {
         return <button className="dashboard-queue" key={queue.id} type="button" onClick={() => onNavigate(queue.id)}>
           <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(queue.id)} size={22} /></span><span>{!isAdmin && queue.id === 'labs' ? 'Urgent labs' : queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
           <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[queue.id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
           <span>{counts.status === 'error' ? 'Open queue to review its records' : !isAdmin && queue.id === 'labs' ? 'Review flagged outstanding requests' : queue.description}</span>
         </button>
       })}
+    </div></section>
     </div>
   </main>
 }

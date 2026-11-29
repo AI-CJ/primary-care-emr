@@ -20,7 +20,7 @@ export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNav
   const visible = groups.filter((group) => isAdmin || group.label !== 'Administration')
   return (
     <aside className="workspace-sidebar">
-      <div className="workspace-sidebar-heading">Workspace</div>
+      <div className="workspace-sidebar-heading">{isAdmin ? 'Practice support' : 'Care team'}</div>
       <nav className="workspace-nav" aria-label="Staff workspace">
         {visible.map((group) => (
           <div className="workspace-nav-group" key={group.label}>

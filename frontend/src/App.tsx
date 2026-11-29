@@ -885,10 +885,13 @@ function App() {
     )
   }
 
+  const role = account.account_type === 'patient' ? 'patient' : account.staff_role
+  const workspaceName = role === 'admin' ? 'Practice administration' : role === 'phlebotomist' ? 'Laboratory' :
+    role === 'patient' ? 'Patient portal' : 'Clinical workspace'
   return (
-    <>
+    <div className={`role-workspace role-${role}`}>
       <header className={`session-bar ${account.account_type === 'patient' ? 'patient-session-bar' : ''}`}>
-        <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{account.account_type === 'patient' ? 'Patient portal' : 'Clinical workspace'}</span></div>
+        <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{workspaceName}</span></div>
         <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : account.staff_role === 'phlebotomist' ? 'Phlebotomist' : 'Clinician'}</span></div>
         <button type="button" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
@@ -899,7 +902,7 @@ function App() {
         : account.staff_role === 'phlebotomist'
           ? <ScreenBoundary resetKey="lab-desk" onReady={focusRevealedPage}><LabDesk /></ScreenBoundary>
         : <StaffApp isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
-    </>
+    </div>
   )
 }
 

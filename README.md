@@ -56,7 +56,7 @@ Reference imports record source provenance and version identifiers. The medicati
 
 ## Design and accessibility
 
-The clinical and patient interfaces use a shared gunmetal, emerald and sea-glass palette with restrained terracotta accents and original inline SVG brand artwork. The clinical workspace favors efficient navigation and information density; the patient portal favors readability and explicit task labels. Responsive controls, keyboard focus, accessibility-tree checks, sampled contrast and narrow-screen reflow are part of verification. See the [design rationale](docs/UX_DESIGN.md) and [release audit](docs/UX_AUDIT.md). Full accessibility conformance and representative-user validation have not been established.
+The clinician dashboard pairs a compact schedule with a blue-gray clinical worklist. The administrative desk uses plum navigation and prioritizes scheduling and operations. The patient portal uses a warm canvas, illustrated welcome and larger task links. The phlebotomy account opens directly to the draw desk. Responsive controls, keyboard focus, accessibility-tree checks, sampled contrast and narrow-screen reflow are part of verification. See the [design rationale](docs/UX_DESIGN.md) and [release audit](docs/UX_AUDIT.md). Full accessibility conformance and representative-user validation have not been established.
 
 ## Architecture
 
