@@ -4,10 +4,11 @@ from datetime import date
 from typing import Literal
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 
-from backend.billing import ENTRY_LABELS, signed
+from backend.billing import ENTRY_LABELS
 from backend.models import BillingEntry, Patient
+from backend.receivables import open_charges
 
 
 AgeFilter = Literal["owed", "all", "credit", "0-30", "31-60", "61-90", "91+"]
@@ -22,37 +23,18 @@ def age_bucket(days):
 
 
 def age_balance(entries, through):
-    """Match credits by service date first. Apply remaining credit to oldest postings."""
-    credits = defaultdict(int)
-    charges = []
-    for row in entries:  # ordered by posted_on and id
-        if row.kind == "charge":
-            charges.append(row)
-        else:
-            credits[row.service_on] += row.amount_cents
-    outstanding = []
-    for charge in charges:
-        applied = min(charge.amount_cents, credits[charge.service_on])
-        credits[charge.service_on] -= applied
-        if applied < charge.amount_cents:
-            outstanding.append((charge.posted_on, charge.amount_cents - applied))
-    unallocated = sum(credits.values())
+    charges, credit = open_charges(entries)
     buckets = dict.fromkeys(BUCKETS, 0)
     oldest = None
-    for posted, amount in outstanding:
-        applied = min(unallocated, amount)
-        unallocated -= applied
-        remainder = amount - applied
-        if remainder:
-            oldest = oldest or posted
-            buckets[age_bucket((through - posted).days)] += remainder
-    return {"balance_cents": sum(buckets.values()) - unallocated, "buckets": buckets,
-            "oldest_posted_on": oldest}
+    for charge, due in charges.values():
+        oldest = oldest or charge.posted_on
+        buckets[age_bucket((through - charge.posted_on).days)] += due
+    return {"balance_cents": sum(buckets.values()) - credit, "buckets": buckets, "oldest_posted_on": oldest}
 
 
 def posting_query():
-    return select(BillingEntry.patient_id, BillingEntry.service_on, BillingEntry.posted_on,
-                  BillingEntry.kind, BillingEntry.amount_cents)
+    return select(BillingEntry.id, BillingEntry.patient_id, BillingEntry.service_on, BillingEntry.posted_on,
+                  BillingEntry.kind, BillingEntry.amount_cents, BillingEntry.reversal_of, BillingEntry.target_charge_id)
 
 
 def account_worklist(session, search, show, page, through):
@@ -103,10 +85,10 @@ def reconcile(session, start, end):
     counts = dict.fromkeys(ENTRY_LABELS, 0)
     before_period = (BillingEntry.posted_on < start).label("prior")
     query = select(BillingEntry.patient_id, BillingEntry.kind, before_period,
-                   func.sum(BillingEntry.amount_cents).label("amount_cents"), func.count().label("entries"))
+                   func.sum(case((BillingEntry.reversal_of.is_not(None), -BillingEntry.amount_cents), else_=BillingEntry.amount_cents)).label("amount_cents"), func.count().label("entries"))
     groups = query.where(BillingEntry.posted_on <= end).group_by(BillingEntry.patient_id, BillingEntry.kind, before_period)
     for row in session.execute(groups):
-        delta = signed(row)
+        delta = row.amount_cents if row.kind == "charge" else -row.amount_cents
         accounts[row.patient_id] += delta
         if row.prior:
             opening += delta

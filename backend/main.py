@@ -1185,13 +1185,27 @@ def billing_review_queue(account=Depends(billing_administrator)):
 @app.get("/patients/{patient_id}/billing")
 def read_billing_account(patient_id: int, account=Depends(billing_administrator)):
     with Session(engine) as session:
-        return billing.account(session, patient_id)
+        return billing.account(session, patient_id, staff=True)
 
 
 @app.post("/patients/{patient_id}/billing/entries", status_code=204)
 def post_billing_entry(patient_id: int, data: billing.EntryForm, account=Depends(billing_administrator)):
     with Session(engine) as session, session.begin():
-        billing.post_entry(session, patient_id, data)
+        billing.post_entry(session, patient_id, data, account.id)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/entries/{entry_id}/reversal", status_code=204)
+def reverse_billing_payment(patient_id: int, entry_id: int, data: billing.Reversal, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.reverse_payment(session, patient_id, entry_id, data, account.id)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/plans", status_code=204)
+def start_installment_plan(patient_id: int, data: billing.PlanForm, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.create_plan(session, patient_id, data, account.id)
     return Response(status_code=204)
 
 

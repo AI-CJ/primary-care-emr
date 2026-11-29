@@ -135,3 +135,40 @@ class PatientAccountsTests(TestCase):
         case = next(c for c in self.client.get(root, headers=self.admin).json() if c["id"] == case["id"])
         self.assertEqual([e["operator"] for e in case["history"]], ["admin"] * 4)
         self.assertEqual(case["history"][1]["note"], "Missing subscriber identifier")
+        path = "/patients/1/billing"
+        staff = self.client.get(path, headers=self.admin).json()
+        charge = staff["charges"][0]
+        self.assertEqual(charge["due_cents"], 4000)
+        plan = dict(charge_id=charge["id"], principal_cents=4000, months=2,
+                    first_due=date.today().isoformat(), reference=str(uuid4()))
+        payment = dict(kind="payment", target_charge_id=charge["id"], amount_cents=1500,
+                       service_on=charge["service_on"], description="Installment payment", reference=str(uuid4()))
+        def save(url, payload, code=204):
+            response = self.client.post(path + url, headers=self.admin, json=payload)
+            self.assertEqual(response.status_code, code, response.text)
+        for _ in range(2):
+            save("/plans", plan)
+            save("/entries", payment)
+        self.assertEqual(self.get_account()["plans"][0]["installments"][0]["remaining_cents"], 500)
+        entry = self.get_account()["activity"][0]["id"]
+        correction = dict(reason="Entered incorrect amount", reference=str(uuid4()))
+        for _ in range(2):
+            save(f"/entries/{entry}/reversal", correction)
+        save(f"/entries/{entry}/reversal", {**correction, "reference": str(uuid4())}, 409)
+        for _ in range(2):
+            save("/entries", {**payment, "amount_cents": 2000, "reference": str(uuid4())})
+        account = self.get_account()
+        self.assertEqual(account["balance_cents"], 0)
+        self.assertEqual(account["plans"][0]["remaining_cents"], 0)
+        self.assertEqual([part["remaining_cents"] for part in account["plans"][0]["installments"]], [0, 0])
+        docs = {doc["kind"]: doc["fields"] for doc in account["documents"]}
+        self.assertEqual(docs["Annual payment summary"]["Total patient payments"], "$40.00")
+        self.assertEqual(docs["Billing statement"]["Closing balance"], "$0.00")
+        staff = self.client.get(path, headers=self.admin).json()
+        self.assertTrue(all(row["operator"] == "admin" for row in staff["activity"]))
+        self.assertNotIn("operator", account["activity"][0])
+        save("/entries", {**payment, "reference": str(uuid4())}, 409)
+        report = self.client.get("/admin/billing/reconciliation", headers=self.admin,
+            params={"start": date.today(), "end": date.today()}).json()
+        self.assertEqual(report["closing_cents"], 0)
+        self.assertEqual(next(row["amount_cents"] for row in report["lines"] if row["kind"] == "payment"), 4000)

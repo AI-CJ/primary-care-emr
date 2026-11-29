@@ -790,6 +790,21 @@ class BillingEntry(Base):
     posted_on: Mapped[date]
     amount_cents: Mapped[int]
     reference: Mapped[str] = mapped_column(String(80))
+    target_charge_id: Mapped[int | None] = mapped_column(ForeignKey("billing_entries.id"))
+    reversal_of: Mapped[int | None] = mapped_column(ForeignKey("billing_entries.id"), unique=True)
+    posted_by: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+
+
+class InstallmentPlan(Base):
+    __tablename__ = "installment_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    charge_id: Mapped[int] = mapped_column(ForeignKey("billing_entries.id"), unique=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    first_due: Mapped[date]
+    months: Mapped[int]
+    principal_cents: Mapped[int]
+    reference: Mapped[str] = mapped_column(String(36))
+    operator_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
 
 
 class InsuranceCoverage(Base):
