@@ -877,7 +877,7 @@ function App() {
     <div className={`role-workspace role-${role}`}>
       <header className={`session-bar ${account.account_type === 'patient' ? 'patient-session-bar' : ''}`}>
         <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{workspaceName}</span></div>
-        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
+        <div className="session-account"><strong>{account.display_name || account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
         <button type="button" className="workspace-home-action" disabled={signingOut} onClick={goHome}>Workspace home</button>
         <button type="button" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
@@ -885,7 +885,7 @@ function App() {
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
-            <PatientPortal section={portalSection} onNavigate={setPortalSection} />
+            <PatientPortal displayName={account.display_name} section={portalSection} onNavigate={setPortalSection} />
           </ScreenBoundary>
         : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>

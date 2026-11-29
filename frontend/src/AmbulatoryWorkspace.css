@@ -154,3 +154,23 @@
 .role-workspace .dashboard-heading .workspace-eyebrow { color: #eee9f1; }
 .role-workspace .dashboard-heading .role-heading-icon { background: #ffffff16; border: 1px solid #ffffff65; }
 .role-workspace .dashboard-heading button { background: #fff; color: #263c41; }
+
+/* Administrative staff start with work that needs handoff, then the arrivals register. */
+@media(min-width:1050px) {
+  .role-admin .dashboard-columns { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; }
+  .role-admin .queue-section { order: -1; border: 0; padding: 0; background: transparent; }
+  .role-admin .queue-section .dashboard-section-title { font-size: 1rem; }
+  .role-admin .dashboard-queue-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; border: 1px solid #cec2d3; background: #dcd2df; border-radius: 9px; overflow: hidden; }
+  .role-admin .dashboard-queue { background: #fbf9fc; padding: .7rem .85rem; align-content: center; }
+  .role-admin .dashboard-queue + .dashboard-queue { border-top: 0; }
+  .role-admin .dashboard-queue:focus-visible { outline-offset: -4px; }
+  .role-admin .dashboard-queue strong { font-weight: 600; font-size: 1.45rem; background: transparent; }
+  .role-admin .dashboard-queue .queue-heading { font-size: .86rem; }
+  .role-admin .dashboard-queue > span:last-child { font-size: .74rem; }
+  .role-admin .dashboard-schedule { display: grid; grid-template-columns: minmax(12rem,.65fr) minmax(0,2fr); align-items: start; gap: .2rem 1.6rem; }
+  .role-admin .dashboard-schedule .roster { grid-column: 2; grid-row: 1/span 4; margin-top: 0; min-width: 0; }
+  .role-admin .dashboard-schedule .dashboard-actions, .role-admin .dashboard-schedule .clinic-day-load { grid-column: 1; }
+  .role-admin .dashboard-schedule .dashboard-actions { flex-direction: column; align-items: stretch; }
+  .role-admin .dashboard-schedule .dashboard-actions button { justify-content: space-between; text-align: left; }
+  .role-admin .dashboard-schedule .clinic-day-load { grid-template-columns: minmax(0,1fr); }
+}

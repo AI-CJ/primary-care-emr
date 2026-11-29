@@ -418,7 +418,13 @@ app.add_api_route("/auth/login", browser_login if sys.platform == "emscripten" e
 
 @app.get("/auth/me", response_model=AuthAccountRead)
 def read_current_account(account: UserAccount = Depends(_current_account)):
-    return account
+    identity = AuthAccountRead.model_validate(account)
+    if account.account_type == "patient":
+        with Session(engine) as session:
+            patient = session.get(Patient, account.patient_id)
+            if patient:
+                identity.display_name = f"{patient.preferred_name or patient.first_name} {patient.last_name}"
+    return identity
 
 
 @app.post("/auth/logout", status_code=204)

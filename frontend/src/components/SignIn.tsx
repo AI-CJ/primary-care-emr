@@ -10,6 +10,7 @@ export type SignedInAccount = {
   username: string
   account_type: string
   staff_role: string | null
+  display_name?: string | null
   patient_id: number | null
 }
 
