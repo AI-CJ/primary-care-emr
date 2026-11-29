@@ -92,3 +92,11 @@
 @media (forced-colors: active) {
   .workspace-switch button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+@media(min-width:681px) {
+  .sign-in-patient .sign-in-intro { isolation: isolate; position: relative; justify-content: space-between; background: #26473a; }
+  .sign-in-patient .sign-in-brand, .sign-in-patient .sign-in-intro .sign-in-headline, .sign-in-patient .sign-in-intro-copy { color: white; }
+  .sign-in-patient .sign-in-brand { position: relative; z-index: 1; }
+  .sign-in-patient .sign-in-intro-copy { position: relative; z-index: 1; padding-bottom: clamp(2rem,4vw,3.6rem); }
+  .sign-in-patient .sign-in-intro .clinic-photo { position: absolute; inset: 0; z-index: -2; height: 100%; width: 100%; object-position: 41% 55%; }
+  .sign-in-patient .sign-in-intro::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg,#122c26b8,transparent 28%,#15392fb0 56%,#0b2c25fa 88%); }
+}

@@ -121,3 +121,36 @@
 .chart-workbench .chart-demographics { padding-top: .55rem; border-top: 1px solid var(--border); }
 .chart-demographics dd { font-variant-numeric: tabular-nums; }
 .role-workspace :is(.portal-section-heading h2, .portal-header h1, .chart-section-heading h2) { width: fit-content; max-width: 100%; }
+
+.role-patient .portal-header.portal-welcome { isolation: isolate; position: relative; display: grid; grid-template-columns: minmax(0,1fr); border: 0; background: #163e35; min-height: clamp(11rem,19vw,16rem); }
+.role-patient .portal-header.portal-welcome > div { z-index: 1; color: white; align-self: end; padding: clamp(1.4rem,3vw,2.8rem); max-width: min(38rem,95%); }
+.role-patient .portal-header.portal-welcome :is(h1,p) { color: #fff; }
+.role-patient .portal-header.portal-welcome .portal-eyebrow { color: #c3e9cd; }
+.role-patient .portal-welcome-photo { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 100%; max-height: none; object-position: center 51%; z-index: -2; }
+.role-patient .portal-welcome::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(80deg,#12362ff7 12%,#16392fed 35%,#20453847 74%); }
+.role-patient .portal-reading-content { min-width: 0; }
+.role-patient .portal-feed { position: relative; padding-left: 1.2rem; border-left: 1px solid #78998a; margin-left: .3rem; }
+.role-patient .portal-feed > section { position: relative; }
+.role-patient .portal-feed > section::before { content: ''; width: .6rem; height: .6rem; position: absolute; left: -1.54rem; top: 1.4rem; border-radius: 100%; background: #356554; border: 2px solid #e2eee3; }
+.role-patient .portal-feed > section:last-child { border-left-width: 1px; }
+@media(min-width:1050px) {
+  .role-patient .portal-reading-room { display: grid; grid-template-columns: 12.5rem minmax(0,1fr); align-items: start; gap: 1rem 1.6rem; }
+  .portal-reading-room > .portal-header { grid-column: 1/-1; margin-bottom: 0; }
+  .role-patient .portal-reading-room > .section-nav { position: sticky; top: .8rem; display: grid; grid-template-columns: minmax(0,1fr); border: 0; border-left: 1px solid #c4d1c5; background: transparent; padding: .2rem 0 .2rem .5rem; gap: .15rem; }
+  .role-patient .portal-reading-room > .section-nav button { justify-content: start; text-align: left; border: 0; border-radius: 0 .45rem .45rem 0; min-height: 44px; padding: .6rem; }
+  .role-patient .portal-reading-room > .section-nav button[aria-current=page] { background: #174d40; color: white; box-shadow: inset 3px 0 #d5b58c; }
+  .portal-reading-room .portal-section-heading { margin-top: 0; }
+}
+.role-workspace .clinic-day-load { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px; border: 0; padding: 0; }
+.role-workspace .clinic-day-load button { min-height: 44px; width: 100%; padding: .55rem .7rem; background: var(--mist); border: 1px solid var(--border); border-radius: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font: inherit; font-size: .82rem; color: var(--text); cursor: pointer; }
+.role-workspace .clinic-day-load button[aria-pressed=true] { box-shadow: inset 0 -3px var(--deep-sea); background: var(--pale-aqua); }
+.clinic-day-load button strong { margin-left: auto; }
+.role-workspace .clinic-day-load meter { flex: 1; min-width: 1rem; }
+.role-workspace .roster tr[data-status=checked_in] td:first-child { box-shadow: inset 3px 0 #47755d; padding-left: .65rem; }
+.role-workspace .roster tr[data-status=checked_in] { background: #eff6f1; }
+.role-workspace .dashboard-heading { background: linear-gradient(105deg,#173746,#28495c); color: white; padding: clamp(.85rem,1.75vw,1.6rem); border-radius: 4px 14px 4px 4px; }
+.role-admin .dashboard-heading { background: linear-gradient(105deg,#392b45,#5e4567); }
+.role-workspace .dashboard-heading h1 { color: white; }
+.role-workspace .dashboard-heading .workspace-eyebrow { color: #eee9f1; }
+.role-workspace .dashboard-heading .role-heading-icon { background: #ffffff16; border: 1px solid #ffffff65; }
+.role-workspace .dashboard-heading button { background: #fff; color: #263c41; }
