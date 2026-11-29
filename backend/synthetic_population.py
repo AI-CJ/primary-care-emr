@@ -20,7 +20,7 @@ from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
 from backend.encounter_vitals import SNAPSHOT_FIELDS as VITAL_FIELDS
 from backend.vaccine_seed import seed_vaccination_history
 from backend.models import (
-    FinancialDocument, Allergy, Appointment, AppointmentChangeRequest, AppointmentStatusChange, CareGoal, CareGoalProgress,
+    AssistanceApplication, BillingEntry, InsuranceCoverage, FinancialDocument, Allergy, Appointment, AppointmentChangeRequest, AppointmentStatusChange, CareGoal, CareGoalProgress,
     Encounter, EncounterMedication, EncounterProblem, EncounterVital, FollowUpTask, ImagingReport, OutsideRecord, LabOrder, LabOrderIndication,
     LabResult, Medication, MedicationIndication, Patient, Problem, Referral, Vital,
 )
@@ -714,15 +714,40 @@ def add_clinic_population(session: Session, *, as_of: date,
         if doc.kind == "Outside laboratory report" or (doc.kind == "Specialist consultation" and doc.patient_id % 3 == 1):
             doc.shared_on = doc.received_on
     latest_visits = session.execute(select(Encounter.patient_id, func.max(Encounter.visit_date)).group_by(Encounter.patient_id))
-    for pid, last_visit in latest_visits:
+    seeded_application = False
+    for pid, last_visit in sorted(latest_visits):
         if last_visit > as_of - 3 * DAY:
             continue
         issued = last_visit + 2 * DAY
         amount = (15, 20, 25, 30)[pid % 4]
         paid = pid % 3 != 0
-        session.add(FinancialDocument(patient_id=pid, issued_on=issued, title="Office visit statement",
-            body=f"Service date {last_visit}. Visit copay ${amount}.00. Payment received ${amount if paid else 0}.00. "
-                 f"Balance ${0 if paid else amount}.00.", shared_on=issued if pid % 5 else None))
+        # Released financial records reconcile to the same charges and credits used by Billing.
+        patient = session.get(Patient, pid)
+        if pid % 7:
+            session.add(InsuranceCoverage(patient_id=pid, payer=("Blue Ridge Health Plan" if pid % 2 else "Piedmont Choice"),
+                                          member_id=f"DEMO-{pid:07d}", group_number="DEMO-PC", relationship="self",
+                                          subscriber=f"{patient.first_name} {patient.last_name}", effective_on=last_visit, revision=1))
+        if pid % 5 == 0:
+            session.add(FinancialDocument(patient_id=pid, issued_on=issued, title="Office visit statement",
+                                          body=f"Service date {last_visit}. Visit copay ${amount}.00. Pending account review.",
+                                          shared_on=None))
+            continue
+        insured = pid % 7 != 0
+        patient_share = amount + (35 if pid == 1 else 0)
+        charges = [("charge", "Primary care office visit", 145 if insured else patient_share)]
+        if insured:
+            charges.extend([("adjustment", "Contracted rate adjustment", 40),
+                            ("insurance", "Health plan payment", 105 - patient_share)])
+        if paid:
+            charges.append(("payment", "Primary care office visit · patient payment", amount))
+        for kind, description, dollars in charges:
+            session.add(BillingEntry(patient_id=pid, service_on=last_visit, posted_on=issued, kind=kind,
+                                     reference=f"seed-visit-{kind}", description=description, amount_cents=dollars * 100))
+        if not seeded_application and pid > 3 and not paid:
+            session.add(AssistanceApplication(patient_id=pid, household_size=2, annual_income=27000,
+                        note="My work hours changed. I would like help with my visit balance.", submitted_on=as_of,
+                        status="pending", award_cents=0))
+            seeded_application = True
     seed_vaccination_history(session, as_of=as_of)
     # The reference enrichments above also attach terminology codes to the
     # regimens. Sign a snapshot of the list as it appeared on the visit date.

@@ -775,3 +775,49 @@ class FinancialDocument(Base):
     title: Mapped[str] = mapped_column(String(160))
     body: Mapped[str] = mapped_column(Text())
     shared_on: Mapped[date | None] = mapped_column(nullable=True)
+
+
+class BillingEntry(Base):
+    __tablename__ = "billing_entries"
+    __table_args__ = (CheckConstraint("amount_cents > 0", name="ck_billing_positive"),
+                      CheckConstraint("kind IN ('charge','insurance','adjustment','payment','assistance')", name="ck_billing_kind"),
+                      UniqueConstraint("patient_id", "reference", name="uq_billing_reference"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    description: Mapped[str] = mapped_column(String(200))
+    service_on: Mapped[date]
+    posted_on: Mapped[date]
+    amount_cents: Mapped[int]
+    reference: Mapped[str] = mapped_column(String(80))
+
+
+class InsuranceCoverage(Base):
+    __tablename__ = "insurance_coverage"
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), primary_key=True)
+    payer: Mapped[str] = mapped_column(String(120))
+    member_id: Mapped[str] = mapped_column(String(80))
+    group_number: Mapped[str] = mapped_column(String(80))
+    subscriber: Mapped[str] = mapped_column(String(120))
+    relationship: Mapped[str] = mapped_column(String(16))
+    effective_on: Mapped[date]
+    revision: Mapped[int]
+
+
+class AssistanceApplication(Base):
+    __tablename__ = "assistance_applications"
+    __table_args__ = (
+        Index("uq_one_pending_assistance", "patient_id", unique=True,
+              postgresql_where=text("status = 'pending'"), sqlite_where=text("status = 'pending'")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    household_size: Mapped[int]
+    annual_income: Mapped[int]
+    note: Mapped[str] = mapped_column(String(1000))
+    submitted_on: Mapped[date]
+    status: Mapped[str] = mapped_column(String(16))
+    decided_on: Mapped[date | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    award_cents: Mapped[int]
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))

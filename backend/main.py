@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend import lab_desk, chart_documents
 from backend.database import engine
+from backend import billing
 from backend.dashboard import WorkQueueCounts, read_work_queue_counts
 from backend.icd10_catalog import RELEASE, search_codes
 from backend.clinical_reference import medication_values, reference_search
@@ -260,9 +261,10 @@ _PATIENT_GET_PATHS = {
     "/portal/appointments", "/portal/problems", "/portal/medications",
     "/portal/allergies", "/portal/vitals", "/portal/care-goals",
     "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
-    "/portal/communication-preferences", "/portal/appointment-change-requests",
+    "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
+    ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"),
     ("PUT", "/portal/communication-preferences"),
     ("POST", "/portal/appointment-change-requests"),
 }
@@ -1120,6 +1122,58 @@ def update_allergy(
         session.commit()
         session.refresh(allergy)
         return allergy
+
+
+def billing_administrator(account=Depends(_current_account)):
+    if account.workspace_role != "admin":
+        raise HTTPException(403, "Patient accounts access required.")
+    return account
+
+
+@app.get("/portal/billing")
+def patient_billing(account=Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return billing.account(session, account.patient_id)
+
+
+@app.put("/portal/billing/insurance", status_code=204)
+def update_coverage(data: billing.CoverageForm, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        billing.save_coverage(session, account.patient_id, data)
+    return Response(status_code=204)
+
+
+@app.post("/portal/billing/assistance", status_code=201)
+def apply_for_assistance(data: billing.AssistanceForm, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        billing.apply(session, account.patient_id, data)
+    return {"status": "pending"}
+
+
+@app.get("/admin/billing/applications")
+def billing_review_queue(account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return billing.pending(session)
+
+
+@app.get("/patients/{patient_id}/billing")
+def read_billing_account(patient_id: int, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return billing.account(session, patient_id)
+
+
+@app.post("/patients/{patient_id}/billing/entries", status_code=204)
+def post_billing_entry(patient_id: int, data: billing.EntryForm, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.post_entry(session, patient_id, data)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/applications/{application_id}/decision", status_code=204)
+def decide_assistance(patient_id: int, application_id: int, data: billing.Decision, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.decide(session, patient_id, application_id, data, account.id)
+    return Response(status_code=204)
 
 
 @app.get("/patients/{patient_id}/documents", response_model=list[chart_documents.Document])
