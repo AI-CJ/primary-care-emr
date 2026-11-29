@@ -1190,6 +1190,12 @@ def billing_reconciliation(start: date, end: date, account=Depends(billing_admin
         return billing_reports.reconcile(session, start, end)
 
 
+@app.get("/admin/billing/installments")
+def billing_installments(account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return billing_reports.installment_worklist(session, date.today())
+
+
 @app.get("/admin/billing/applications")
 def billing_review_queue(account=Depends(billing_administrator)):
     with Session(engine) as session:

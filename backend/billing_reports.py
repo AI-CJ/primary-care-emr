@@ -100,3 +100,29 @@ def reconcile(session, start, end):
             "credit_cents": -sum(value for value in accounts.values() if value < 0),
             "lines": [{"kind": key, "label": label, "amount_cents": totals[key], "count": counts[key]}
                       for key, label in ENTRY_LABELS.items()]}
+
+
+def installment_worklist(session, today):
+    from backend.billing import schedule
+    from backend.models import InstallmentPlan
+    from backend.receivables import open_charges
+
+    rows = list(session.execute(select(InstallmentPlan, Patient.first_name, Patient.last_name)
+                .join(Patient, Patient.id == InstallmentPlan.patient_id).where(Patient.archived_at.is_(None))))
+    pids = {plan.patient_id for plan, _, _ in rows}
+    by_patient = defaultdict(list)
+    for entry in session.execute(posting_query().where(BillingEntry.patient_id.in_(pids))
+                                 .order_by(BillingEntry.posted_on, BillingEntry.id)):
+        by_patient[entry.patient_id].append(entry)
+    balances = {pid: open_charges(entries)[0] for pid, entries in by_patient.items()}
+    items = []
+    for plan, first, last in rows:
+        outstanding = balances.get(plan.patient_id, {}).get(plan.charge_id, (None, 0))[1]
+        terms = schedule(plan, outstanding)
+        pending = [part for part in terms["installments"] if part["remaining_cents"]]
+        if pending:
+            next_due = pending[0]["due_on"]
+            items.append(dict(patient_id=plan.patient_id, patient=f"{first} {last}", charge_id=plan.charge_id,
+                due_on=next_due, due_cents=pending[0]["remaining_cents"], remaining_cents=terms["remaining_cents"],
+                past_due_cents=sum(part["remaining_cents"] for part in pending if part["due_on"] < today)))
+    return sorted(items, key=lambda row: (row["due_on"], row["patient"], row["charge_id"]))

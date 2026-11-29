@@ -192,5 +192,5 @@ def seed_followup_examples(session, reviewer, as_of):
         cid, (charge, due) = next(iter(charges.items()))
         if due >= 300 and pid % 4 == 0:
             session.add(InstallmentPlan(charge_id=cid, patient_id=pid, principal_cents=due, months=3,
-                        first_due=max(charge.posted_on, as_of - 4 * DAY) + 7 * DAY, operator_id=reviewer,
+                        first_due=max(charge.posted_on, as_of - 4 * DAY) + (7 if pid % 24 else 0) * DAY, operator_id=reviewer,
                         reference=str(uuid5(NAMESPACE_URL, f"demo/plan/{cid}"))))

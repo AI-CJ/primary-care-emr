@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
-import { money, useBillingRead } from '../billingData'
+import { money } from '../billingData'
 import { formatPortalDate } from '../portalAppointments'
 
 const stages = {
@@ -10,7 +10,7 @@ const stages = {
 type Stage = keyof typeof stages
 type ClaimEvent = { stage: Exclude<Stage, 'review'>; at: string; operator: string; note?: string;
   amount_cents?: number; payer?: string; payer_cents?: number; adjustment_cents?: number }
-type Visit = { id: number; patient: string; patient_id: number; service_on: string; reason: string;
+export type Visit = { id: number; patient: string; patient_id: number; service_on: string; reason: string;
   payer: string | null; stage: Stage; history: ClaimEvent[] }
 
 function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) {
@@ -66,9 +66,10 @@ function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) 
   </div>
 }
 
-export default function ClaimWork({ revision, refresh }: { revision: number; refresh: () => void }) {
-  const {data, error} = useBillingRead<Visit[]>('/admin/billing/claims', revision)
-  const [filter, setFilter] = useState('')
+export default function ClaimWork({ data, error, initialFilter, refresh }: {
+  data: Visit[] | null; error: string; initialFilter: string; refresh: () => void
+}) {
+  const [filter, setFilter] = useState(initialFilter)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [open, setOpen] = useState<number | null>(null)

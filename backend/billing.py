@@ -127,7 +127,7 @@ def account_documents(entries):
     for year, rows in payments.items():
         fields = {f"{e.posted_on} · Receipt #{e.id}": f"{e.description} · {money(-signed(e))}" for e in rows}
         fields["Total patient payments"] = money(sum(-signed(e) for e in rows))
-        docs.append(dict(kind="Annual payment summary", id=year, day=rows[-1].posted_on,
+        docs.append(dict(kind="Annual payment summary", id=year, day=max(e.posted_on for e in rows if not e.reversal_of),
                          title=f"{year} payment summary for tax records", fields=fields))
     return docs
 
