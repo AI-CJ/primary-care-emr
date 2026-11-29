@@ -8,6 +8,7 @@ type PatientTimelineProps = {
 
 const activityLabels: Record<PatientTimelineEntry['kind'], string> = {
   visit: 'Visit',
+  outside_record: 'Outside record',
   vitals: 'Vital signs',
   lab_order: 'Lab request',
   lab_result: 'Lab result',

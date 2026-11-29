@@ -717,3 +717,23 @@ class Immunization(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     void_reason: Mapped[str | None] = mapped_column(Text(), nullable=True)
+
+
+class OutsideRecord(Base):
+    __tablename__ = "outside_records"
+    __table_args__ = (
+        CheckConstraint("received_on >= service_on", name="ck_outside_record_receipt"),
+        Index("ix_outside_records_patient_date", "patient_id", "service_on"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="RESTRICT"))
+    service_on: Mapped[date] = mapped_column()
+    received_on: Mapped[date] = mapped_column()
+    organization: Mapped[str] = mapped_column(String(160))
+    author: Mapped[str] = mapped_column(String(120))
+    title: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(60))
+    reason: Mapped[str] = mapped_column(Text())
+    findings: Mapped[str] = mapped_column(Text())
+    plan: Mapped[str] = mapped_column(Text())

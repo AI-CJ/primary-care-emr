@@ -420,6 +420,7 @@ export type FollowUpTask = {
 
 export type PatientTimelineEntry = {
   kind:
+    | 'outside_record'
     | 'visit'
     | 'vitals'
     | 'lab_order'
