@@ -5,7 +5,11 @@ import { formatPortalDate } from '../portalAppointments'
 type Draw = { order_id: number; test: string; priority: string; due_on: string | null; collected_on: string | null }
 type Patient = { patient_id: number; name: string; birth_date: string; visit_id: number | null; checked_in_at: string | null; orders: Draw[] }
 
-export default function LabDesk() {
+function readyForCheckout(patient: Patient) {
+  return patient.visit_id !== null && patient.orders.length > 0 && patient.orders.every(order => order.collected_on !== null)
+}
+
+export default function LabDesk({ checkoutOnly = false }: { checkoutOnly?: boolean }) {
   const [patients, setPatients] = useState<Patient[]>([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
@@ -55,19 +59,15 @@ export default function LabDesk() {
     }
   }
   const needle = query.trim().toLowerCase()
-  const matches = patients.filter(p => needle ? (p.name + ' ' + p.birth_date).toLowerCase().includes(needle) : p.visit_id !== null)
-  return <main className="search-page lab-desk"><section className="search-panel">
-    <header className="search-panel-header"><div><p className="workspace-eyebrow">Phlebotomy</p><h1>Lab desk</h1>
-      <p>Find arriving patients by name or date of birth. Record each specimen before checking the patient out.</p></div>
-      <button type="button" className="secondary-action-button" disabled={busy || loading} onClick={refresh}>Refresh</button></header>
-    <label className="form-field"><span>Find a patient for a draw</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
-    {message && <p role="status">{message}</p>}{(error || readError) && <p role="alert">{error || readError}</p>}
-    {loading && <p role="status">Loading lab desk…</p>}
-    <h2>{needle ? 'Matching patients' : 'Checked in'}</h2>
-    {!loading && !readError && !matches.length && <p>{needle ? 'No matching patients with an outstanding draw or open visit.' : 'No patients are checked in.'}</p>}
-    {matches.map(p => <article key={p.patient_id} className="draw-patient">
+  const waiting = patients.filter(p => p.visit_id !== null && !readyForCheckout(p))
+  const ready = patients.filter(readyForCheckout)
+  const matches = (checkoutOnly ? ready : patients).filter(p =>
+    (p.name + ' ' + p.birth_date).toLowerCase().includes(needle))
+
+  function patientRow(p: Patient) {
+    return <article key={p.patient_id} className="draw-patient">
       <header><div><h3>{p.name}</h3><p>Born {formatPortalDate(p.birth_date)}</p></div>
-        {p.visit_id ? <strong>Checked in</strong> : <button className="secondary-action-button" disabled={busy || loading}
+        {p.visit_id ? <strong>{readyForCheckout(p) ? 'Ready for checkout' : 'Checked in'}</strong> : <button className="secondary-action-button" disabled={busy || loading}
           onClick={() => void update('patients/' + p.patient_id + '/check-in', p.name + ' checked in.')}>Check in</button>}</header>
       <ul>{p.orders.map(o => <li key={o.order_id}><span><strong>{o.test}</strong> · {o.priority === 'urgent' ? 'Urgent' : 'Routine'}
         {o.due_on && <> · Due {o.due_on}</>}</span>
@@ -76,6 +76,27 @@ export default function LabDesk() {
       {p.visit_id && <footer><span>{p.orders.some(o => !o.collected_on) ? 'Undrawn requests remain available for a later visit.' : 'All listed specimens collected.'}</span>
         <button className="secondary-action-button" disabled={busy || loading}
           onClick={() => void update('visits/' + p.visit_id + '/check-out', p.name + ' checked out.')}>Check out</button></footer>}
-    </article>)}
+    </article>
+  }
+
+  return <main className="search-page lab-desk"><section className="search-panel">
+    <header className="search-panel-header"><div><p className="workspace-eyebrow">Phlebotomy</p><h1>{checkoutOnly ? 'Lab checkout' : 'Lab desk'}</h1>
+      <p>{checkoutOnly ? 'Confirm the patient and collected specimens before checkout.' : 'Find an arriving patient, record a draw, or check out a patient below.'}</p></div>
+      <button type="button" className="secondary-action-button" disabled={busy || loading} onClick={refresh}>Refresh</button></header>
+    <label className="form-field"><span>{checkoutOnly ? 'Find a patient in checkout' : 'Find a patient for a draw'}</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+    {message && <p role="status">{message}</p>}{(error || readError) && <p role="alert">{error || readError}</p>}
+    {loading && <p role="status">Loading lab desk…</p>}
+    {needle ? <section aria-label="Matching patients"><h2>Matching patients</h2>
+      {!loading && !readError && !matches.length && <p>No matching patients in this queue.</p>}
+      {matches.map(patientRow)}</section> : <>
+      <section aria-labelledby="ready-for-checkout"><h2 id="ready-for-checkout">Ready for checkout</h2>
+        {!loading && !readError && !ready.length && <p>No patients are ready for checkout.</p>}
+        {ready.map(patientRow)}
+      </section>
+      {!checkoutOnly && <section aria-labelledby="awaiting-collection"><h2 id="awaiting-collection">Awaiting collection</h2>
+        {!loading && !readError && !waiting.length && <p>No checked-in patients are waiting for a draw.</p>}
+        {waiting.map(patientRow)}
+      </section>}
+    </>}
   </section></main>
 }
