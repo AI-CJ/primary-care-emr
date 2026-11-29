@@ -197,6 +197,8 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
             LabResult(lab_order_id=orders[2].id, collected_on=previous,
                       result_text="Hemoglobin 14.2 g/dL; WBC 6.8 × 10³/µL; platelets 247 × 10³/µL.", reported_at=past_time),
         ])
+        from backend.communication_seed import seed_communications
+        seed_communications(session, today)
         session.commit()
 
 
