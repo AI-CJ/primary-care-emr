@@ -1,3 +1,4 @@
+import { CM_PER_INCH, KG_PER_POUND, displayMeasurement } from '../vitalUnits'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Vital } from '../types'
@@ -26,10 +27,10 @@ function measurementLabels(vital: Vital): string[] {
     labels.push('SpO₂ ' + vital.oxygen_saturation + '%')
   }
   if (vital.height_cm !== null) {
-    labels.push('Height ' + vital.height_cm + ' cm')
+    labels.push('Height ' + displayMeasurement(vital.height_cm, CM_PER_INCH) + ' in')
   }
   if (vital.weight_kg !== null) {
-    labels.push('Weight ' + vital.weight_kg + ' kg')
+    labels.push('Weight ' + displayMeasurement(vital.weight_kg, KG_PER_POUND) + ' lb')
   }
   return labels
 }

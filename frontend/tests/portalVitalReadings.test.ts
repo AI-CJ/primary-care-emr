@@ -35,8 +35,8 @@ test('formats all recorded measurements with labels and units', () => {
     'Breathing rate: 15 breaths/min',
     'Temperature: 36.7 °C',
     'Oxygen saturation: 98%',
-    'Height: 175 cm',
-    'Weight: 80.5 kg',
+    'Height: 68.9 in',
+    'Weight: 177.47 lb',
   ])
 })
 

@@ -1,3 +1,4 @@
+import { CM_PER_INCH, KG_PER_POUND, displayMeasurement } from '../vitalUnits'
 import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Encounter, EncounterVital, Vital } from '../types'
@@ -27,8 +28,8 @@ function formatMeasurements(vital: Measurements): string {
   if (vital.respiratory_rate !== null) details.push('Respirations ' + vital.respiratory_rate + '/min')
   if (vital.temperature_c !== null) details.push('Temperature ' + vital.temperature_c + ' °C')
   if (vital.oxygen_saturation !== null) details.push('SpO₂ ' + vital.oxygen_saturation + '%')
-  if (vital.height_cm !== null) details.push('Height ' + vital.height_cm + ' cm')
-  if (vital.weight_kg !== null) details.push('Weight ' + vital.weight_kg + ' kg')
+  if (vital.height_cm !== null) details.push('Height ' + displayMeasurement(vital.height_cm, CM_PER_INCH) + ' in')
+  if (vital.weight_kg !== null) details.push('Weight ' + displayMeasurement(vital.weight_kg, KG_PER_POUND) + ' lb')
   return details.join(' · ')
 }
 

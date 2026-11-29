@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.vital_units import CM_PER_INCH, KG_PER_POUND, display_measurement
 from backend.models import (
     Allergy, Appointment, CareGoal, CareGoalProgress, FollowUpTask, Encounter, EncounterAddendum, FinancialDocument, ImagingReport,
     Immunization, LabOrder, LabResult, LabVisit, Medication, OutsideRecord, Patient,
@@ -112,7 +113,8 @@ def list_documents(session: Session, patient_id: int, *, portal: bool, financial
     for v in rows(Vital):
         fields = {"Systolic BP (mmHg)": v.systolic_bp, "Diastolic BP (mmHg)": v.diastolic_bp, "Pulse (bpm)": v.heart_rate,
                   "Temperature (°C)": v.temperature_c, "Respirations/min": v.respiratory_rate, "Oxygen saturation (%)": v.oxygen_saturation,
-                  "Height (cm)": v.height_cm, "Weight (kg)": v.weight_kg}
+                  "Height (in)": display_measurement(v.height_cm, CM_PER_INCH),
+                  "Weight (lb)": display_measurement(v.weight_kg, KG_PER_POUND)}
         if not portal:
             fields["Notes"] = v.notes
         add("Vitals", v.id, v.recorded_on, "Vital signs", practice, "Recorded", fields)

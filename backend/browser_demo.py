@@ -12,6 +12,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from backend.vital_units import KG_PER_POUND, display_measurement
 from backend.account_auth import (
     create_user_account, _create_user_account_with_hash, _PASSWORD_SCHEME, _PASSWORD_ITERATIONS,
 )
@@ -158,7 +159,7 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
             patient_id=jordan.id, appointment_id=visits[0].id,
             visit_date=previous, reason_for_visit="Annual physical",
             subjective="Brought a handwritten home log. Most morning systolic readings are in the low 140s. Takes medication with breakfast and asked about evening dosing for the cholesterol tablet.",
-            objective="Office BP 142/88 mmHg, pulse 76 bpm, weight 84 kg. Prior office documented BP 146/90. No peripheral edema.",
+            objective=f"Office BP 142/88 mmHg, pulse 76 bpm, weight {display_measurement(84, KG_PER_POUND)} lb. Prior office documented BP 146/90. No peripheral edema.",
             assessment="Hypertension with similar home and office readings. Reviewed the outside medication history and discussed lipid risk.",
             plan="Reconciled lisinopril 20 mg daily and atorvastatin 20 mg nightly. Ordered renal function, lipids and CBC. Bring the home cuff and log to the blood pressure follow-up.",
             patient_instructions="Bring your blood pressure log to your next visit.",
