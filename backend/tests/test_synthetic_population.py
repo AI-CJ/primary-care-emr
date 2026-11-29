@@ -10,7 +10,7 @@ from backend.icd10_catalog import CATALOG_PATH, lookup_code
 from backend.models import (
     Base, Patient, Problem, Medication, MedicationIndication,
     Appointment, AppointmentStatusChange, Encounter, EncounterProblem,
-    Vital, EncounterMedication, EncounterVital, OutsideRecord, Referral, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
+    Vital, CareGoal, FollowUpTask, EncounterMedication, EncounterVital, OutsideRecord, Referral, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
 )
 from backend.synthetic_population import ADDITIONAL_CONDITIONS, CONDITIONS, POPULATION_SIZE, add_clinic_population
 from backend.clinical_reference import reference_code
@@ -99,6 +99,13 @@ class SyntheticPopulationTests(TestCase):
                 self.assertLess(encounter.visit_date, referral.seen_on)
                 self.assertTrue(any(d.patient_id == encounter.patient_id and d.service_on == referral.seen_on
                                     and d.plan == referral.follow_up_summary for d in documents))
+
+    def test_follow_up_tasks_postdate_the_goal(self):
+        with Session(self.engine) as session:
+            tasks = session.execute(select(FollowUpTask, CareGoal).join(CareGoal, FollowUpTask.care_goal_id == CareGoal.id)).all()
+            self.assertTrue(tasks)
+            for task, goal in tasks:
+                self.assertGreaterEqual(task.created_at, goal.created_at)
 
     def test_historical_notes_match_vitals_and_regimens_on_that_day(self):
         with Session(self.engine) as session:

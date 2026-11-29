@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from backend.chart_context_seed import daily_context, seed_chart_backgrounds
 from backend.longitudinal_seed import (
-    DAY, ClinicCalendar, Course, FUNCTION, WELL_VISITS, transfer_documents, visit_slots,
+    DAY, ClinicCalendar, Course, CONSULTS, FUNCTION, WELL_VISITS, transfer_documents, visit_slots,
 )
 from backend.diagnosis_indications import diagnosis_snapshot
 from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
@@ -637,8 +637,10 @@ def add_clinic_population(session: Session, *, as_of: date,
         for doc in chart.documents:
             if doc.kind != "Specialist consultation":
                 continue
+            onset = next(p.onset_date for c, p in zip(chart.conditions, chart.problems)
+                         if c.code in CONSULTS and CONSULTS[c.code][3] == doc.reason)
             referring = [n for n in notes_by_patient.get(chart.patient.id, ())
-                         if 7 <= (doc.service_on - n.visit_date).days <= 270]
+                         if n.visit_date >= onset and 7 <= (doc.service_on - n.visit_date).days <= 270]
             if referring:
                 visit = referring[-1]
                 specialty = doc.title.removesuffix(" consultation")
@@ -651,13 +653,12 @@ def add_clinic_population(session: Session, *, as_of: date,
     if problem_links:
         session.execute(insert(EncounterProblem), problem_links)
     for chart, goal in goals:
-        day = chart.visits[-1].scheduled_date
         session.add(CareGoalProgress(goal_id=goal.id, note="Discussed goal and planned follow-up.",
                                      recorded_at=goal.created_at + timedelta(minutes=1)))
         if rng.random() < .55:
             session.add(FollowUpTask(patient_id=chart.patient.id, care_goal_id=goal.id,
                                      title=goal.title, due_date=goal.target_date, status="open",
-                                     created_at=_timestamp(day)))
+                                     created_at=goal.created_at + timedelta(minutes=2)))
     for appointment in upcoming:
         session.add(AppointmentStatusChange(appointment_id=appointment.id, previous_status=None,
                                              new_status="scheduled", changed_at=_timestamp(as_of, 7)))
