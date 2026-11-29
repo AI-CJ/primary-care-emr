@@ -15,10 +15,11 @@ const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 const money = (cents: number) => currency.format(cents / 100)
 const cents = (value: FormDataEntryValue | null) => Math.round(Number(value) * 100)
 
-function useRead<T>(path: string, revision: number) {
+function useRead<T>(path: string, revision: number, active = true) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController()
     async function read() {
       try {
@@ -32,7 +33,7 @@ function useRead<T>(path: string, revision: number) {
     }
     void read()
     return () => controller.abort()
-  }, [path, revision])
+  }, [path, revision, active])
   return { data, error }
 }
 
@@ -79,25 +80,28 @@ function BillingDocuments({ account }: { account: Account }) {
 }
 
 function Coverage({ insurance, name, save, editable, busy }: { insurance: Insurance | null; name: string; editable: boolean; busy: boolean; save: Save }) {
-  const [editing, setEditing] = useState(false)
+  // Keep the version that the patient opened until they save or discard their edits.
+  const [original, setOriginal] = useState<Insurance | null | undefined>(undefined)
+  const editing = original !== undefined
   const [dirty, setDirty] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget))
-    if (await save('/portal/billing/insurance', 'PUT', {...fields, revision: insurance?.revision ?? 0}, 'Insurance information saved.')) {
-      setEditing(false); setDirty(false)
+    if (await save('/portal/billing/insurance', 'PUT', {...fields, revision: original?.revision ?? 0}, 'Insurance information saved.')) {
+      setOriginal(undefined); setDirty(false)
     }
   }
   return <section className="billing-panel"><header><h3>Insurance</h3>
-    {editable && !editing && <button type="button" onClick={() => setEditing(true)}>{insurance ? 'Update insurance' : 'Add insurance'}</button>}</header>
+    {editable && !editing && <button type="button" onClick={() => setOriginal(insurance)}>{insurance ? 'Update insurance' : 'Add insurance'}</button>}</header>
+    {editing && original?.revision !== insurance?.revision && <p role="status">Your saved coverage changed while you were editing. Cancel to open the latest version.</p>}
     {editing ? <form data-unsaved={dirty || undefined} onChange={() => setDirty(true)} onSubmit={submit}><fieldset disabled={busy}>
-      <label>Insurance company<input name="payer" maxLength={120} required defaultValue={insurance?.payer}/></label>
-      <label>Member ID<input name="member_id" maxLength={80} required defaultValue={insurance?.member_id}/></label>
-      <label>Group number (optional)<input name="group_number" maxLength={80} defaultValue={insurance?.group_number}/></label>
-      <label>Policyholder name<input name="subscriber" maxLength={120} required defaultValue={insurance?.subscriber ?? name}/></label>
-      <label>Relationship to policyholder<select name="relationship" defaultValue={insurance?.relationship ?? 'self'}>{['self','spouse','dependent','other'].map(r => <option key={r}>{r}</option>)}</select></label>
-      <label>Coverage effective date<input type="date" name="effective_on" max={localDate()} defaultValue={insurance?.effective_on} required/></label>
-      <div className="bill-actions"><button>Save insurance</button><button type="button" onClick={() => { setEditing(false); setDirty(false) }}>Cancel</button></div>
+      <label>Insurance company<input name="payer" maxLength={120} required defaultValue={original?.payer}/></label>
+      <label>Member ID<input name="member_id" maxLength={80} required defaultValue={original?.member_id}/></label>
+      <label>Group number (optional)<input name="group_number" maxLength={80} defaultValue={original?.group_number}/></label>
+      <label>Policyholder name<input name="subscriber" maxLength={120} required defaultValue={original?.subscriber ?? name}/></label>
+      <label>Relationship to policyholder<select name="relationship" defaultValue={original?.relationship ?? 'self'}>{['self','spouse','dependent','other'].map(r => <option key={r}>{r}</option>)}</select></label>
+      <label>Coverage effective date<input type="date" name="effective_on" max={localDate()} defaultValue={original?.effective_on} required/></label>
+      <div className="bill-actions"><button>Save insurance</button><button type="button" onClick={() => { setOriginal(undefined); setDirty(false) }}>Cancel</button></div>
     </fieldset></form> : insurance ? <><h4>{insurance.payer}</h4><dl>
       <div><dt>Member ID</dt><dd>{insurance.member_id}</dd></div>{insurance.group_number && <div><dt>Group</dt><dd>{insurance.group_number}</dd></div>}
       <div><dt>Policyholder</dt><dd>{insurance.subscriber} ({insurance.relationship})</dd></div><div><dt>Effective</dt><dd>{formatPortalDate(insurance.effective_on)}</dd></div></dl></> : <p>No current insurance on file.</p>}
@@ -167,10 +171,10 @@ function EntryForm({ base, busy, save }: { base: string; busy: boolean; save: Sa
     <button>Post transaction</button></fieldset></form></details>
 }
 
-export default function Billing({ patientId, archived = false }: { patientId?: number; archived?: boolean }) {
+export default function Billing({ patientId, archived = false, active = true }: { patientId?: number; archived?: boolean; active?: boolean }) {
   const base = patientId === undefined ? '/portal/billing' : '/patients/' + patientId + '/billing'
   const [revision, setRevision] = useState(0)
-  const {data: account, error} = useRead<Account>(base, revision)
+  const {data: account, error} = useRead<Account>(base, revision, active)
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
   const [notice, setNotice] = useState('')
@@ -192,7 +196,7 @@ export default function Billing({ patientId, archived = false }: { patientId?: n
     {account && <><div className="bill-balance"><div><small>Patient accounts</small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
       <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
       <div className="bill-columns"><div><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
-        <Coverage key={account.insurance?.revision ?? 0} insurance={account.insurance} name={account.patient_name} editable={patientId === undefined} busy={busy} save={save}/>
+        <Coverage insurance={account.insurance} name={account.patient_name} editable={patientId === undefined} busy={busy} save={save}/>
         <Assistance account={account} staff={patientId !== undefined} archived={archived} busy={busy} base={base} save={save}/>
       </div></div></>}
   </section>

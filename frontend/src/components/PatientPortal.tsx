@@ -77,7 +77,7 @@ export default function PatientPortal({ section, onNavigate }: {
           <PortalReferrals />
           <ImagingHistory />
         </div>}
-        {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing /></div>}
+        {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /></div>}
         {section === 'documents' && <Documents />}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">
