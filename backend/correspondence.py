@@ -1,0 +1,85 @@
+"""Patient-owned conversations routed to the office, clinicians or billing."""
+from datetime import datetime, timezone
+from typing import Literal
+from uuid import UUID
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
+
+from backend.models import Patient, PortalMessage, PortalThread, UserAccount
+from backend.patient_lifecycle import lock_active_patient
+
+
+class MessageBody(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    body: str = Field(min_length=1, max_length=4000)
+    reference: UUID
+
+
+class Compose(MessageBody):
+    recipient: Literal["office", "provider", "billing"]
+    subject: str = Field(min_length=1, max_length=120)
+
+
+class Reply(MessageBody):
+    thread_id: int = Field(gt=0)
+
+
+def visible(account):
+    if account.account_type == "patient":
+        return PortalThread.patient_id == account.patient_id
+    recipients = {"admin": ("office", "billing"), "clinician": ("provider",)}
+    return PortalThread.recipient.in_(recipients.get(account.workspace_role, ()))
+
+
+def get_thread(session, account, identifier):
+    thread = session.scalar(select(PortalThread).where(visible(account), PortalThread.id == identifier))
+    if thread is None:
+        raise HTTPException(404, "Conversation not found.")
+    return thread
+
+
+def inbox(session, account):
+    latest = (select(PortalMessage.thread_id, func.max(PortalMessage.id).label("last_id"))
+              .join(PortalThread).where(visible(account)).group_by(PortalMessage.thread_id).subquery())
+    query = (select(PortalThread, Patient.first_name, Patient.last_name, PortalMessage.sent_at, UserAccount.account_type)
+             .join(latest, latest.c.thread_id == PortalThread.id).join(PortalMessage, PortalMessage.id == latest.c.last_id)
+             .join(UserAccount, UserAccount.id == PortalMessage.sender_id).join(Patient, Patient.id == PortalThread.patient_id)
+             .order_by(PortalMessage.sent_at.desc(), PortalMessage.id.desc()))
+    return [dict(id=t.id, subject=t.subject, recipient=t.recipient, patient=f"{first} {last}",
+                 updated_at=utc_stamp(updated), awaiting_staff=who == "patient") for t, first, last, updated, who in session.execute(query)]
+
+
+def utc_stamp(value):
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def read_messages(session, thread):
+    rows = session.execute(select(PortalMessage, UserAccount).join(UserAccount, UserAccount.id == PortalMessage.sender_id)
+                           .where(PortalMessage.thread_id == thread.id).order_by(PortalMessage.id))
+    return [dict(id=m.id, body=m.body, sent_at=utc_stamp(m.sent_at), patient_sender=u.account_type == "patient",
+                 author=u.username) for m, u in rows]
+
+
+def send(session, account, data):
+    new = isinstance(data, Compose)
+    thread = None if new else get_thread(session, account, data.thread_id)
+    lock_active_patient(session, account.patient_id if new else thread.patient_id)
+    existing = session.scalar(select(PortalMessage).where(PortalMessage.sender_id == account.id,
+                                                           PortalMessage.reference == str(data.reference)))
+    if existing:
+        original = get_thread(session, account, existing.thread_id)
+        first = session.scalar(select(func.min(PortalMessage.id)).where(PortalMessage.thread_id == original.id))
+        same = ((first == existing.id and original.recipient == data.recipient and original.subject == data.subject)
+                if new else first != existing.id and original.id == thread.id)
+        if same and existing.body == data.body:
+            return original.id
+        raise HTTPException(409, "This message reference has already been used.")
+    if new:
+        thread = PortalThread(patient_id=account.patient_id, subject=data.subject, recipient=data.recipient)
+        session.add(thread)
+        session.flush()
+    session.add(PortalMessage(thread_id=thread.id, sender_id=account.id, body=data.body,
+                              reference=str(data.reference), sent_at=datetime.now(timezone.utc)))
+    return thread.id

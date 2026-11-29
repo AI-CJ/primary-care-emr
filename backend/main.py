@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from backend import lab_desk, chart_documents
+from backend import lab_desk, chart_documents, correspondence
 from backend.database import engine
 from backend import billing, billing_reports, claim_work
 from backend.dashboard import WorkQueueCounts, read_work_queue_counts
@@ -261,10 +261,12 @@ _PATIENT_GET_PATHS = {
     "/portal/appointments", "/portal/problems", "/portal/medications",
     "/portal/allergies", "/portal/vitals", "/portal/care-goals",
     "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
+    "/portal/messages", "/portal/messages/thread",
     "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
     ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"), ("POST", "/portal/billing/assistance/reply"),
+    ("POST", "/portal/messages"), ("POST", "/portal/messages/reply"),
     ("PUT", "/portal/communication-preferences"),
     ("POST", "/portal/appointment-change-requests"),
 }
@@ -1134,6 +1136,55 @@ def billing_administrator(account=Depends(_current_account)):
     if account.workspace_role != "admin":
         raise HTTPException(403, "Patient accounts access required.")
     return account
+
+
+@app.get("/portal/messages")
+def patient_inbox(account=Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return correspondence.inbox(session, account)
+
+
+@app.get("/staff/messages")
+def staff_inbox(account=Depends(_current_account)):
+    with Session(engine) as session:
+        return correspondence.inbox(session, account)
+
+
+def conversation_detail(thread_id, account, request):
+    with Session(engine) as session:
+        thread = correspondence.get_thread(session, account, thread_id)
+        request.state.audit_patient_id = thread.patient_id
+        return correspondence.read_messages(session, thread)
+
+
+@app.get("/portal/messages/thread")
+def patient_conversation(thread_id: int, request: Request, account=Depends(_current_patient_account)):
+    return conversation_detail(thread_id, account, request)
+
+
+@app.get("/staff/messages/thread")
+def staff_conversation(thread_id: int, request: Request, account=Depends(_current_account)):
+    return conversation_detail(thread_id, account, request)
+
+
+@app.post("/portal/messages", status_code=201)
+def start_conversation(data: correspondence.Compose, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        return {"id": correspondence.send(session, account, data)}
+
+
+@app.post("/portal/messages/reply")
+def patient_reply(data: correspondence.Reply, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        return {"id": correspondence.send(session, account, data)}
+
+
+@app.post("/staff/messages/reply")
+def staff_reply(data: correspondence.Reply, request: Request, account=Depends(_current_account)):
+    with Session(engine) as session, session.begin():
+        identifier = correspondence.send(session, account, data)
+        request.state.audit_patient_id = correspondence.get_thread(session, account, identifier).patient_id
+        return {"id": identifier}
 
 
 @app.get("/portal/billing")

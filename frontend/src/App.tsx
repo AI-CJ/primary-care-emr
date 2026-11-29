@@ -51,6 +51,7 @@ const VitalList = lazy(() => import('./components/VitalList'))
 const loadPatientPortal = () => import('./components/PatientPortal')
 const PatientPortal = lazy(loadPatientPortal)
 const Billing = lazy(() => import('./components/Billing'))
+const MessageCenter = lazy(() => import('./components/MessageCenter'))
 const BillingQueue = lazy(() => import('./components/BillingDesk'))
 const AuditReview = lazy(() => import('./components/AuditReview'))
 const OutsideRecords = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.OutsideRecords })))
@@ -552,6 +553,8 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
 
   if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} chartError={error}
     onOpenVisit={(patientId, appointmentId) => void openPatient(patientId, appointmentId)} />
+
+  if (destination === 'messages') return <MessageCenter staff admin={isAdmin}/>
 
   if (destination === 'requests') {
     return (

@@ -20,6 +20,7 @@ import PortalCommunicationPreferences from './PortalCommunicationPreferences'
 import PortalAppointmentChangeRequests from './PortalAppointmentChangeRequests'
 import './PatientPortalPreview.css'
 
+const MessageCenter = lazy(() => import('./MessageCenter'))
 const Billing = lazy(() => import('./Billing'))
 
 export default function PatientPortal({ section, onNavigate, displayName }: {
@@ -81,6 +82,7 @@ export default function PatientPortal({ section, onNavigate, displayName }: {
           <ImagingHistory />
         </div>}
         {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /><PracticeContacts /></div>}
+        {visited.includes('messages') && <div hidden={section !== 'messages'}><MessageCenter active={section === 'messages'}/></div>}
         {section === 'documents' && <Documents />}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">

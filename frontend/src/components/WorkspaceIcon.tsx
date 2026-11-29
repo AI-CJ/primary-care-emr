@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 
-export type WorkspaceIconName = 'dashboard' | 'patients' | 'calendar' | 'history' | 'requests' | 'labs' | 'results' | 'referrals' | 'goals' | 'followups' | 'audit' | 'billing' | 'clinician' | 'person' | 'health' | 'heart' | 'settings' | 'arrow'
+export type WorkspaceIconName = 'dashboard' | 'patients' | 'calendar' | 'history' | 'requests' | 'labs' | 'results' | 'referrals' | 'goals' | 'followups' | 'audit' | 'billing' | 'clinician' | 'person' | 'health' | 'heart' | 'settings' | 'messages' | 'arrow'
 
 /** Small, purpose-built line drawings; the visible labels carry the meaning. */
 export function WorkspaceIcon({ name, size = 20 }: { name: WorkspaceIconName; size?: number }) {
   const shapes: Record<WorkspaceIconName, ReactNode> = {
+    messages: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.4" /><rect x="14" y="3" width="7" height="7" rx="1.4" /><rect x="3" y="14" width="7" height="7" rx="1.4" /><rect x="14" y="14" width="7" height="7" rx="1.4" /></>,
     patients: <><circle cx="9" cy="7" r="3" /><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h2" /></>,

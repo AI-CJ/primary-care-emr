@@ -124,7 +124,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
         )}
 
         {section !== 'home' && <SectionNavigation label="Patient portal preview sections"
-          options={portalSections.filter((option) => !['preferences', 'billing'].includes(option.id))}
+          options={portalSections.filter((option) => !['preferences', 'billing', 'messages'].includes(option.id))}
           current={section} onChange={navigate} />}
         <h2 className="portal-section-heading" tabIndex={-1} ref={sectionHeading}>
           {portalSections.find(option => option.id === section)?.label}
