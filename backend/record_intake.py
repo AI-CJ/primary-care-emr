@@ -44,7 +44,10 @@ async def read_upload(request):
         payload.extend(chunk)
     try:
         return Upload.model_validate_json(payload)
-    except ValidationError:
+    except ValidationError as exc:
+        if any(e["loc"] == ("content",) and e["type"] == "string_too_long"
+               for e in exc.errors(include_input=False)):
+            raise HTTPException(413, "Choose a file of 5 MB or less.") from None
         raise HTTPException(422, "Check the record title, file, and date before submitting.") from None
 
 
