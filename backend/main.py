@@ -99,7 +99,7 @@ from backend.encounter_vitals import (
     unlink_encounter_vital,
 )
 from backend.lab_orders import (
-    cancel_lab_order,
+    set_lab_priority, cancel_lab_order,
     create_lab_order,
     list_lab_orders,
     list_patient_lab_orders,
@@ -173,7 +173,7 @@ from backend.schemas import (
     EncounterRead,
     EncounterUpdate,
     PortalVisitSummary,
-    LabOrderCancel,
+    LabPriorityChange, LabOrderCancel,
     LabOrderCreate,
     LabOrderRead,
     LabResultCreate,
@@ -617,9 +617,9 @@ def read_patient_timeline(patient_id: int, limit: int = Query(default=50, ge=1, 
 
 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
-def read_dashboard_work_queue_counts():
+def read_dashboard_work_queue_counts(account=Depends(_current_account)):
     with Session(engine) as session:
-        return read_work_queue_counts(session)
+        return read_work_queue_counts(session, urgent_only=account.staff_role == "clinician")
 
 
 @app.get(
@@ -1492,7 +1492,7 @@ def check_out_of_lab(visit_id: int, account=Depends(_current_account)):
     "/worklists/pending-lab-orders",
     response_model=list[PendingLabOrderRead],
 )
-def read_pending_lab_orders():
+def read_pending_lab_orders(account=Depends(_current_account)):
     with Session(engine) as session:
         return [
             PendingLabOrderRead(
@@ -1501,7 +1501,7 @@ def read_pending_lab_orders():
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
                 visit_date=visit_date,
             )
-            for order, visit_date, patient in list_pending_lab_orders(session)
+            for order, visit_date, patient in list_pending_lab_orders(session, urgent_only=account.staff_role == "clinician")
         ]
 
 
@@ -1577,6 +1577,14 @@ def add_encounter_lab_order(encounter_id: int, order_data: LabOrderCreate):
         order = create_lab_order(session, encounter_id, order_data)
         session.commit()
         session.refresh(order)
+        return LabOrderRead.model_validate(order)
+
+
+@app.put("/lab-orders/{order_id}/priority", response_model=LabOrderRead)
+def change_lab_priority(order_id: int, change: LabPriorityChange):
+    with Session(engine) as session:
+        order = set_lab_priority(session, order_id, change.priority)
+        session.commit()
         return LabOrderRead.model_validate(order)
 
 

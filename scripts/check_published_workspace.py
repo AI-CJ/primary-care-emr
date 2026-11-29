@@ -99,9 +99,13 @@ def verify_workspace(url, revision):
         expect(page.get_by_role("region", name="Prior imaging reports")).to_contain_text("Wrist radiographs")
         page.get_by_role("button", name="Immunizations", exact=True).click()
         expect(page.get_by_role("region", name="Vaccination history")).to_contain_text("influenza virus vaccine", ignore_case=True)
-        # A live clinician can clear a duplicate request without erasing history.
+        # Escalate a chart order and handle it in the clinician exception queue.
+        page.get_by_role("button", name="Labs & referrals", exact=True).click()
+        panel = page.locator(".patient-lab-row").filter(has_text="Basic metabolic panel")
+        panel.get_by_role("button", name="Flag urgent", exact=True).click()
+        expect(panel.get_by_role("button", name="Set routine", exact=True)).to_be_visible()
         page.get_by_role("navigation", name="Staff workspace").get_by_role("button", name="Dashboard", exact=True).click()
-        page.locator(".dashboard-queue").filter(has_text="Pending labs").click()
+        page.locator(".dashboard-queue").filter(has_text="Urgent labs").click()
         page.get_by_role("searchbox", name="Find a request").fill("Jordan Lee Basic metabolic panel")
         pending = page.locator(".pending-lab-row").filter(has_text="Basic metabolic panel").filter(has_text="Jordan Lee")
         expect(pending).to_be_visible(timeout=TIMEOUT)

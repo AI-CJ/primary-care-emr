@@ -116,14 +116,14 @@ def run():
             ("Appointment requests", "Appointment change requests"),
             ("Results to release", "Lab Results to Release"),
             ("Open follow-ups", "Open Follow-ups"),
-            ("Pending labs", "Pending Lab Requests"),
+            ("Lab order tracking", "Lab order tracking"),
             ("Pending referrals", "Pending Referrals"),
             ("Active care goals", "Active Care Goals"),
         )
         for title, heading in destinations:
             page.locator(".dashboard-queue").filter(has_text=title).click()
             expect(page.get_by_role("heading", name=heading, exact=True)).to_be_focused()
-            if title == "Pending labs":
+            if title == "Lab order tracking":
                 pending = page.locator(".pending-lab-row")
                 expect(pending).to_have_count(6, timeout=TIMEOUT)
                 pages = page.get_by_role("navigation", name="Pending lab pages")
@@ -403,7 +403,7 @@ def run():
         page.get_by_role("region", name="Lab History").get_by_role("button", name="Refresh", exact=True).click()
         expect(order).to_contain_text("Resulted")
         staff_section(page, "Dashboard")
-        page.locator(".dashboard-queue").filter(has_text="Pending labs").click()
+        page.locator(".dashboard-queue").filter(has_text="Lab order tracking").click()
         page.get_by_role("searchbox", name="Find a request").fill("Example screening panel")
         expect(page.get_by_text("No pending requests match your filters.")).to_be_visible()
         staff_section(page, "Dashboard")

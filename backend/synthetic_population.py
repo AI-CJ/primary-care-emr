@@ -607,6 +607,7 @@ def add_clinic_population(session: Session, *, as_of: date,
     vital_links = []
     problem_links = []
     rng = Random(SEED + 189)
+    escalations = 0
     for chart, note, vital, tests in encounters:
         linked = note.finalized_at - timedelta(minutes=10)
         vital_links.append(dict(encounter_id=note.id, vital_id=vital.id, linked_at=linked,
@@ -625,7 +626,11 @@ def add_clinic_population(session: Session, *, as_of: date,
         for c, problem, result in tests:
             name, reason = c.lab
             due = note.visit_date if result else note.visit_date + timedelta(days=(30, 60, 90)[chart.patient.id % 3])
-            order = LabOrder(encounter_id=note.id, due_on=due, test_name=name, priority="routine",
+            urgent = not result and due < as_of and escalations < 2
+            if urgent:
+                escalations += 1
+                reason += f" On {as_of.isoformat()}, the clinician requested prompt collection after the monitoring date passed."
+            order = LabOrder(encounter_id=note.id, due_on=due, test_name=name, priority="urgent" if urgent else "routine",
                              clinical_reason=reason, status="resulted" if result else "ordered",
                              ordered_at=linked, indications=[LabOrderIndication(**diagnosis_snapshot(problem))])
             session.add(order)

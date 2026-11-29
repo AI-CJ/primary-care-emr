@@ -1,3 +1,4 @@
+import LabPriorityButton from './LabPriorityButton'
 import DiagnosisIndications from './DiagnosisIndications'
 import { useEffect, useRef, useState } from 'react'
 import PendingLabActions, { type LabResolution } from './PendingLabActions'
@@ -118,6 +119,8 @@ function PatientLabHistory({ patientId, archived = false }: PatientLabHistoryPro
                 {' · '}
                 Request #{order.id}
               </p>
+              {order.status === 'ordered' && !archived && <LabPriorityButton order={order} onSaved={updated =>
+                setOrders(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item))} />}
               <DiagnosisIndications records={order.indications} />
               {order.clinical_reason && (
                 <p className="patient-lab-details">

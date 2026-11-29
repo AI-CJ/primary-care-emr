@@ -103,7 +103,7 @@ def list_portal_preview_lab_orders(
 
 
 def list_pending_lab_orders(
-    session: Session,
+    session: Session, *, urgent_only: bool = False,
 ) -> list[tuple[LabOrder, date, Patient]]:
     """Outstanding orders for the clinic worklist, oldest first within priority."""
     query = (
@@ -118,6 +118,8 @@ def list_pending_lab_orders(
             LabOrder.id,
         )
     )
+    if urgent_only:
+        query = query.where(LabOrder.priority == "urgent")
     return list(session.execute(query).all())
 
 
@@ -213,6 +215,15 @@ def _lock_active_lab_order(session: Session, order_id: int) -> LabOrder:
     )
     if order is None:
         raise HTTPException(status_code=404, detail="Lab request not found")
+    return order
+
+
+def set_lab_priority(session: Session, order_id: int, priority: str):
+    order = _lock_active_lab_order(session, order_id)
+    if order.status != "ordered":
+        raise HTTPException(409, detail="Only outstanding orders can change priority.")
+    order.priority = priority
+    session.flush()
     return order
 
 

@@ -16,6 +16,7 @@ type Props = {
 }
 
 export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNavigate }: Props) {
+  const labels = { ...staffDestinationLabels, labs: isAdmin ? "Lab order tracking" : "Urgent labs" }
   const visible = groups.filter((group) => isAdmin || group.label !== 'Administration')
   return (
     <aside className="workspace-sidebar">
@@ -29,7 +30,7 @@ export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNav
                 aria-current={current === destination ? 'page' : undefined}
                 onClick={() => onNavigate(destination)}>
                 <WorkspaceIcon name={destinationIcon(destination)} size={18} />
-                <span>{staffDestinationLabels[destination]}</span>
+                <span>{labels[destination]}</span>
               </button>
             ))}
           </div>
@@ -42,7 +43,7 @@ export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNav
           {chartOpen && <option value="chart" disabled>Patient chart</option>}
           {visible.map((group) => (
             <optgroup key={group.label} label={group.label}>
-              {group.destinations.map((destination) => <option key={destination} value={destination}>{staffDestinationLabels[destination]}</option>)}
+              {group.destinations.map((destination) => <option key={destination} value={destination}>{labels[destination]}</option>)}
             </optgroup>
           ))}
         </select>

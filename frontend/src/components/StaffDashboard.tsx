@@ -12,7 +12,7 @@ const queues = [
   { id: 'requests', title: 'Appointment requests', description: 'Review requested changes' },
   { id: 'results', title: 'Results to release', description: 'Review results before release' },
   { id: 'followups', title: 'Open follow-ups', description: 'Review outstanding care tasks' },
-  { id: 'labs', title: 'Pending labs', description: 'Track outstanding laboratory orders' },
+  { id: 'labs', title: 'Lab order tracking', description: 'Track outstanding laboratory orders' },
   { id: 'referrals', title: 'Pending referrals', description: 'Review specialist referrals' },
   { id: 'goals', title: 'Active care goals', description: 'Review ongoing care plans' },
 ] as const
@@ -27,7 +27,7 @@ async function loadRows<T>(path: string, signal: AbortSignal): Promise<T[]> {
   return data as T[]
 }
 
-export default function StaffDashboard({ onNavigate }: { onNavigate: (destination: StaffDestination) => void }) {
+export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boolean; onNavigate: (destination: StaffDestination) => void }) {
   const [day, setDay] = useState(localDate)
   const [revision, setRevision] = useState(0)
   const [schedule, setSchedule] = useState<LoadState<DailyScheduleEntry[]>>({ status: 'loading' })
@@ -95,9 +95,9 @@ export default function StaffDashboard({ onNavigate }: { onNavigate: (destinatio
     <div className="dashboard-queue-grid">
       {queues.map(queue => {
         return <button className="dashboard-queue" key={queue.id} type="button" onClick={() => onNavigate(queue.id)}>
-          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(queue.id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
+          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(queue.id)} size={22} /></span><span>{!isAdmin && queue.id === 'labs' ? 'Urgent labs' : queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
           <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[queue.id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
-          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
+          <span>{counts.status === 'error' ? 'Open queue to review its records' : !isAdmin && queue.id === 'labs' ? 'Review flagged outstanding requests' : queue.description}</span>
         </button>
       })}
     </div>

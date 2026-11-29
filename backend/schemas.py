@@ -660,6 +660,10 @@ class LabOrderCreate(LabOrderBase):
     problem_ids: list[ProblemId] = Field(default_factory=list, max_length=20)
 
 
+class LabPriorityChange(BaseModel):
+    priority: Literal["routine", "urgent"]
+
+
 class LabOrderCancel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

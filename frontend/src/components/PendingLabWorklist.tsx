@@ -12,13 +12,14 @@ type PendingLabOrder = LabOrder & {
 }
 
 type PendingLabWorklistProps = {
+  urgentOnly: boolean
   onBack: () => void
   onOpenPatient: (patientId: number) => void
   patientError: string | null
 }
 
 function PendingLabWorklist({
-  onBack,
+  urgentOnly, onBack,
   onOpenPatient,
   patientError,
 }: PendingLabWorklistProps) {
@@ -104,9 +105,9 @@ function PendingLabWorklist({
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="pending-labs-heading">Pending Lab Requests</h1>
+            <h1 id="pending-labs-heading">{urgentOnly ? 'Urgent labs' : 'Lab order tracking'}</h1>
             <p className="pending-lab-intro">
-              Outstanding requests, with urgent requests first. Record a received result or cancel a request that is no longer needed without leaving this list.
+              {urgentOnly ? 'Outstanding orders flagged for urgent follow-up.' : 'Outstanding lab requests by priority and collection due date.'}
             </p>
           </div>
           <button
@@ -143,11 +144,11 @@ function PendingLabWorklist({
                 <input id={filterId + "-search"} type="search" placeholder="Patient, test or request number" value={query} disabled={locked}
                   onChange={event => { setQuery(event.target.value); setRequestedPage(0) }} />
               </div>
-              <div className="form-field"><label htmlFor={filterId + "-priority"}><span>Priority</span></label>
+              {!urgentOnly && <div className="form-field"><label htmlFor={filterId + "-priority"}><span>Priority</span></label>
                 <select id={filterId + "-priority"} value={priority} disabled={locked} onChange={event => { setPriority(event.target.value as LabQueueFilter); setRequestedPage(0) }}>
                   <option value="all">All priorities</option><option value="urgent">Urgent</option><option value="routine">Routine</option>
                 </select>
-              </div>
+              </div>}
               <button type="button" className="secondary-action-button" disabled={locked || (!query && priority === 'all')} onClick={clearFilters}>Clear filters</button>
             </div>
             <div className="lab-queue-pagebar">
