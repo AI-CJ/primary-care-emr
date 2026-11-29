@@ -51,6 +51,44 @@ def verify_notices(url):
     print("Distributed third-party notices verified.")
 
 
+CASE_REASON = "Office follow-up for billing verification"
+
+
+def sign_billing_visit(page):
+    page.get_by_role("button", name="Visit notes", exact=True).click()
+    page.get_by_role("button", name="+ Add Visit Note").click()
+    page.get_by_label("Reason for visit *").fill(CASE_REASON)
+    page.get_by_label("Assessment", exact=True).fill("Stable at follow-up.")
+    page.get_by_label("Plan", exact=True).fill("Continue routine follow-up.")
+    page.get_by_role("button", name="Save Visit Note").click()
+    visit = page.locator(".encounter-row").filter(has_text=CASE_REASON)
+    visit.get_by_text("Review and finalize", exact=True).click()
+    visit.get_by_role("button", name="Confirm finalization").click()
+    expect(visit.get_by_text("Finalized", exact=True)).to_be_visible()
+
+
+def remit_denied_claim(page):
+    page.get_by_role("button", name="Encounter claims", exact=True).click()
+    case = page.get_by_role("region", name="Encounter claims")
+    case.get_by_label("Patient, chart or visit reason").fill(CASE_REASON)
+    case.get_by_role("button", name=re.compile("Jordan Lee")).click()
+    case.get_by_label("Reviewed charge ($)").fill("180")
+    case.get_by_label("Simulated payer").fill("Demo PPO")
+    case.get_by_role("button", name="Submit reviewed claim").click()
+    case.get_by_label("Payer response").select_option("denied")
+    case.get_by_label("Denial reason").fill("Subscriber identifier missing")
+    case.get_by_role("button", name="Record denial").click()
+    expect(case.get_by_role("list", name="Claim history")).to_contain_text("Subscriber identifier missing")
+    case.get_by_label("Resubmission details").fill("Verified subscriber identifier")
+    case.get_by_role("button", name="Resubmit claim").click()
+    case.get_by_label("Payer payment ($)").fill("95")
+    case.get_by_label("Contractual adjustment ($)").fill("45")
+    case.get_by_label("Remittance reference").fill("Demo EOB 12")
+    case.get_by_role("button", name="Post remittance").click()
+    expect(case.get_by_role("list", name="Claim history")).to_contain_text("Patient portion $40.00")
+    expect(case.get_by_role("list", name="Claim history")).to_contain_text("admin")
+
+
 def verify_billing(page, nav):
     account = page.get_by_role("region", name="Billing account")
     nav.get_by_role("button", name="Billing", exact=True).click()
@@ -121,11 +159,12 @@ def verify_billing(page, nav):
     report = page.get_by_role("region", name="Billing reconciliation")
     expect(report.get_by_text("Closing net balance", exact=True)).to_be_visible()
     expect(report.get_by_text("Outstanding receivables", exact=True)).to_be_visible()
+    remit_denied_claim(page)
     page.get_by_role("button", name="Sign out", exact=True).click()
     page.get_by_role("button", name="Switch to patient sign-in").click()
     page.get_by_role("button", name="Sign in as Jordan Lee").click()
     nav.get_by_role("button", name="Billing", exact=True).click()
-    expect(balance).to_have_text("$20.00")
+    expect(balance).to_have_text("$60.00")
     expect(account.get_by_text("Approved · $15.00 credited", exact=True)).to_be_visible()
     categories.select_option("Annual payment summary")
     annual.locator("summary").click()
@@ -228,6 +267,7 @@ def verify_workspace(url, revision):
         expect(page.get_by_role("region", name="Prior imaging reports")).to_contain_text("Wrist radiographs")
         page.get_by_role("button", name="Immunizations", exact=True).click()
         expect(page.get_by_role("region", name="Vaccination history")).to_contain_text("influenza virus vaccine", ignore_case=True)
+        sign_billing_visit(page)
         # An urgent order stays in the chart until its result is ready for review.
         page.get_by_role("button", name="Labs & referrals", exact=True).click()
         panel = page.locator(".patient-lab-row").filter(has_text="Basic metabolic panel")
