@@ -740,3 +740,10 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .arrival-list p, .arrival-list ul { margin: .4rem 0 0; font-size: .9rem; color: var(--text-muted); }
 .arrival-list ul { list-style: none; padding: 0; }
 .arrival-list li { display: flex; align-items: baseline; gap: .65rem; padding-block: .25rem; }
+
+.lab-home-actions { display: grid; margin-top: 1rem; }
+.lab-home-actions button { display: grid; grid-template-columns: 24px 1fr 16px; align-items: center; gap: 1rem; padding: 1rem .5rem; color: #205347; background: transparent; border: 0; border-top: 1px solid var(--border); text-align: left; cursor: pointer; }
+.lab-home-actions button:hover { background: #edf5f2; }
+.lab-home-actions :is(strong, small) { display: block; }
+.lab-home-actions small { margin-top: .2rem; color: var(--text-muted); }
+.session-bar .workspace-home-action { min-height: 44px; }

@@ -19,8 +19,10 @@ import PortalCommunicationPreferences from './PortalCommunicationPreferences'
 import PortalAppointmentChangeRequests from './PortalAppointmentChangeRequests'
 import './PatientPortalPreview.css'
 
-export default function PatientPortal() {
-  const [section, setSection] = useState<PortalSection>('home')
+export default function PatientPortal({ section, onNavigate }: {
+  section: PortalSection
+  onNavigate: (next: PortalSection) => void
+}) {
   const [visited, setVisited] = useState<PortalSection[]>(['home'])
   const pageHeading = useRef<HTMLHeadingElement>(null)
   const sectionHeading = useRef<HTMLHeadingElement>(null)
@@ -36,7 +38,7 @@ export default function PatientPortal() {
   function navigate(next: PortalSection) {
     if (next === section) return
     moveFocus.current = true
-    setSection(next)
+    onNavigate(next)
     setVisited((current) => current.includes(next) ? current : [...current, next])
   }
 

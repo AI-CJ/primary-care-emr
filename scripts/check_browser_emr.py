@@ -8,9 +8,11 @@ from playwright.sync_api import expect, sync_playwright
 if __package__:
     from .check_worklist_usability import exercise_worklist_usability
     from .check_screen_loading import exercise_screen_loading
+    from .check_workspace_navigation import exercise_workspace_navigation
 else:
     from check_worklist_usability import exercise_worklist_usability
     from check_screen_loading import exercise_screen_loading
+    from check_workspace_navigation import exercise_workspace_navigation
 
 URL = "http://127.0.0.1:4174/primary-care-emr/"
 TIMEOUT = 120_000
@@ -588,6 +590,7 @@ def run():
         portal_section(page, "Appointments & visits")
         expect(page.get_by_text("No requests submitted yet.")).to_be_visible()
         verify_lab_and_documents(page)
+        exercise_workspace_navigation(page)
         assert not errors, errors
         exercise_screen_loading(browser, URL)
         browser.close()

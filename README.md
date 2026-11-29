@@ -19,7 +19,7 @@ Primary Care EMR is a full-stack electronic medical record and patient portal fo
 
 Select a staff account on the sign-in screen, or choose **Switch to patient sign-in** to explore the portal as Jordan Lee or Maria Thompson. The application prepares its isolated Python runtime while the sign-in page is open. Once **Workspace ready** appears, account sign-in typically takes a fraction of a second in the measured test environments.
 
-Changes persist in the current tab when switching accounts. **Demo reset**, refreshing, or closing the tab restores or discards the local workspace. No orders, messages or referrals are transmitted to outside clinical services.
+Two fictional patients start with specimens collected and are ready for lab checkout. **Workspace home** returns to the current role’s home while keeping the session open. Changes persist in the current tab when switching accounts. **Demo reset**, refreshing, or closing the tab restores or discards the local workspace. No orders, messages or referrals are transmitted to outside clinical services.
 
 ## Clinical workspace
 
