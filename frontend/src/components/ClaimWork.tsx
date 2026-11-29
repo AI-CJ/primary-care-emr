@@ -1,0 +1,94 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
+import { money, useBillingRead } from '../billingData'
+import { formatPortalDate } from '../portalAppointments'
+
+const stages = {
+  review: 'Charge review', submitted: 'Submitted', denied: 'Denial follow-up',
+  resubmitted: 'Resubmitted', settled: 'Remittance posted',
+}
+type Stage = keyof typeof stages
+type ClaimEvent = { stage: Exclude<Stage, 'review'>; at: string; operator: string; note?: string;
+  amount_cents?: number; payer?: string; payer_cents?: number; adjustment_cents?: number }
+type Visit = { id: number; patient: string; patient_id: number; service_on: string; reason: string;
+  payer: string | null; stage: Stage; history: ClaimEvent[] }
+
+function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [mode, setMode] = useState('settled')
+  const retry = useRef({ body: '', reference: '' })
+  const submitted = visit.history[0]
+  const stage = visit.stage === 'review' ? 'submitted' : visit.stage === 'denied' ? 'resubmitted' : mode
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    const cents = (key: string) => Math.round(Number(form.get(key)) * 100)
+    const fields = stage === 'submitted' ? { payer: form.get('payer'), amount_cents: cents('charge') }
+      : stage === 'settled' ? { note: form.get('note'), payer_cents: cents('paid'), adjustment_cents: cents('adjusted') }
+      : { note: form.get('note') }
+    const action = { revision: visit.history.length, stage, ...fields }
+    const body = JSON.stringify(action)
+    if (retry.current.body !== body) retry.current = { body, reference: crypto.randomUUID() }
+    setBusy(true)
+    setError('')
+    try {
+      const result = await apiFetch(API_BASE_URL + '/admin/billing/claims/' + visit.id, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...action, reference: retry.current.reference }),
+      })
+      if (!result.ok) throw new Error(await getApiErrorMessage(result))
+      refresh()
+    } catch (err) { setError(err instanceof Error ? err.message : 'The claim could not be saved.') }
+    finally { setBusy(false) }
+  }
+  return <div className="claim-detail">
+    <p>{visit.reason} · Encounter #{visit.id} · Chart #{visit.patient_id}</p>
+    {submitted && <p><strong>{money(submitted.amount_cents!)} reviewed charge</strong> · {submitted.payer}</p>}
+    {visit.history.length > 0 && <ol aria-label="Claim history">{visit.history.map((entry, index) =>
+      <li key={index}><strong>{stages[entry.stage]}</strong> · {entry.operator} · {formatPortalDate(entry.at.slice(0, 10))}
+        {entry.note && <div>{entry.note}</div>}
+        {entry.stage === 'settled' && <div>Payer {money(entry.payer_cents!)} · Adjustment {money(entry.adjustment_cents!)}
+          {' · Patient portion '}{money(submitted.amount_cents! - entry.payer_cents! - entry.adjustment_cents!)}</div>}</li>)}</ol>}
+    {visit.stage !== 'settled' && <form className="bill-desk-filters" onSubmit={save}>
+      {stage === 'submitted' && <><label>Reviewed charge ($)<input name="charge" type="number" step=".01" min=".01" max="1000000" required /></label>
+        <label>Simulated payer<input name="payer" defaultValue={visit.payer ?? ''} maxLength={120} required /></label></>}
+      {(visit.stage === 'submitted' || visit.stage === 'resubmitted') && <label>Payer response
+        <select value={mode} onChange={e => setMode(e.target.value)}><option value="settled">Remittance</option><option value="denied">Denial</option></select></label>}
+      {stage === 'settled' && <><label>Payer payment ($)<input name="paid" type="number" min="0" step=".01" max="1000000" required /></label>
+        <label>Contractual adjustment ($)<input name="adjusted" type="number" min="0" step=".01" max="1000000" required /></label></>}
+      {stage !== 'submitted' && <label>{stage === 'denied' ? 'Denial reason' : stage === 'resubmitted' ? 'Resubmission details' : 'Remittance reference'}
+        <input key={stage} name="note" maxLength={500} required /></label>}
+      <button disabled={busy}>{stage === 'submitted' ? 'Submit reviewed claim' : stage === 'denied' ? 'Record denial'
+        : stage === 'resubmitted' ? 'Resubmit claim' : 'Post remittance'}</button>
+    </form>}
+    {error && <p role="alert">{error}</p>}
+  </div>
+}
+
+export default function ClaimWork({ revision, refresh }: { revision: number; refresh: () => void }) {
+  const {data, error} = useBillingRead<Visit[]>('/admin/billing/claims', revision)
+  const [filter, setFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const [open, setOpen] = useState<number | null>(null)
+  const rows = (data ?? []).filter(v => (!filter || v.stage === filter) &&
+    (v.patient + ' ' + v.patient_id + ' ' + v.reason).toLowerCase().includes(search.trim().toLowerCase()))
+  const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 8) - 1))
+  return <section className="billing-panel" aria-label="Encounter claims"><h2>Encounter claims</h2>
+    <div className="bill-desk-filters"><label>Patient, chart or visit reason<input type="search" value={search}
+      onChange={e => { setSearch(e.target.value); setPage(0) }} /></label>
+      <label>Claim status<select value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}>
+        <option value="">All statuses</option>{Object.entries(stages).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></div>
+    {error && <p role="alert">{error}</p>}
+    <p role="status">{data ? rows.length + ' matching encounters' : !error ? 'Loading signed encounters…' : ''}</p>
+    <ul className="claim-list">{rows.slice(current * 8, current * 8 + 8).map(v => <li key={v.id}>
+      <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
+        <span><strong>{v.patient}</strong><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
+        <span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></button>
+      {open === v.id && <ClaimDetail key={v.history.length} visit={v} refresh={refresh} />}</li>)}</ul>
+    {rows.length > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => setPage(current - 1)}>Previous</button>
+      <span>Page {current + 1} of {Math.ceil(rows.length / 8)}</span><button disabled={(current + 1) * 8 >= rows.length}
+        onClick={() => setPage(current + 1)}>Next</button></nav>}
+  </section>
+}

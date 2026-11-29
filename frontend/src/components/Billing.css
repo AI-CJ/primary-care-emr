@@ -100,3 +100,15 @@
   .billing-desk-masthead { align-items: flex-start; justify-content: space-between; gap: .8rem; }
   .billing .billing-desk-totals { flex-basis: 100%; order: 1; margin: 0; }
 }
+
+.claim-list { list-style: none; padding: 0; margin: 0; }
+.claim-list > li { border-top: 1px solid #d8ccdd; }
+.billing button.claim-toggle { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; text-align: left; padding: .65rem .5rem; color: #402e4c; background: transparent; border: 0; }
+.claim-toggle small { display: block; margin-top: .2rem; color: #584d60; }
+.claim-status { font-size: .8rem; font-weight: 650; padding: .22rem .55rem; border-radius: .3rem; background: #f1ebf4; }
+.claim-status[data-stage=denied] { color: #802a20; background: #fae7df; }
+.claim-status[data-stage=settled] { color: #215743; background: #e2f2e8; }
+.claim-detail { border-left: .2rem solid #91749d; padding: .1rem 1rem; margin: 0 .5rem 1rem; overflow-wrap: anywhere; }
+.claim-detail ol { padding-left: 1.3rem; }
+.claim-detail li { margin: .4rem 0; }
+.claim-detail input, .claim-detail label { min-width: 0; max-width: 100%; }
