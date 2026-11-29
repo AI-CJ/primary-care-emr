@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from backend.icd10_catalog import CATALOG_PATH, lookup_code
 from backend.models import (
     Base, Patient, Problem, Medication, MedicationIndication,
-    Appointment, AppointmentStatusChange, Encounter, EncounterProblem,
+    Appointment, AppointmentChangeRequest, AppointmentStatusChange, Encounter, EncounterProblem,
     Vital, CareGoal, FollowUpTask, EncounterMedication, EncounterVital, OutsideRecord, Referral, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
 )
 from backend.synthetic_population import ADDITIONAL_CONDITIONS, CONDITIONS, POPULATION_SIZE, add_clinic_population
@@ -43,6 +43,24 @@ class SyntheticPopulationTests(TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.engine.dispose()
+
+    def test_pending_change_requests_match_distinct_upcoming_bookings(self):
+        with Session(self.engine) as session:
+            rows = session.execute(
+                select(AppointmentChangeRequest, Appointment, AppointmentStatusChange)
+                .join(Appointment, Appointment.id == AppointmentChangeRequest.appointment_id)
+                .join(AppointmentStatusChange, AppointmentStatusChange.appointment_id == Appointment.id)
+                .order_by(AppointmentChangeRequest.created_at)
+            ).all()
+            self.assertEqual([r.kind for r, _, _ in rows], ["reschedule", "cancel", "reschedule", "cancel"])
+            self.assertEqual(len({r.patient_id for r, _, _ in rows}), 4)
+            for request, visit, booking in rows:
+                self.assertEqual(request.patient_id, visit.patient_id)
+                self.assertEqual((request.status, visit.status), ("pending", "scheduled"))
+                self.assertIsNone(request.reviewed_at)
+                self.assertLess(booking.changed_at, request.created_at)
+                self.assertLess(request.created_at.date(), AS_OF)
+                self.assertGreaterEqual(visit.scheduled_date, AS_OF)
 
     def test_demo_checkout_visits_end_without_closing_orders_or_reseeding(self):
         from backend.lab_demo_seed import seed_lab_checkouts
