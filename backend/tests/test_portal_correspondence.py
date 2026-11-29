@@ -48,6 +48,9 @@ class CommunicationTests(TestCase):
             path = f"/portal/messages/thread?thread_id={thread}"
             self.assertEqual(self.client.get(path, headers=self.roles["maria.thompson"]).status_code, 404)
             messages = self.client.get(path, headers=self.roles["jordan.lee"]).json()
+            self.assertTrue(all("author" not in m for m in messages))
+            staff_messages = self.client.get(f"/staff/messages/thread?thread_id={thread}", headers=self.roles[correct]).json()
+            self.assertEqual(staff_messages[-1]["author"], correct)
             self.assertEqual([m["body"] for m in messages], [payload["body"], reply["body"]])
             inbox = self.client.get("/portal/messages", headers=self.roles["jordan.lee"]).json()
             self.assertFalse(next(t for t in inbox if t["id"] == thread)["awaiting_staff"])

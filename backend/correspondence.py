@@ -55,11 +55,17 @@ def utc_stamp(value):
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
-def read_messages(session, thread):
+def read_messages(session, thread, account):
     rows = session.execute(select(PortalMessage, UserAccount).join(UserAccount, UserAccount.id == PortalMessage.sender_id)
                            .where(PortalMessage.thread_id == thread.id).order_by(PortalMessage.id))
-    return [dict(id=m.id, body=m.body, sent_at=utc_stamp(m.sent_at), patient_sender=u.account_type == "patient",
-                 author=u.username) for m, u in rows]
+    messages = []
+    for message, sender in rows:
+        item = dict(id=message.id, body=message.body, sent_at=utc_stamp(message.sent_at),
+                    patient_sender=sender.account_type == "patient")
+        if account.account_type == "staff" and sender.account_type == "staff":
+            item["author"] = sender.username
+        messages.append(item)
+    return messages
 
 
 def send(session, account, data):

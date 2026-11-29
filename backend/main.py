@@ -1186,7 +1186,7 @@ def conversation_detail(thread_id, account, request):
     with Session(engine) as session:
         thread = correspondence.get_thread(session, account, thread_id)
         request.state.audit_patient_id = thread.patient_id
-        return correspondence.read_messages(session, thread)
+        return correspondence.read_messages(session, thread, account)
 
 
 @app.get("/portal/messages/thread")

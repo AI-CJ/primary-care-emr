@@ -7,7 +7,7 @@ import './Communication.css'
 const teams = { office: 'Office staff', provider: 'Your provider', billing: 'Billing' }
 type Team = keyof typeof teams
 type Thread = { id: number; subject: string; patient: string; recipient: Team; awaiting_staff: boolean; updated_at: string }
-type Item = { id: number; author: string; patient_sender: boolean; sent_at: string; body: string }
+type Item = { id: number; author?: string; patient_sender: boolean; sent_at: string; body: string }
 const when = (value: string) => new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
 
 function Composer({base, thread, onSent, onCancel}: {base: string; thread?: Thread; onSent: (id: number) => void; onCancel?: () => void}) {
@@ -51,7 +51,7 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
   return <article className="conversation" aria-label="Open conversation"><h3>{thread.subject}</h3><p>{thread.patient} · {team}</p>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading conversation…</p>}
     <ol className="message-history">{data?.map(item => <li key={item.id} data-own={item.patient_sender !== staff}>
-      <header><strong>{item.patient_sender ? thread.patient : (staff ? item.author : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
+      <header><strong>{item.patient_sender ? thread.patient : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
       <p>{item.body}</p></li>)}</ol>
     {data && <Composer key={data.length} base={base} thread={thread} onSent={refresh}/>}
   </article>
