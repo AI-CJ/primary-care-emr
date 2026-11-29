@@ -71,7 +71,7 @@ function Reconciliation({ revision }: { revision: number }) {
     {data && <><p>{formatPortalDate(data.start)} through {formatPortalDate(data.end)}</p>
       <dl><div><dt>Opening net balance</dt><dd>{money(data.opening_cents)}</dd></div>
         {data.lines.map(row => <div key={row.kind}><dt>{row.label} ({row.count})</dt>
-          <dd>{money(row.kind === 'charge' ? row.amount_cents : -row.amount_cents || 0)}</dd></div>)}
+          <dd>{money(row.amount_cents)}</dd></div>)}
         <div><dt>Closing net balance</dt><dd>{money(data.closing_cents)}</dd></div>
         <div><dt>Outstanding receivables</dt><dd>{money(data.receivable_cents)}</dd></div>
         <div><dt>Patient account credits</dt><dd>{money(data.credit_cents)}</dd></div></dl></>}

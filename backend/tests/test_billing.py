@@ -171,4 +171,4 @@ class PatientAccountsTests(TestCase):
         report = self.client.get("/admin/billing/reconciliation", headers=self.admin,
             params={"start": date.today(), "end": date.today()}).json()
         self.assertEqual(report["closing_cents"], 0)
-        self.assertEqual(next(row["amount_cents"] for row in report["lines"] if row["kind"] == "payment"), 4000)
+        self.assertEqual(next(row["amount_cents"] for row in report["lines"] if row["kind"] == "payment"), -4000)
