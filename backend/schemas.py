@@ -226,6 +226,7 @@ class IndicationSelection(BaseModel):
 
 
 class MedicationBase(BaseModel):
+    prescribed_on: date | None = None
     name: str = Field(max_length=200)
     strength: str | None = Field(default=None, max_length=100)
     dose: str | None = Field(default=None, max_length=100)
@@ -294,6 +295,7 @@ class MedicationRead(MedicationBase):
 
 
 class PortalMedicationSummary(BaseModel):
+    prescribed_on: date | None = None
     id: int
     name: str
     strength: str | None
@@ -600,6 +602,7 @@ class EncounterMedicationRead(EncounterMedicationLinkCreate):
     route_at_link: str | None
     frequency_at_link: str | None
     status_at_link: MedicationStatus
+    prescribed_on_at_link: date | None = None
     start_date_at_link: date | None
     end_date_at_link: date | None
     instructions_at_link: str | None
@@ -630,6 +633,7 @@ class EncounterAllergyRead(EncounterAllergyLinkCreate):
 
 
 class LabOrderBase(BaseModel):
+    due_on: date | None = None
     model_config = ConfigDict(extra="forbid")
 
     test_name: str = Field(min_length=1, max_length=200)
@@ -656,6 +660,10 @@ class LabOrderCreate(LabOrderBase):
     problem_ids: list[ProblemId] = Field(default_factory=list, max_length=20)
 
 
+class LabPriorityChange(BaseModel):
+    priority: Literal["routine", "urgent"]
+
+
 class LabOrderCancel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -671,6 +679,7 @@ class LabOrderCancel(BaseModel):
 
 
 class LabOrderRead(LabOrderBase):
+    specimen_collected_on: date | None = None
     indications: list[DiagnosisIndicationRead] = Field(default_factory=list)
     id: int
     encounter_id: int
@@ -728,6 +737,8 @@ class PortalLabResultSummary(BaseModel):
 
 
 class PortalLabOrderSummary(BaseModel):
+    specimen_collected_on: date | None = None
+    due_on: date | None = None
     id: int
     test_name: str
     status: Literal["ordered", "resulted", "cancelled"]
@@ -1147,5 +1158,5 @@ class AuthAccountRead(BaseModel):
     id: int
     username: str
     account_type: Literal["staff", "patient"]
-    staff_role: Literal["admin", "clinician", "front_desk"] | None
+    staff_role: Literal["admin", "clinician", "front_desk", "phlebotomist"] | None
     patient_id: int | None

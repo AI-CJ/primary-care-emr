@@ -8,7 +8,7 @@ The browser keeps its existing demo accounts instead of creating 400 logins. Cli
 
 ## Exploring a patient's history
 
-In the staff workspace, open **Patients**, select a chart, then open **Health record → Outside records**. The card displays the first finalized practice visit and the number of finalized visits. Expand a document to see its author, sending organization, date of service, date received, findings and plan. The chart timeline uses the date of service. Outside documents are staff-only.
+In the staff workspace, open **Patients**, select a chart, then open **Health record → Outside records**. The card displays the first finalized practice visit and the number of finalized visits. Expand a document to see its author, sending organization, date of service, date received, findings and plan. The chart timeline uses the date of service. Staff can share an outside record from **Documents**. Patients can search and read shared records in their portal.
 
 | Patient in the browser workspace | What to look for |
 | --- | --- |

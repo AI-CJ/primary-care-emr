@@ -16,7 +16,7 @@ function EncounterLabResult({ order, visitDate, canRelease, onRecorded }: Encoun
   const [actionError, setActionError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isEntering, setIsEntering] = useState(false)
-  const [collectedOn, setCollectedOn] = useState('')
+  const [collectedOn, setCollectedOn] = useState(order.specimen_collected_on ?? '')
   const [resultText, setResultText] = useState('')
   const [justRecorded, setJustRecorded] = useState(false)
   const [isReleasing, setIsReleasing] = useState(false)
@@ -197,6 +197,7 @@ function EncounterLabResult({ order, visitDate, canRelease, onRecorded }: Encoun
                 <input
                   type="date"
                   value={collectedOn}
+                  readOnly={Boolean(order.specimen_collected_on)}
                   min={visitDate}
                   max={latestCollectionDate}
                   required

@@ -12,9 +12,10 @@ Primary Care EMR is a full-stack electronic medical record and patient portal fo
 
 | Role | Available workflows |
 | --- | --- |
-| Administrator | Clinical workspace, chart archive/reactivation, audit review and CSV export |
+| Administrator | Practice operations, financial documents, chart archive/reactivation, audit review and CSV export |
 | Clinician | Schedule, searchable patient charts, clinical documentation, medication and vaccine records, orders and care coordination |
-| Patient | Own health record, vaccinations, appointments, shared test and imaging reports, care goals and communication preferences |
+| Phlebotomist | Lab desk, draw check-in, specimen collection and checkout |
+| Patient | Own documents, prescription dates, health record, vaccinations, appointments, shared test and imaging reports, care goals and communication preferences |
 
 Select a staff account on the sign-in screen, or choose **Switch to patient sign-in** to explore the portal as Jordan Lee or Maria Thompson. The application prepares its isolated Python runtime while the sign-in page is open. Once **Workspace ready** appears, account sign-in typically takes a fraction of a second in the measured test environments.
 
@@ -30,7 +31,8 @@ Changes persist in the current tab when switching accounts. **Demo reset**, refr
 - Immunization history with CVX vaccine and MVX manufacturer selection, administration dates, dose, lot, route, site, source and retained corrections.
 - Appointment scheduling, conflict checks, rescheduling, check-in, completion, cancellation and no-show tracking.
 - Structured visit notes, draft review, finalization, linked clinical snapshots, append-only addenda and patient instructions.
-- Pending laboratory worklist and chart-level result recording or cancellation with a reason; completed results enter a separate release workflow.
+- Clinicians can flag urgent lab orders, review the urgent queue and release completed results. Patients see collection due dates. The lab desk tracks check-in, individual draws and checkout.
+- The Documents tab searches dated clinical records and filters by type. Patients see their own visit summaries, shared reports and shared statements. Administrators manage financial documents.
 - Searchable, six-row follow-up, care-goal and referral queues, preserving clinical order and announcing page changes.
 - Prior imaging report history with indication, findings, impression and report dates; referrals, care goals and follow-up tasks.
 - Administrator-only archive/reactivation and audit review, retaining clinical history.
@@ -54,7 +56,7 @@ Reference imports record source provenance and version identifiers. The medicati
 
 ## Design and accessibility
 
-The clinical and patient interfaces use a shared gunmetal, emerald and sea-glass palette with restrained terracotta accents and original inline SVG brand artwork. The clinical workspace favors efficient navigation and information density; the patient portal favors readability and explicit task labels. Responsive controls, keyboard focus, accessibility-tree checks, sampled contrast and narrow-screen reflow are part of verification. See the [design rationale](docs/UX_DESIGN.md) and [release audit](docs/UX_AUDIT.md). Full accessibility conformance and representative-user validation have not been established.
+The clinician dashboard pairs a compact schedule with a blue-gray clinical worklist. The administrative desk uses plum navigation and prioritizes scheduling and operations. The patient portal uses a warm canvas, illustrated welcome and larger task links. The phlebotomy account opens directly to the draw desk. Responsive controls, keyboard focus, accessibility-tree checks, sampled contrast and narrow-screen reflow are part of verification. See the [design rationale](docs/UX_DESIGN.md) and [release audit](docs/UX_AUDIT.md). Full accessibility conformance and representative-user validation have not been established.
 
 ## Architecture
 

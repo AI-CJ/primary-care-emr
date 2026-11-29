@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.models import (
-    Appointment, Patient, PatientLifecycleEvent, UserAccount, UserSession,
+    Appointment, LabVisit, Patient, PatientLifecycleEvent, UserAccount, UserSession,
 )
 
 
@@ -52,6 +52,8 @@ def archive_patient(session: Session, patient_id: int, actor_id: int) -> Patient
     if patient.archived_at is not None:
         raise HTTPException(status_code=409, detail="Chart is already archived")
 
+    if session.scalar(select(LabVisit.id).where(LabVisit.patient_id == patient_id, LabVisit.checked_out_at.is_(None)).limit(1)):
+        raise HTTPException(409, detail="Check the patient out of the lab before archiving.")
     unresolved = session.scalar(
         select(Appointment.id).where(
             Appointment.patient_id == patient_id,

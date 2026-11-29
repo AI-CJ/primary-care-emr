@@ -369,7 +369,9 @@ def run():
         inspect_screen(page, "Staff sign-in")
         assert_exposed(page, "group", "Available accounts")
         admin = assert_exposed(page, "button", "Sign in as Administrator")[0]
-        assert "chart administration" in ax_value(admin, "description")
+        assert "patient accounts" in ax_value(admin, "description")
+        draw_role = assert_exposed(page, "button", "Sign in as Phlebotomist")[0]
+        assert "blood draws" in ax_value(draw_role, "description")
         assert_exposed(page, "textbox", "Username")
         assert_exposed(page, "status")
         assert_solid_contrast(page.get_by_role("button", name="Sign in", exact=True))
@@ -418,9 +420,18 @@ def run():
         assert_solid_contrast(page.get_by_role("navigation", name="Patient portal sections")
                               .get_by_role("button", name="My health", exact=True))
         nav = page.get_by_role("navigation", name="Patient portal sections")
-        expect(nav.get_by_role("button")).to_have_count(6)
+        expect(nav.get_by_role("button")).to_have_count(7)
         health = assert_exposed(page, "button", "My health")[0]
         assert "Medications, conditions" in ax_value(health, "description")
+        keyboard_click(page, nav.get_by_role("button", name="Documents", exact=True))
+        docs = page.get_by_role("region", name="My documents", exact=True)
+        expect(docs.get_by_role("searchbox", name="Search documents")).to_be_visible()
+        docs.get_by_role("combobox", name="Document type").select_option("Vitals")
+        detail = docs.locator("details").first
+        keyboard_click(page, detail.locator("summary"))
+        expect(detail).to_have_attribute("open", "")
+        expect(detail.get_by_text("Pulse (bpm)", exact=True)).to_be_visible()
+        inspect_screen(page, "Patient documents")
         keyboard_click(page, nav.get_by_role("button", name="Settings", exact=True))
         expect(page.locator(".portal-section-heading h2")).to_be_focused()
         channel = page.get_by_role("combobox", name="Preferred contact method")
@@ -446,7 +457,7 @@ def run():
         for width in (768, 360, 320):
             page.set_viewport_size({"width": width, "height": 800})
             for section in ("Home", "Appointments & visits", "Vaccinations", "Test results & referrals",
-                            "My health", "Care plan", "Settings"):
+                            "My health", "Documents", "Care plan", "Settings"):
                 keyboard_click(page, nav.get_by_role("button", name=section, exact=True))
                 inspect_screen(page, f"Patient {section} at {width}px")
                 for button in nav.get_by_role("button").all():

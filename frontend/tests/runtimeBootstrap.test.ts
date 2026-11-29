@@ -80,7 +80,7 @@ test('a failed application archive prevents database initialization', async () =
 test('native seed derives the exact Python password format with fresh per-account salts', async () => {
   const hashes = await prepareDemoHashes(webcrypto)
   assert.ok(hashes)
-  assert.deepEqual(Object.keys(hashes).sort(), ['admin', 'clinician', 'jordan.lee', 'maria.thompson'])
+  assert.deepEqual(Object.keys(hashes).sort(), ['admin', 'clinician', 'jordan.lee', 'maria.thompson', 'phlebotomist'])
   const salts = new Set<string>()
   for (const encoded of Object.values(hashes)) {
     const [scheme, rounds, salt, digest] = (encoded as string).split('$')
@@ -92,7 +92,7 @@ test('native seed derives the exact Python password format with fresh per-accoun
       pbkdf2Sync('Welcome-EMR-2026', saltBytes, 600000, 32, 'sha256'))
     salts.add(salt)
   }
-  assert.equal(salts.size, 4)
+  assert.equal(salts.size, 5)
   assert.equal(await prepareDemoHashes({}), null)
 })
 

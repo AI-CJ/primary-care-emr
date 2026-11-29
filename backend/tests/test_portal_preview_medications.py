@@ -74,7 +74,7 @@ class PortalPreviewMedicationTests(unittest.TestCase):
 
         allowed = {
             "id", "name", "strength", "dose", "frequency", "status",
-            "start_date", "end_date", "instructions",
+            "prescribed_on", "start_date", "end_date", "instructions",
         }
         for record in records:
             self.assertEqual(set(record.model_dump(mode="json")), allowed)

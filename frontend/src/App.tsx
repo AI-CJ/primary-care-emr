@@ -39,6 +39,7 @@ const ClinicalSnapshot = lazy(() => import('./components/ClinicalSnapshot'))
 const PatientLifecycleControls = lazy(() => import('./components/PatientLifecycleControls'))
 const PatientPortalPreview = lazy(() => import('./components/PatientPortalPreview'))
 const PatientLabHistory = lazy(() => import('./components/PatientLabHistory'))
+const LabDesk = lazy(() => import('./components/LabDesk'))
 const PendingLabWorklist = lazy(() => import('./components/PendingLabWorklist'))
 const UnreleasedLabResultsWorklist = lazy(() => import('./components/UnreleasedLabResultsWorklist'))
 const PendingReferralWorklist = lazy(() => import('./components/PendingReferralWorklist'))
@@ -50,6 +51,7 @@ const loadPatientPortal = () => import('./components/PatientPortal')
 const PatientPortal = lazy(loadPatientPortal)
 const AuditReview = lazy(() => import('./components/AuditReview'))
 const OutsideRecords = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.OutsideRecords })))
+const Documents = lazy(() => import('./components/Documents'))
 const PatientBackground = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.PatientBackground })))
 const ImagingHistory = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.ImagingHistory })))
 
@@ -93,10 +95,11 @@ function patientPronouns(
 }
 
 
-type ChartSection = 'summary' | 'health' | 'immunizations' | 'appointments' | 'notes' | 'orders' | 'care'
+type ChartSection = 'documents' | 'summary' | 'health' | 'immunizations' | 'appointments' | 'notes' | 'orders' | 'care'
 const chartSections: SectionOption<ChartSection>[] = [
   { id: 'summary', label: 'Summary' },
   { id: 'health', label: 'Health record' },
+  { id: 'documents', label: 'Documents' },
   { id: 'immunizations', label: 'Immunizations' },
   { id: 'appointments', label: 'Appointments' },
   { id: 'notes', label: 'Visit notes' },
@@ -436,7 +439,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             type="button"
             onClick={returnToDirectory}
           >
-            ← Back to {destination === 'patients' ? 'patient search' : staffDestinationLabels[destination].toLowerCase()}
+            ← Back to {destination === 'patients' ? 'patient search' : destination === 'labs' ? (isAdmin ? 'lab order tracking' : 'urgent labs') : staffDestinationLabels[destination].toLowerCase()}
           </button>
 
 
@@ -517,6 +520,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
                   setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
                 }} />
             </>}
+            {chartSection === 'documents' && <Documents patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
               <OutsideRecords patientId={selectedPatient.id} />
@@ -567,7 +571,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
 
-  if (destination === 'dashboard') return <StaffDashboard onNavigate={navigate} />
+  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} />
 
   if (destination === 'requests') {
     return (
@@ -629,9 +633,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     )
   }
 
+  if (destination === 'desk') return <LabDesk />
+
   if (destination === 'labs') {
     return (
-      <PendingLabWorklist
+      <PendingLabWorklist urgentOnly={!isAdmin}
         onBack={() => navigate('patients')}
         onOpenPatient={(patientId) => {
           void openPatient(patientId)
@@ -879,19 +885,24 @@ function App() {
     )
   }
 
+  const role = account.account_type === 'patient' ? 'patient' : account.staff_role
+  const workspaceName = role === 'admin' ? 'Practice administration' : role === 'phlebotomist' ? 'Laboratory' :
+    role === 'patient' ? 'Patient portal' : 'Clinical workspace'
   return (
-    <>
+    <div className={`role-workspace role-${role}`}>
       <header className={`session-bar ${account.account_type === 'patient' ? 'patient-session-bar' : ''}`}>
-        <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{account.account_type === 'patient' ? 'Patient portal' : 'Clinical workspace'}</span></div>
-        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
+        <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{workspaceName}</span></div>
+        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : account.staff_role === 'phlebotomist' ? 'Phlebotomist' : 'Clinician'}</span></div>
         <button type="button" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey="patient" onReady={focusRevealedPage}><PatientPortal /></ScreenBoundary>
+        : account.staff_role === 'phlebotomist'
+          ? <ScreenBoundary resetKey="lab-desk" onReady={focusRevealedPage}><LabDesk /></ScreenBoundary>
         : <StaffApp isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
-    </>
+    </div>
   )
 }
 

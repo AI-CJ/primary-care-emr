@@ -108,7 +108,7 @@ class PortalPreviewLabOrderTests(unittest.TestCase):
             summaries = read_portal_preview_lab_orders(self.patient_id)
 
         allowed = {
-            "id", "test_name", "status", "ordered_at", "cancelled_at", "result"
+            "id", "test_name", "status", "ordered_at", "cancelled_at", "due_on", "specimen_collected_on", "result"
         }
         for item in summaries:
             self.assertEqual(set(item.model_dump(mode="json")), allowed)

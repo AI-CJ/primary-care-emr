@@ -80,6 +80,7 @@ export type Medication = {
   route: string | null
   frequency: string | null
   status: MedicationStatus
+  prescribed_on?: string | null
   start_date: string | null
   end_date: string | null
   instructions: string | null
@@ -95,6 +96,7 @@ export type PortalMedicationSummary = Pick<
   | 'dose'
   | 'frequency'
   | 'status'
+  | 'prescribed_on'
   | 'start_date'
   | 'end_date'
   | 'instructions'
@@ -191,6 +193,7 @@ export type EncounterMedication = {
   route_at_link: string | null
   frequency_at_link: string | null
   status_at_link: MedicationStatus
+  prescribed_on_at_link?: string | null
   start_date_at_link: string | null
   end_date_at_link: string | null
   instructions_at_link: string | null
@@ -258,6 +261,7 @@ export type PortalReferralSummary = Pick<
 export type LabOrderPriority = 'routine' | 'urgent'
 
 export type LabOrder = {
+  specimen_collected_on?: string | null
   indications?: DiagnosisIndication[]
   id: number
   encounter_id: number
@@ -266,11 +270,12 @@ export type LabOrder = {
   clinical_reason: string | null
   status: 'ordered' | 'resulted' | 'cancelled'
   ordered_at: string
+  due_on?: string | null
   cancelled_at: string | null
   cancellation_reason: string | null
 }
 
-export type LabOrderInput = Pick<LabOrder, 'test_name' | 'priority' | 'clinical_reason'> & { problem_ids?: number[] }
+export type LabOrderInput = Pick<LabOrder, 'test_name' | 'priority' | 'clinical_reason' | 'due_on'> & { problem_ids?: number[] }
 
 export type LabResult = {
   id: number
@@ -293,10 +298,12 @@ export type PortalLabResult = {
 }
 
 export type PortalLabOrder = {
+  specimen_collected_on?: string | null
   id: number
   test_name: string
   status: 'ordered' | 'resulted' | 'cancelled'
   ordered_at: string
+  due_on?: string | null
   cancelled_at: string | null
   result: PortalLabResult | null
 }

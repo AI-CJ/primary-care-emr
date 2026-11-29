@@ -46,7 +46,7 @@ export default function PendingLabActions({ order, visitDate, patientName, activ
     setError('')
     setReviewed(false)
     setReason('')
-    setCollectedOn('')
+    setCollectedOn(order.specimen_collected_on ?? '')
     setResultText('')
     onBegin()
   }
@@ -95,7 +95,7 @@ export default function PendingLabActions({ order, visitDate, patientName, activ
   if (order.status !== 'ordered') return null
   if (!active) return <div className="lab-resolution-actions" ref={buttons}>
     <button className="secondary-action-button" type="button" disabled={disabled} onClick={() => open('result')}>Record result</button>
-    <button className="secondary-action-button lab-cancel-action" type="button" disabled={disabled} onClick={() => open('cancel')}>Cancel request</button>
+    <button className="secondary-action-button lab-cancel-action" type="button" disabled={disabled || Boolean(order.specimen_collected_on)} onClick={() => open('cancel')}>Cancel request</button>
   </div>
 
   return <form className="lab-resolution-form" aria-labelledby={heading} onSubmit={resolve}>
@@ -108,7 +108,7 @@ export default function PendingLabActions({ order, visitDate, patientName, activ
     </> : <>
       <p className="encounter-help">Enter a result that has actually been received. Saving removes this request from the pending queue, but does not release the result to the patient. Saved results cannot be edited.</p>
       <label className="form-field"><span>Collection date *</span><input ref={input} type="date" value={collectedOn}
-        min={visitDate} max={today} required disabled={busy} onChange={event => { setCollectedOn(event.target.value); setReviewed(false) }} /></label>
+        min={visitDate} max={today} required readOnly={Boolean(order.specimen_collected_on)} disabled={busy} onChange={event => { setCollectedOn(event.target.value); setReviewed(false) }} /></label>
       <label className="form-field"><span>Result details *</span><textarea value={resultText} rows={4} maxLength={4000}
         required disabled={busy} onChange={event => { setResultText(event.target.value); setReviewed(false) }} /></label>
       <label className="lab-resolution-review"><input type="checkbox" checked={reviewed} disabled={busy}

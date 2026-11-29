@@ -2,6 +2,7 @@ import DiagnosisIndications, { DiagnosisIndicationPicker } from './DiagnosisIndi
 import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Encounter, LabOrder, LabOrderInput, LabOrderPriority } from '../types'
+import { localDate } from '../date'
 import EncounterLabResult from './EncounterLabResult'
 
 type EncounterLabOrdersProps = {
@@ -19,6 +20,7 @@ function EncounterLabOrders({ encounter }: EncounterLabOrdersProps) {
   const [cancellationReason, setCancellationReason] = useState('')
   const [isCancelling, setIsCancelling] = useState(false)
   const [testName, setTestName] = useState('')
+  const [dueOn, setDueOn] = useState('')
   const [priority, setPriority] = useState<LabOrderPriority>('routine')
   const [clinicalReason, setClinicalReason] = useState('')
   const [problemIds, setProblemIds] = useState<number[]>([])
@@ -67,6 +69,7 @@ function EncounterLabOrders({ encounter }: EncounterLabOrdersProps) {
 
     const orderData: LabOrderInput = {
       test_name: name,
+      due_on: dueOn,
       priority,
       clinical_reason: clinicalReason.trim() || null,
       problem_ids: problemIds,
@@ -91,6 +94,7 @@ function EncounterLabOrders({ encounter }: EncounterLabOrdersProps) {
       const saved: LabOrder = await response.json()
       setOrders((current) => [...current, saved])
       setTestName('')
+      setDueOn('')
       setPriority('routine')
       setClinicalReason('')
       setProblemIds([])
@@ -180,6 +184,7 @@ function EncounterLabOrders({ encounter }: EncounterLabOrdersProps) {
                       {order.ordered_at.slice(0, 16).replace('T', ' ')}
                     </time>
                   </p>
+                  {order.due_on && <p>Collection due <time dateTime={order.due_on}>{order.due_on}</time></p>}
                   <DiagnosisIndications records={order.indications} />
                   {!isFinalized && order.status === 'ordered' && (editingIndicationOrder === order.id
                     ? <form className="indication-edit-form" onSubmit={event => void saveIndications(event, order)}>
@@ -277,6 +282,11 @@ function EncounterLabOrders({ encounter }: EncounterLabOrdersProps) {
                   required
                   disabled={isSaving}
                 />
+              </label>
+              <label className="form-field">
+                <span>Collection due date *</span>
+                <input type="date" required value={dueOn} min={[encounter.visit_date, localDate()].sort()[1]}
+                  disabled={isSaving} onChange={event => setDueOn(event.target.value)} />
               </label>
               <label className="form-field">
                 <span>Priority</span>

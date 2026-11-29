@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from backend import lab_desk, chart_documents
 from backend.database import engine
 from backend.dashboard import WorkQueueCounts, read_work_queue_counts
 from backend.icd10_catalog import RELEASE, search_codes
@@ -98,7 +99,7 @@ from backend.encounter_vitals import (
     unlink_encounter_vital,
 )
 from backend.lab_orders import (
-    cancel_lab_order,
+    set_lab_priority, cancel_lab_order,
     create_lab_order,
     list_lab_orders,
     list_patient_lab_orders,
@@ -172,7 +173,7 @@ from backend.schemas import (
     EncounterRead,
     EncounterUpdate,
     PortalVisitSummary,
-    LabOrderCancel,
+    LabPriorityChange, LabOrderCancel,
     LabOrderCreate,
     LabOrderRead,
     LabResultCreate,
@@ -260,7 +261,7 @@ _AUTH_PATHS = {"/auth/login", "/auth/me", "/auth/logout"}
 _PATIENT_GET_PATHS = {
     "/portal/appointments", "/portal/problems", "/portal/medications",
     "/portal/allergies", "/portal/vitals", "/portal/care-goals",
-    "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
+    "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
     "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
@@ -361,7 +362,8 @@ async def require_clinical_access(request: Request, call_next):
                     request.state.audit_patient_id = account.patient_id
                 staff_allowed = (
                     account is not None and account.account_type == "staff"
-                    and account.staff_role in {"admin", "clinician"}
+                    and (account.staff_role in {"admin", "clinician"} or
+                         (account.staff_role == "phlebotomist" and request.url.path.startswith("/lab-desk/")))
                 )
             if account is None:
                 response = JSONResponse(
@@ -615,9 +617,9 @@ def read_patient_timeline(patient_id: int, limit: int = Query(default=50, ge=1, 
 
 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
-def read_dashboard_work_queue_counts():
+def read_dashboard_work_queue_counts(account=Depends(_current_account)):
     with Session(engine) as session:
-        return read_work_queue_counts(session)
+        return read_work_queue_counts(session, urgent_only=account.staff_role == "clinician")
 
 
 @app.get(
@@ -1123,6 +1125,48 @@ def update_allergy(
         return allergy
 
 
+@app.get("/patients/{patient_id}/documents", response_model=list[chart_documents.Document])
+def staff_documents(patient_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        return chart_documents.list_documents(session, patient_id, portal=False, financial=account.staff_role == "admin")
+
+
+@app.get("/patients/{patient_id}/portal-preview/documents", response_model=list[chart_documents.Document])
+def preview_documents(patient_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        return chart_documents.list_documents(session, patient_id, portal=True, financial=account.staff_role == "admin")
+
+
+@app.get("/portal/documents", response_model=list[chart_documents.Document])
+def owned_documents(account=Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return chart_documents.list_documents(session, account.patient_id, portal=True, financial=True)
+
+
+@app.post("/patients/{patient_id}/documents/financial", status_code=201)
+def add_financial_document(patient_id: int, data: chart_documents.FinancialCreate, account=Depends(_current_account)):
+    if account.staff_role != "admin":
+        raise HTTPException(403, detail="Patient accounts access required.")
+    with Session(engine) as session:
+        lock_active_patient(session, patient_id)
+        record = chart_documents.FinancialDocument(patient_id=patient_id, issued_on=data.issued_on,
+            title=data.title, body=data.body, shared_on=date.today() if data.share else None)
+        session.add(record)
+        session.commit()
+        return {"id": record.id}
+
+
+@app.put("/patients/{patient_id}/documents/{kind}/{document_id}/sharing", status_code=204)
+def share_document(patient_id: int, kind: Literal["outside", "financial"], document_id: int,
+                   data: chart_documents.ShareChange, account=Depends(_current_account)):
+    if kind == "financial" and account.staff_role != "admin":
+        raise HTTPException(403, detail="Patient accounts access required.")
+    with Session(engine) as session:
+        chart_documents.set_shared(session, patient_id, kind, document_id, data.shared)
+        session.commit()
+    return Response(status_code=204)
+
+
 @app.get("/patients/{patient_id}/background", response_model=BackgroundRead | None)
 def read_patient_background(patient_id: int):
     with Session(engine) as session:
@@ -1456,11 +1500,41 @@ def remove_encounter_allergy(encounter_id: int, allergy_id: int):
 
 
 
+@app.get("/lab-desk/queue", response_model=list[lab_desk.DeskPatient])
+def read_lab_desk_queue():
+    with Session(engine) as session:
+        return lab_desk.desk_queue(session)
+
+
+@app.post("/lab-desk/patients/{patient_id}/check-in")
+def check_in_to_lab(patient_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        visit_id = lab_desk.check_in(session, patient_id, account.id)
+        session.commit()
+        return {"visit_id": visit_id}
+
+
+@app.post("/lab-desk/visits/{visit_id}/orders/{order_id}/collect", status_code=204)
+def collect_lab_specimen(visit_id: int, order_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        lab_desk.collect(session, visit_id, order_id, account.id)
+        session.commit()
+    return Response(status_code=204)
+
+
+@app.post("/lab-desk/visits/{visit_id}/check-out", status_code=204)
+def check_out_of_lab(visit_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        lab_desk.check_out(session, visit_id, account.id)
+        session.commit()
+    return Response(status_code=204)
+
+
 @app.get(
     "/worklists/pending-lab-orders",
     response_model=list[PendingLabOrderRead],
 )
-def read_pending_lab_orders():
+def read_pending_lab_orders(account=Depends(_current_account)):
     with Session(engine) as session:
         return [
             PendingLabOrderRead(
@@ -1469,7 +1543,7 @@ def read_pending_lab_orders():
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
                 visit_date=visit_date,
             )
-            for order, visit_date, patient in list_pending_lab_orders(session)
+            for order, visit_date, patient in list_pending_lab_orders(session, urgent_only=account.staff_role == "clinician")
         ]
 
 
@@ -1545,6 +1619,14 @@ def add_encounter_lab_order(encounter_id: int, order_data: LabOrderCreate):
         order = create_lab_order(session, encounter_id, order_data)
         session.commit()
         session.refresh(order)
+        return LabOrderRead.model_validate(order)
+
+
+@app.put("/lab-orders/{order_id}/priority", response_model=LabOrderRead)
+def change_lab_priority(order_id: int, change: LabPriorityChange):
+    with Session(engine) as session:
+        order = set_lab_priority(session, order_id, change.priority)
+        session.commit()
         return LabOrderRead.model_validate(order)
 
 

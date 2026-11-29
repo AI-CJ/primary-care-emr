@@ -54,6 +54,7 @@ function MedicationForm({
       route: optionalText(formData, 'route'),
       frequency: optionalText(formData, 'frequency'),
       status,
+      prescribed_on: optionalText(formData, 'prescribed_on'),
       start_date: optionalText(formData, 'start_date'),
       end_date:
         status === 'active' ? null : optionalText(formData, 'end_date'),
@@ -156,6 +157,10 @@ function MedicationForm({
         </select>
       </label>
 
+      <label className="form-field">
+        <span>Date prescribed</span>
+        <input name="prescribed_on" type="date" defaultValue={medication?.prescribed_on ?? ''} />
+      </label>
       <label className="form-field">
         <span>Start date</span>
         <input

@@ -75,6 +75,8 @@ def medication_values(payload, existing=None):
     """
     values = payload.model_dump(exclude={"problem_ids", "rxnorm_cui"})
     if existing is not None:
+        if "prescribed_on" not in payload.model_fields_set:
+            values.pop("prescribed_on", None)
         if "rxnorm_cui" not in payload.model_fields_set:
             if existing.rxnorm_cui and payload.name != existing.name:
                 raise HTTPException(422, detail="Reconcile the medication code before changing its name.")

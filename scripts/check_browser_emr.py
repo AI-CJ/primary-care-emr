@@ -77,6 +77,49 @@ def capture_reference(page, name):
                     animations="disabled", caret="hide")
 
 
+def verify_lab_and_documents(page):
+    """Follow one patient across the lab desk, administrative chart and portal."""
+    portal_section(page, "My health")
+    expect(page.get_by_text(re.compile(r"^Prescribed ")).first.locator("time")).to_be_visible()
+    portal_section(page, "Test results & referrals")
+    expect(page.get_by_text(re.compile(r"^Complete by ")).first).to_be_visible()
+    sign_out(page)
+    page.get_by_role("button", name="Switch to staff sign-in").click()
+    sign_in(page, "Phlebotomist")
+    page.get_by_role("searchbox", name="Find a patient for a draw").fill("Jordan")
+    draw = page.locator(".draw-patient").filter(has_text="Jordan Lee")
+    draw.get_by_role("button", name="Check in", exact=True).click()
+    draw.get_by_role("button", name="Record collection", exact=True).click()
+    expect(draw).to_contain_text("All listed specimens collected.")
+    draw.get_by_role("button", name="Check out", exact=True).click()
+    expect(page.get_by_role("status").filter(has_text="Jordan Lee checked out.")).to_be_visible()
+    sign_out(page)
+    sign_in(page, "Administrator")
+    search(page, "Jordan")
+    page.get_by_role("button", name="Lee, Jordan", exact=False).click()
+    chart_section(page, "Documents")
+    docs = page.get_by_role("region", name="Chart documents")
+    docs.get_by_role("button", name="Add financial document").click()
+    docs.get_by_label("Document title").fill("Office visit receipt")
+    docs.get_by_label("Statement details").fill("Copayment received. Patient balance $0.")
+    docs.get_by_label("Share with patient").check()
+    docs.get_by_role("button", name="Save document").click()
+    expect(docs.get_by_text("Financial document added.")).to_be_visible()
+    sign_out(page)
+    patient_mode(page)
+    sign_in(page, "Jordan Lee")
+    portal_section(page, "Test results & referrals")
+    expect(page.get_by_text(re.compile(r"^Collected in office "))).to_be_visible()
+    portal_section(page, "Documents")
+    docs = page.get_by_role("region", name="My documents")
+    docs.get_by_label("Document type").select_option("Financial")
+    docs.get_by_role("searchbox", name="Search documents").fill("copayment received")
+    receipt = docs.locator("details").filter(has_text="Office visit receipt")
+    receipt.locator("summary").click()
+    expect(receipt).to_contain_text("Patient balance $0.")
+    expect(docs.get_by_role("button", name="Add financial document")).to_have_count(0)
+
+
 def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -116,14 +159,14 @@ def run():
             ("Appointment requests", "Appointment change requests"),
             ("Results to release", "Lab Results to Release"),
             ("Open follow-ups", "Open Follow-ups"),
-            ("Pending labs", "Pending Lab Requests"),
+            ("Lab order tracking", "Lab order tracking"),
             ("Pending referrals", "Pending Referrals"),
             ("Active care goals", "Active Care Goals"),
         )
         for title, heading in destinations:
             page.locator(".dashboard-queue").filter(has_text=title).click()
             expect(page.get_by_role("heading", name=heading, exact=True)).to_be_focused()
-            if title == "Pending labs":
+            if title == "Lab order tracking":
                 pending = page.locator(".pending-lab-row")
                 expect(pending).to_have_count(6, timeout=TIMEOUT)
                 pages = page.get_by_role("navigation", name="Pending lab pages")
@@ -374,6 +417,7 @@ def run():
         expect(note.get_by_text("Draft", exact=True)).to_be_visible()
         note.get_by_text("View note", exact=True).click()
         requests = note.get_by_role("region", name="Visit lab requests")
+        requests.get_by_label("Collection due date *").fill("2099-03-01")
         requests.get_by_label("Lab test name *").fill("Example screening panel")
         requests.get_by_role("checkbox", name=re.compile(r"Z13\.0 ")).check()
         requests.get_by_role("button", name="Add Lab Request", exact=True).click()
@@ -402,7 +446,7 @@ def run():
         page.get_by_role("region", name="Lab History").get_by_role("button", name="Refresh", exact=True).click()
         expect(order).to_contain_text("Resulted")
         staff_section(page, "Dashboard")
-        page.locator(".dashboard-queue").filter(has_text="Pending labs").click()
+        page.locator(".dashboard-queue").filter(has_text="Lab order tracking").click()
         page.get_by_role("searchbox", name="Find a request").fill("Example screening panel")
         expect(page.get_by_text("No pending requests match your filters.")).to_be_visible()
         staff_section(page, "Dashboard")
@@ -417,7 +461,7 @@ def run():
         expect(page.get_by_role("heading", name="Your patient portal", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Your next appointment", exact=True)).to_be_visible()
         home_nav = page.get_by_role("navigation", name="Patient portal sections")
-        expect(home_nav.get_by_role("button")).to_have_count(6)
+        expect(home_nav.get_by_role("button")).to_have_count(7)
         expect(page.locator(".portal-home .section-nav")).to_have_count(0)
         home_nav.get_by_role("button", name="My health", exact=True).click()
         expect(page.get_by_role("heading", name="My health summary")).to_be_visible()
@@ -539,6 +583,7 @@ def run():
         capture_reference(page, "09-patient-settings")
         portal_section(page, "Appointments & visits")
         expect(page.get_by_text("No requests submitted yet.")).to_be_visible()
+        verify_lab_and_documents(page)
         assert not errors, errors
         exercise_screen_loading(browser, URL)
         browser.close()

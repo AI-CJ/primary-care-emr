@@ -19,7 +19,7 @@ from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
 from backend.encounter_vitals import SNAPSHOT_FIELDS as VITAL_FIELDS
 from backend.vaccine_seed import seed_vaccination_history
 from backend.models import (
-    Allergy, Appointment, AppointmentStatusChange, CareGoal, CareGoalProgress,
+    FinancialDocument, Allergy, Appointment, AppointmentStatusChange, CareGoal, CareGoalProgress,
     Encounter, EncounterMedication, EncounterProblem, EncounterVital, FollowUpTask, ImagingReport, OutsideRecord, LabOrder, LabOrderIndication,
     LabResult, Medication, MedicationIndication, Patient, Problem, Referral, Vital,
 )
@@ -316,16 +316,16 @@ def _medication_courses(chart, rng, as_of):
                 why = "Previous statin replaced at the formulary review."
             chart.medications.append(Medication(patient_id=chart.patient.id, name=old, dose=strength,
                 strength=strength, route=old_route, frequency=freq, status="discontinued",
-                start_date=p.onset_date, end_date=started - DAY, instructions=why,
+                prescribed_on=p.onset_date, start_date=p.onset_date, end_date=started - DAY, instructions=why,
                 indications=[MedicationIndication(**diagnosis_snapshot(p))]))
         chart.medications.append(Medication(**base, name=name, dose=dose, strength=dose,
-            frequency=frequency, status="active", start_date=started,
+            frequency=frequency, status="active", prescribed_on=started, start_date=started,
             indications=[MedicationIndication(**diagnosis_snapshot(p))]))
         if c.code == "J45.909":
             chart.medications.append(Medication(patient_id=chart.patient.id, name="Albuterol",
                 strength="90 mcg/actuation", dose="2 puffs", route="inhalation",
                 frequency="Every 4 to 6 hours as needed for wheezing", status="active",
-                start_date=started, indications=[MedicationIndication(**diagnosis_snapshot(p))]))
+                prescribed_on=started, start_date=started, indications=[MedicationIndication(**diagnosis_snapshot(p))]))
 
 
 def _medication_note(chart, day, previous):
@@ -607,6 +607,7 @@ def add_clinic_population(session: Session, *, as_of: date,
     vital_links = []
     problem_links = []
     rng = Random(SEED + 189)
+    escalations = 0
     for chart, note, vital, tests in encounters:
         linked = note.finalized_at - timedelta(minutes=10)
         vital_links.append(dict(encounter_id=note.id, vital_id=vital.id, linked_at=linked,
@@ -624,7 +625,12 @@ def add_clinic_population(session: Session, *, as_of: date,
                     priority="routine", status="requested", requested_at=linked))
         for c, problem, result in tests:
             name, reason = c.lab
-            order = LabOrder(encounter_id=note.id, test_name=name, priority="routine",
+            due = note.visit_date if result else note.visit_date + timedelta(days=(30, 60, 90)[chart.patient.id % 3])
+            urgent = not result and due < as_of and escalations < 2
+            if urgent:
+                escalations += 1
+                reason += f" On {as_of.isoformat()}, the clinician requested prompt collection after the monitoring date passed."
+            order = LabOrder(encounter_id=note.id, due_on=due, test_name=name, priority="urgent" if urgent else "routine",
                              clinical_reason=reason, status="resulted" if result else "ordered",
                              ordered_at=linked, indications=[LabOrderIndication(**diagnosis_snapshot(problem))])
             session.add(order)
@@ -671,6 +677,21 @@ def add_clinic_population(session: Session, *, as_of: date,
     seed_chart_backgrounds(session, as_of=as_of)
     if browser_index_patient is not None:
         _reference_documents(session, browser_index_patient.id, as_of)
+    session.flush()
+    # A reviewed selection of fictional outside documents is patient-visible.
+    for doc in session.scalars(select(OutsideRecord)):
+        if doc.kind == "Outside laboratory report" or (doc.kind == "Specialist consultation" and doc.patient_id % 3 == 1):
+            doc.shared_on = doc.received_on
+    latest_visits = session.execute(select(Encounter.patient_id, func.max(Encounter.visit_date)).group_by(Encounter.patient_id))
+    for pid, last_visit in latest_visits:
+        if last_visit > as_of - 3 * DAY:
+            continue
+        issued = last_visit + 2 * DAY
+        amount = (15, 20, 25, 30)[pid % 4]
+        paid = pid % 3 != 0
+        session.add(FinancialDocument(patient_id=pid, issued_on=issued, title="Office visit statement",
+            body=f"Service date {last_visit}. Visit copay ${amount}.00. Payment received ${amount if paid else 0}.00. "
+                 f"Balance ${0 if paid else amount}.00.", shared_on=issued if pid % 5 else None))
     seed_vaccination_history(session, as_of=as_of)
     # The reference enrichments above also attach terminology codes to the
     # regimens. Sign a snapshot of the list as it appeared on the visit date.

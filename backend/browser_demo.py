@@ -47,7 +47,7 @@ def _validated_demo_hashes(raw: str | None) -> dict[str, str] | None:
         raise RuntimeError("Native demo seed hashes are browser-only")
     try:
         entries = json.loads(raw)
-        if not isinstance(entries, dict) or set(entries) != {"admin", "clinician", "jordan.lee", "maria.thompson"}:
+        if not isinstance(entries, dict) or set(entries) != {"admin", "clinician", "jordan.lee", "maria.thompson", "phlebotomist"}:
             return None
         salts = set()
         for value in entries.values():
@@ -61,7 +61,7 @@ def _validated_demo_hashes(raw: str | None) -> dict[str, str] | None:
             if len(salt_bytes) != 16 or len(digest_bytes) != 32:
                 return None
             salts.add(salt_bytes)
-        return entries if len(salts) == 4 else None
+        return entries if len(salts) == len(entries) else None
     except (ValueError, TypeError):
         return None
 
@@ -95,7 +95,7 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
                 session, username=username, password_hash=demo_hashes[username], **identity,
             )
 
-        for username, role in (("admin", "admin"), ("clinician", "clinician")):
+        for username, role in (("admin", "admin"), ("clinician", "clinician"), ("phlebotomist", "phlebotomist")):
             seed_account(username, account_type="staff", staff_role=role)
         for username, patient in (("jordan.lee", jordan), ("maria.thompson", maria)):
             seed_account(username, account_type="patient", patient_id=patient.id)
@@ -115,10 +115,10 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
         session.add_all([
             Medication(patient_id=jordan.id, name="Lisinopril", strength="20 mg",
                        dose="20 mg", route="oral", frequency="Daily", status="active",
-                       start_date=previous, indications=[MedicationIndication(**diagnosis_snapshot(hypertension))]),
+                       start_date=previous, prescribed_on=previous, indications=[MedicationIndication(**diagnosis_snapshot(hypertension))]),
             Medication(patient_id=jordan.id, name="Atorvastatin", strength="20 mg",
                        dose="20 mg", route="oral", frequency="Nightly", status="active",
-                       start_date=previous, indications=[MedicationIndication(**diagnosis_snapshot(lipids))]),
+                       start_date=previous, prescribed_on=previous, indications=[MedicationIndication(**diagnosis_snapshot(lipids))]),
             Allergy(patient_id=maria.id, allergen="Penicillin", reaction="Rash",
                     severity="moderate", status="active"),
             Vital(patient_id=jordan.id, recorded_on=previous, systolic_bp=142,
@@ -180,7 +180,7 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
             LabOrder(encounter_id=note.id, test_name="Lipid panel", priority="routine",
                      status="resulted", ordered_at=past_time,
                      indications=[LabOrderIndication(**diagnosis_snapshot(lipids))]),
-            LabOrder(encounter_id=note.id, test_name="Basic metabolic panel", priority="routine",
+            LabOrder(encounter_id=note.id, due_on=today, test_name="Basic metabolic panel", priority="routine",
                      status="ordered", ordered_at=past_time,
                      clinical_reason="Blood pressure medication monitoring", indications=[LabOrderIndication(**diagnosis_snapshot(hypertension))]),
             LabOrder(encounter_id=note.id, test_name="Complete blood count", priority="routine",

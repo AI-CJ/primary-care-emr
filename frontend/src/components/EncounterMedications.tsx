@@ -152,6 +152,7 @@ function EncounterMedications({ encounter }: EncounterMedicationsProps) {
                     </p>
                     {link.rxnorm_cui_at_link && <p className="encounter-meta">RxCUI {link.rxnorm_cui_at_link} at time of linking</p>}
                     <DiagnosisIndications records={link.indications_at_link} />
+                    {link.prescribed_on_at_link && <p>Prescribed {link.prescribed_on_at_link}</p>}
                     {(link.start_date_at_link || link.end_date_at_link) && (
                       <p className="encounter-meta">
                         {link.start_date_at_link && 'Started ' + link.start_date_at_link}

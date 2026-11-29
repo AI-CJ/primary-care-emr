@@ -8,6 +8,7 @@ import { WorkspaceIcon, type WorkspaceIconName } from './WorkspaceIcon'
 
 type AppointmentState = { status: 'loading' | 'error' } | { status: 'ready'; next: PortalAppointmentSummary | undefined }
 const actions: { section: PortalSection; title: string; description: string; icon: WorkspaceIconName }[] = [
+  { section: 'documents', title: 'Documents', description: 'Search records, reports and statements', icon: 'history' },
   { section: 'health', title: 'My health', description: 'Medications, conditions, allergies and vital signs', icon: 'health' },
   { section: 'immunizations', title: 'Vaccinations', description: 'Review your recorded vaccines and dates', icon: 'audit' },
   { section: 'visits', title: 'Appointments & visits', description: 'Review appointments and visit instructions', icon: 'calendar' },

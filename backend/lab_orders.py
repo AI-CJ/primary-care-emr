@@ -65,6 +65,8 @@ def list_portal_preview_lab_orders(
             LabOrder.status,
             LabOrder.ordered_at,
             LabOrder.cancelled_at,
+            LabOrder.due_on,
+            LabOrder.specimen_collected_on,
             LabResult.collected_on,
             LabResult.reported_at,
             LabResult.result_text,
@@ -85,7 +87,8 @@ def list_portal_preview_lab_orders(
             test_name=test_name,
             status=status,
             ordered_at=ordered_at,
-            cancelled_at=cancelled_at,
+            cancelled_at=cancelled_at, due_on=due_on,
+            specimen_collected_on=specimen_collected_on,
             result=PortalLabResultSummary(
                 collected_on=collected_on,
                 reported_at=reported_at,
@@ -93,14 +96,14 @@ def list_portal_preview_lab_orders(
             ) if released_at is not None else None,
         )
         for (
-            order_id, test_name, status, ordered_at, cancelled_at,
+            order_id, test_name, status, ordered_at, cancelled_at, due_on, specimen_collected_on,
             collected_on, reported_at, result_text, released_at,
         ) in rows
     ]
 
 
 def list_pending_lab_orders(
-    session: Session,
+    session: Session, *, urgent_only: bool = False,
 ) -> list[tuple[LabOrder, date, Patient]]:
     """Outstanding orders for the clinic worklist, oldest first within priority."""
     query = (
@@ -110,10 +113,13 @@ def list_pending_lab_orders(
         .where(LabOrder.status == "ordered", Patient.archived_at.is_(None))
         .order_by(
             case((LabOrder.priority == "urgent", 0), else_=1),
+            LabOrder.due_on.asc().nulls_last(),
             LabOrder.ordered_at,
             LabOrder.id,
         )
     )
+    if urgent_only:
+        query = query.where(LabOrder.priority == "urgent")
     return list(session.execute(query).all())
 
 
@@ -163,6 +169,9 @@ def create_lab_order(
             detail="Lab orders cannot be added to a finalized visit note.",
         )
 
+    if order_data.due_on and order_data.due_on < max(date.today(), encounter.visit_date):
+        raise HTTPException(422, detail="Collection due date cannot precede the order or visit date.")
+
     order = LabOrder(
         encounter_id=encounter.id,
         status="ordered",
@@ -209,6 +218,15 @@ def _lock_active_lab_order(session: Session, order_id: int) -> LabOrder:
     return order
 
 
+def set_lab_priority(session: Session, order_id: int, priority: str):
+    order = _lock_active_lab_order(session, order_id)
+    if order.status != "ordered":
+        raise HTTPException(409, detail="Only outstanding orders can change priority.")
+    order.priority = priority
+    session.flush()
+    return order
+
+
 def cancel_lab_order(
     session: Session, order_id: int, cancellation: LabOrderCancel
 ) -> LabOrder:
@@ -218,6 +236,8 @@ def cancel_lab_order(
             status_code=409, detail="Only pending lab requests can be cancelled."
         )
 
+    if order.specimen_collected_on is not None:
+        raise HTTPException(409, detail="A specimen has already been collected.")
     order.status = "cancelled"
     order.cancelled_at = datetime.now(timezone.utc)
     order.cancellation_reason = cancellation.reason
@@ -269,6 +289,8 @@ def record_lab_result(
         raise HTTPException(status_code=409, detail="Lab request already has a result.")
 
     encounter = session.get(Encounter, order.encounter_id)
+    if order.specimen_collected_on and result_data.collected_on != order.specimen_collected_on:
+        raise HTTPException(409, detail=f"Use the in-office collection date {order.specimen_collected_on}.")
     if result_data.collected_on < encounter.visit_date:
         raise HTTPException(
             status_code=409,
