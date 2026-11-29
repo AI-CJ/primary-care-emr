@@ -112,3 +112,6 @@
 .claim-detail ol { padding-left: 1.3rem; }
 .claim-detail li { margin: .4rem 0; }
 .claim-detail input, .claim-detail label { min-width: 0; max-width: 100%; }
+.plan-schedule { list-style: none; margin: .5rem 0; padding: 0; }
+.plan-schedule li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; padding: .45rem 0; border-bottom: 1px solid #d8ccdd; }
+.billing select { max-width: 100%; min-width: 0; }

@@ -48,7 +48,7 @@ function Accounts({ revision, onOpen }: { revision: number; onOpen: (id: number)
         <button disabled={data.page === 1} onClick={() => setPage(data.page - 1)}>Previous</button>
         <span>Page {data.page} of {data.pages}</span>
         <button disabled={data.page === data.pages} onClick={() => setPage(data.page + 1)}>Next</button></nav>}
-      <details><summary>How aging is calculated</summary><p>Open charges age from their posting dates. Credits apply to charges with the same service date first, then to the oldest open charges.</p></details>
+      <details><summary>How aging is calculated</summary><p>Open charges age from their posting dates. Allocated payments apply to the selected charge. Other credits apply to the same service date first, then to the oldest open charges.</p></details>
     </>}
   </section>
 }
