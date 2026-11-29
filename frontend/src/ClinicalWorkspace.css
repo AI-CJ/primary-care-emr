@@ -606,25 +606,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .snapshot-card[aria-labelledby="snapshot-vitals"] li { min-width: 0; overflow-wrap: anywhere; }
 }
 
-/* Worklist filters and page controls remain visible above the bounded queue. */
-.lab-queue-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, .35fr) auto; align-items: end; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--surface-radius); background: #f6f9f7; margin: 0 0 12px; }
-.lab-queue-toolbar .form-field { margin: 0; }
-.lab-queue-toolbar input, .lab-queue-toolbar select { width: 100%; min-width: 0; min-height: 44px; }
-.lab-queue-toolbar button { min-height: 44px; }
-.lab-queue-pagebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 8px; }
-.lab-queue-pagebar .schedule-count { margin: 0; color: var(--text-muted); }
-.lab-queue-pagebar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; color: var(--text-muted); }
-.lab-queue-pagebar button { min-height: 44px; }
-.lab-queue-pagebar .schedule-count:focus { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 3px; }
-.pending-lab-list .lab-worklist-row { border: 1px solid var(--border); border-radius: var(--surface-radius); padding: 14px; margin: 8px 0; background: var(--surface); }
-.pending-lab-list .lab-worklist-row:nth-child(even) { background: #f8faf9; }
-.pending-lab-list .lab-worklist-row-editing { border-color: #8fb3a5; box-shadow: inset 3px 0 0 var(--deep-sea); }
-@media (max-width: 600px) {
-  .lab-queue-toolbar { grid-template-columns: minmax(0,1fr); padding: 12px; gap: 8px; }
-  .lab-queue-pagebar nav { width: 100%; justify-content: space-between; }
-  .pending-lab-list .lab-worklist-row { padding: 11px; }
-}
-
 .lab-desk .form-field { max-width: 34rem; }
 .draw-patient { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
 .draw-patient header, .draw-patient footer, .draw-patient li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }

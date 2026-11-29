@@ -79,6 +79,15 @@ def verify_workspace(url, revision):
         )
         expect(page.get_by_text("Workspace ready.", exact=True)).to_be_visible(timeout=TIMEOUT)
         print(f"Workspace preparation: {monotonic() - startup:.2f}s ({url})")
+        page.get_by_role("button", name="Sign in as Administrator").click()
+        expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_visible(timeout=TIMEOUT)
+        retired = re.compile(r"Lab order tracking|Pending labs|Pending lab requests|Urgent labs", re.I)
+        expect(page.get_by_role("button", name=retired)).to_have_count(0)
+        expect(page.locator(".workspace-mobile-nav option[value=labs]")).to_have_count(0)
+        page.locator(".dashboard-queue").filter(has_text="Lab checkout").click()
+        ready = page.get_by_role("region", name="Ready for checkout")
+        expect(ready.get_by_role("button", name="Check out", exact=True)).to_have_count(2)
+        page.get_by_role("button", name="Sign out", exact=True).click()
         signin = monotonic()
         page.get_by_role("button", name="Sign in as Clinician").click()
         expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_visible(timeout=TIMEOUT)
@@ -107,6 +116,7 @@ def verify_workspace(url, revision):
         staff_nav = page.get_by_role("navigation", name="Staff workspace")
         staff_nav.get_by_role("button", name="Dashboard", exact=True).click()
         expect(page.locator(".dashboard-queue")).to_have_count(5)
+        expect(page.get_by_role("button", name=retired)).to_have_count(0)
         expect(staff_nav.get_by_role("button", name=re.compile("Pending labs|Urgent labs|Lab order tracking|Lab desk", re.I))).to_have_count(0)
         expect(page.locator(".workspace-mobile-nav option:is([value=labs], [value=desk])")).to_have_count(0)
         results = page.locator(".dashboard-queue").filter(has_text="Lab results to review")
@@ -167,7 +177,7 @@ def verify_workspace(url, revision):
         assert not external, f"Unexpected external requests: {external}"
         browser.close()
     verify_revision(url, revision)
-    print(f"Verified {url}: release identity, notices, clinician and patient access, urgent order, returned result review and patient release, preferences and reset.")
+    print(f"Verified {url}: release identity, notices, retired tracking page absent for both staff roles, administrative checkout, clinician and patient access, urgent order, returned result review and patient release, preferences and reset.")
 
 
 def main():
