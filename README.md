@@ -31,7 +31,7 @@ Changes persist in the current tab when switching accounts. **Demo reset**, refr
 - Immunization history with CVX vaccine and MVX manufacturer selection, administration dates, dose, lot, route, site, source and retained corrections.
 - Appointment scheduling, conflict checks, rescheduling, check-in, completion, cancellation and no-show tracking.
 - Structured visit notes, draft review, finalization, linked clinical snapshots, append-only addenda and patient instructions.
-- Clinicians can flag urgent lab orders, review the urgent queue and release completed results. Patients see collection due dates. The lab desk tracks check-in, individual draws and checkout.
+- Clinicians flag urgent orders in the patient chart. **Lab results to review** shows returned results from signed visits, with urgent orders first. Administrators track outstanding orders. Patients see collection due dates. The lab desk tracks check-in, individual draws and checkout.
 - The Documents tab searches dated clinical records and filters by type. Patients see their own visit summaries, shared reports and shared statements. Administrators manage financial documents.
 - Searchable, six-row follow-up, care-goal and referral queues, preserving clinical order and announcing page changes.
 - Prior imaging report history with indication, findings, impression and report dates; referrals, care goals and follow-up tasks.

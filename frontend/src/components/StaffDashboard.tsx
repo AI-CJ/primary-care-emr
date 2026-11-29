@@ -8,15 +8,17 @@ import { destinationIcon } from '../workspaceIcons'
 import { formatPortalDate } from '../portalAppointments'
 import { formatWorkQueueCount } from '../workQueueCount'
 
-const queues = [
-  { id: 'requests', title: 'Appointment requests', description: 'Review requested changes' },
-  { id: 'results', title: 'Results to release', description: 'Review results before release' },
-  { id: 'followups', title: 'Open follow-ups', description: 'Review outstanding care tasks' },
-  { id: 'labs', title: 'Lab order tracking', description: 'Track outstanding laboratory orders' },
-  { id: 'referrals', title: 'Pending referrals', description: 'Review specialist referrals' },
-  { id: 'goals', title: 'Active care goals', description: 'Review ongoing care plans' },
-] as const
-type QueueId = typeof queues[number]['id']
+const queues = {
+  requests: { title: 'Appointment requests', description: 'Review requested changes' },
+  results: { title: 'Lab results to review', description: 'Review returned results and release them to patients' },
+  followups: { title: 'Open follow-ups', description: 'Review outstanding care tasks' },
+  labs: { title: 'Lab order tracking', description: 'Track outstanding laboratory orders' },
+  referrals: { title: 'Pending referrals', description: 'Review specialist referrals' },
+  goals: { title: 'Active care goals', description: 'Review ongoing care plans' },
+} as const
+type QueueId = keyof typeof queues
+const adminQueues: QueueId[] = ['requests', 'labs', 'referrals', 'followups', 'results', 'goals']
+const clinicianQueues: QueueId[] = ['results', 'followups', 'referrals', 'goals', 'requests']
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 
 async function loadRows<T>(path: string, signal: AbortSignal): Promise<T[]> {
@@ -32,6 +34,7 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
   const [revision, setRevision] = useState(0)
   const [schedule, setSchedule] = useState<LoadState<DailyScheduleEntry[]>>({ status: 'loading' })
   const [counts, setCounts] = useState<LoadState<Record<QueueId, number>>>({ status: 'loading' })
+  const visibleQueues = isAdmin ? adminQueues : clinicianQueues
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
@@ -48,8 +51,8 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
         const response = await apiFetch(API_BASE_URL + '/worklists/counts', { signal })
         if (!response.ok) throw new Error(await getApiErrorMessage(response))
         const data: unknown = await response.json()
-        if (data === null || typeof data !== 'object' || !queues.every(queue => {
-          const count = (data as Record<string, unknown>)[queue.id]
+        if (data === null || typeof data !== 'object' || !visibleQueues.every(id => {
+          const count = (data as Record<string, unknown>)[id]
           return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
         })) throw new Error('Unexpected work-queue summary.')
         if (!signal.aborted) setCounts({ status: 'ready', data: data as Record<QueueId, number> })
@@ -60,7 +63,7 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
     void refreshSchedule()
     void refreshCounts()
     return () => controller.abort()
-  }, [day, revision])
+  }, [day, revision, visibleQueues])
 
   function refresh() {
     setSchedule({ status: 'loading' })
@@ -72,10 +75,6 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
   const scheduled = entries.filter(entry => entry.appointment.status === 'scheduled').length
   const checkedIn = entries.filter(entry => entry.appointment.status === 'checked_in').length
   const arrivals = entries.filter(entry => entry.appointment.status === 'checked_in')
-  const priority: QueueId[] = isAdmin
-    ? ['requests', 'labs', 'referrals', 'followups', 'results', 'goals']
-    : ['results', 'labs', 'followups', 'referrals', 'goals', 'requests']
-  const orderedQueues = [...queues].sort((a, b) => priority.indexOf(a.id) - priority.indexOf(b.id))
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
@@ -106,11 +105,12 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
     <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
     {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
     <div className="dashboard-queue-grid">
-      {orderedQueues.map(queue => {
-        return <button className="dashboard-queue" key={queue.id} type="button" onClick={() => onNavigate(queue.id)}>
-          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(queue.id)} size={22} /></span><span>{!isAdmin && queue.id === 'labs' ? 'Urgent labs' : queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
-          <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[queue.id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
-          <span>{counts.status === 'error' ? 'Open queue to review its records' : !isAdmin && queue.id === 'labs' ? 'Review flagged outstanding requests' : queue.description}</span>
+      {visibleQueues.map(id => {
+        const queue = queues[id]
+        return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
+          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
+          <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
+          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
         </button>
       })}
     </div></section>

@@ -439,7 +439,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             type="button"
             onClick={returnToDirectory}
           >
-            ← Back to {destination === 'patients' ? 'patient search' : destination === 'labs' ? (isAdmin ? 'lab order tracking' : 'urgent labs') : staffDestinationLabels[destination].toLowerCase()}
+            ← Back to {destination === 'patients' ? 'patient search' : staffDestinationLabels[destination].toLowerCase()}
           </button>
 
 
@@ -633,11 +633,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     )
   }
 
-  if (destination === 'desk') return <LabDesk />
+  if (isAdmin && destination === 'desk') return <LabDesk />
 
-  if (destination === 'labs') {
+  if (isAdmin && destination === 'labs') {
     return (
-      <PendingLabWorklist urgentOnly={!isAdmin}
+      <PendingLabWorklist
         onBack={() => navigate('patients')}
         onOpenPatient={(patientId) => {
           void openPatient(patientId)
