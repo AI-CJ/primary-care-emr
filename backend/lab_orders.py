@@ -102,27 +102,6 @@ def list_portal_preview_lab_orders(
     ]
 
 
-def list_pending_lab_orders(
-    session: Session, *, urgent_only: bool = False,
-) -> list[tuple[LabOrder, date, Patient]]:
-    """Outstanding orders for the clinic worklist, oldest first within priority."""
-    query = (
-        select(LabOrder, Encounter.visit_date, Patient)
-        .join(Encounter, LabOrder.encounter_id == Encounter.id)
-        .join(Patient, Encounter.patient_id == Patient.id)
-        .where(LabOrder.status == "ordered", Patient.archived_at.is_(None))
-        .order_by(
-            case((LabOrder.priority == "urgent", 0), else_=1),
-            LabOrder.due_on.asc().nulls_last(),
-            LabOrder.ordered_at,
-            LabOrder.id,
-        )
-    )
-    if urgent_only:
-        query = query.where(LabOrder.priority == "urgent")
-    return list(session.execute(query).all())
-
-
 def list_unreleased_lab_results(
     session: Session,
 ) -> list[tuple[LabOrder, datetime, date, Patient]]:

@@ -104,7 +104,6 @@ from backend.lab_orders import (
     list_lab_orders,
     list_patient_lab_orders,
     list_portal_preview_lab_orders,
-    list_pending_lab_orders,
     list_unreleased_lab_results,
     read_lab_result,
     record_lab_result,
@@ -180,7 +179,6 @@ from backend.schemas import (
     LabResultRead,
     PatientLabOrderRead,
     PortalLabOrderSummary,
-    PendingLabOrderRead,
     UnreleasedLabResultRead,
     ReferralCancel,
     ReferralComplete,
@@ -616,9 +614,9 @@ def read_patient_timeline(patient_id: int, limit: int = Query(default=50, ge=1, 
 
 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
-def read_dashboard_work_queue_counts(account=Depends(_current_account)):
+def read_dashboard_work_queue_counts():
     with Session(engine) as session:
-        return read_work_queue_counts(session, urgent_only=account.workspace_role == "clinician")
+        return read_work_queue_counts(session)
 
 
 @app.get(
@@ -1527,23 +1525,6 @@ def check_out_of_lab(visit_id: int, account=Depends(_current_account)):
         lab_desk.check_out(session, visit_id, account.id)
         session.commit()
     return Response(status_code=204)
-
-
-@app.get(
-    "/worklists/pending-lab-orders",
-    response_model=list[PendingLabOrderRead],
-)
-def read_pending_lab_orders(account=Depends(_current_account)):
-    with Session(engine) as session:
-        return [
-            PendingLabOrderRead(
-                **LabOrderRead.model_validate(order).model_dump(),
-                patient_id=patient.id,
-                patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
-                visit_date=visit_date,
-            )
-            for order, visit_date, patient in list_pending_lab_orders(session, urgent_only=account.workspace_role == "clinician")
-        ]
 
 
 @app.get(

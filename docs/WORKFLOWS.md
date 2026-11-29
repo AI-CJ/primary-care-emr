@@ -98,9 +98,9 @@ while their historical chart and progress reads remain available. Follow-up task
 creation, completion, cancellation, and due-date changes also reject archived
 charts; the open follow-up worklist excludes archived patients without altering
 task history or due-date change records. Lab order creation, cancellation, result
-recording and result release also reject archived charts. Pending orders and
-unreleased results for archived charts are hidden from their active worklists;
-historical orders and results remain readable and reactivation restores access.
+recording and result release also reject archived charts. Staff can still read historical orders and results in the patient chart.
+Archiving removes collection requests from lab desk searches and unreleased results
+from the review queue. Reactivation restores access.
 Referral creation, cancellation, and completion likewise reject archived charts;
 pending referrals from archived patients are excluded from the worklist while
 historical referral reads remain available. Reactivation restores referral writes.

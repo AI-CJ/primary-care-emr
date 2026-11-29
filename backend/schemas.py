@@ -763,12 +763,6 @@ class UnreleasedLabResultRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class PendingLabOrderRead(LabOrderRead):
-    patient_id: int
-    patient_name: str
-    visit_date: date
-
-
 class ReferralCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
