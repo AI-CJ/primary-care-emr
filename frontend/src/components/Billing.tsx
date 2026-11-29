@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
+import { money, useBillingRead } from '../billingData'
 import './Billing.css'
 
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }
@@ -10,33 +11,8 @@ type Application = { id: number; submitted_on: string; household_size: number; a
 type Document = { kind: string; id: number; day: string; title: string; fields: Record<string,string> }
 type Posting = { id: number; type: string; description: string; posted_on: string; service_on: string; change_cents: number; balance_cents: number }
 type Account = { activity: Posting[]; patient_id: number; patient_name: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
-type QueueItem = { id: number; patient_id: number; patient_name: string; submitted_on: string }
 type Save = (url: string, method: string, payload: object, notice: string) => Promise<boolean>
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const money = (cents: number) => currency.format(cents / 100)
 const cents = (value: FormDataEntryValue | null) => Math.round(Number(value) * 100)
-
-function useRead<T>(path: string, revision: number, active = true) {
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (!active) return
-    const controller = new AbortController()
-    async function read() {
-      try {
-        const res = await apiFetch(API_BASE_URL + path, { signal: controller.signal })
-        if (!res.ok) throw new Error(await getApiErrorMessage(res))
-        const value = await res.json() as T
-        if (!controller.signal.aborted) { setData(value); setError('') }
-      } catch (err) {
-        if (!controller.signal.aborted) { setData(null); setError(err instanceof Error ? err.message : 'Billing could not be loaded.') }
-      }
-    }
-    void read()
-    return () => controller.abort()
-  }, [path, revision, active])
-  return { data, error }
-}
 
 function download(doc: Document, account: Account) {
   const body = ['Primary Care EMR · Patient accounts', 'Fictional demonstration record', doc.title,
@@ -210,7 +186,7 @@ function EntryForm({ base, busy, save }: { base: string; busy: boolean; save: Sa
 export default function Billing({ patientId, archived = false, active = true }: { patientId?: number; archived?: boolean; active?: boolean }) {
   const base = patientId === undefined ? '/portal/billing' : '/patients/' + patientId + '/billing'
   const [revision, setRevision] = useState(0)
-  const {data: account, error} = useRead<Account>(base, revision, active)
+  const {data: account, error} = useBillingRead<Account>(base, revision, active)
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
   const [notice, setNotice] = useState('')
@@ -236,17 +212,4 @@ export default function Billing({ patientId, archived = false, active = true }: 
         <Assistance account={account} staff={patientId !== undefined} archived={archived} busy={busy} base={base} save={save}/>
       </div></div></>}
   </section>
-}
-
-export function BillingQueue({ onOpen, chartError }: { onOpen: (id: number) => void; chartError: string | null }) {
-  const [revision,setRevision] = useState(0)
-  const {data,error} = useRead<QueueItem[]>('/admin/billing/applications',revision)
-  return <main className="search-page"><section className="search-panel billing"><header className="search-panel-header">
-    <div><p className="workspace-eyebrow">Patient accounts</p><h1>Billing</h1><p>Review assistance applications. Open a patient’s Billing tab to manage their account.</p></div>
-    <button onClick={() => setRevision(n => n+1)}>Refresh</button></header><h2>Assistance applications</h2>
-    {error && <p role="alert">{error}</p>}{chartError && <p role="alert">{chartError}</p>}
-    {!error && !data && <p role="status">Loading applications…</p>}
-    {data?.length === 0 && <p>No applications awaiting review.</p>}
-    {data?.map(a => <div className="bill-queue-row" key={a.id}><button onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button><span>Submitted {formatPortalDate(a.submitted_on)}</span></div>)}
-  </section></main>
 }

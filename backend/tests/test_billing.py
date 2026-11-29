@@ -68,3 +68,40 @@ class PatientAccountsTests(TestCase):
         result = self.get_account()
         self.assertEqual((result["balance_cents"],result["applications"][0]["status"]), (2000,"approved"))
         self.assertFalse(any(d["kind"] == "Annual payment summary" for d in result["documents"]))
+
+    def test_receivables_age_by_posting_and_reconcile_with_credits(self):
+        from datetime import timedelta
+        from sqlalchemy.orm import Session
+        from backend.models import BillingEntry
+        from backend.main import engine
+
+        today = date.today()
+        old, middle, recent = [today - timedelta(days=n) for n in (102, 45, 2)]
+        with Session(engine) as session, session.begin():
+            for pid, service, posting, kind, amount in [
+                (1, old, old, "charge", 10000), (1, middle, middle, "charge", 6000),
+                (1, middle, recent, "insurance", 5000), (1, recent, today, "payment", 1000),
+                (2, recent, today, "payment", 2500),
+            ]:
+                session.add(BillingEntry(patient_id=pid, service_on=service, posted_on=posting,
+                            kind=kind, amount_cents=amount, description="Office visit", reference=str(uuid4())))
+        base = "/admin/billing/accounts"
+        def list_for(**params):
+            response = self.client.get(base, params=params, headers=self.admin)
+            self.assertEqual(response.status_code, 200)
+            return response.json()
+        result = list_for(search="Lee, Jordan", show="31-60")["items"][0]
+        self.assertEqual(result["buckets"], {"0-30": 0, "31-60": 1000, "61-90": 0, "91+": 9000})
+        self.assertEqual(result["balance_cents"], self.get_account()["balance_cents"])
+        self.assertEqual(list_for(search="2", show="credit")["items"][0]["balance_cents"], -2500)
+        self.assertEqual(list_for(search="%", show="all")["count"], 0)
+        self.assertEqual(list_for(as_of=middle.isoformat())["items"][0]["balance_cents"],16000)
+        url = "/admin/billing/reconciliation"
+        params = dict(start=recent.isoformat(), end=today.isoformat())
+        report = self.client.get(url, params=params, headers=self.admin).json()
+        self.assertEqual((report["opening_cents"], report["closing_cents"], report["receivable_cents"],
+                          report["credit_cents"]), (16000, 7500, 10000, 2500))
+        self.assertEqual(sum(item["count"] for item in report["lines"]), 3)
+        for path in (base, url):
+            for role in (self.patient, self.clinician):
+                self.assertEqual(self.client.get(path, params=params, headers=role).status_code, 403)
