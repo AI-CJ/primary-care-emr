@@ -48,6 +48,8 @@ Open **Billing** from patient home to see the posted balance, update insurance o
 
 Every demo chart has a billing registration. Patients who have received care can browse dated charges, coverage decisions, payments and assistance credits in **Account activity**, with a running balance. Select a posting year or document year to review an earlier period. Maria Thompson is a multiyear example. A new patient awaiting a first visit can see their account registration before there are any visit charges.
 
+Billing staff can search by name or chart number, filter by balance or aging bucket, and open the matching chart. **Reconciliation** shows opening and closing balances for the selected posting period, including patient payments, insurance payments, adjustments and assistance credits.
+
 Administrators can review assistance applications under **Administration → Billing**, or open **Billing** inside a patient's chart to post transactions. Approving assistance posts a credit and makes the decision visible to the patient. The public demo uses fictional accounts and resets on reload.
 
 ### Reference terminology

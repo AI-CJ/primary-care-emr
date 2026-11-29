@@ -61,3 +61,13 @@
   .billing-printout dl > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1em; padding: .55em 0; border-top: 1px solid #bbb; break-inside: avoid; }
   .billing-printout dd { white-space: pre-line; margin: 0; }
 }
+
+.bill-desk-filters, .bill-account-list li {
+  display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; margin: .75rem 0;
+}
+.bill-account-list { list-style: none; padding: 0; }
+.bill-account-list li { align-items: center; justify-content: space-between; padding: .7rem 0; border-top: 1px solid #d9e3df; }
+.bill-account-list small, .bill-account-list strong { display: block; margin: .2rem 0; }
+.bill-account-list small { color: #436157; }
+.billing .bill-actions { align-items: center; }
+.billing .bill-actions [aria-pressed=true] { background: #225e4f; color: white; }

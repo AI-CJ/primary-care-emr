@@ -1,0 +1,97 @@
+import { useState, type FormEvent } from 'react'
+import { money, useBillingRead } from '../billingData'
+import { localDate } from '../date'
+import { formatPortalDate } from '../portalAppointments'
+import './Billing.css'
+
+const ages = ['0-30', '31-60', '61-90', '91+'] as const
+type AccountRow = { patient_id: number; patient_name: string; archived: boolean; has_activity: boolean;
+  oldest_posted_on: string | null; balance_cents: number; buckets: Record<typeof ages[number], number> }
+type Worklist = { items: AccountRow[]; count: number; page: number; pages: number; as_of: string }
+type Report = { start: string; end: string; opening_cents: number; closing_cents: number; receivable_cents: number; credit_cents: number;
+  lines: { kind: string; label: string; count: number; amount_cents: number }[] }
+type Application = { id: number; patient_id: number; patient_name: string; submitted_on: string }
+
+function Accounts({ revision, onOpen }: { revision: number; onOpen: (id: number) => void }) {
+  const [filter, setFilter] = useState({ search: '', show: 'owed', as_of: localDate() })
+  const [page, setPage] = useState(1)
+  const {data, error} = useBillingRead<Worklist>('/admin/billing/accounts?' + new URLSearchParams({...filter, page: String(page)}), revision)
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setFilter({ search: String(form.get('search')).trim(), show: String(form.get('show')), as_of: String(form.get('as_of')) })
+    setPage(1)
+  }
+  return <section className="billing-panel" aria-label="Patient accounts worklist"><h2>Patient accounts</h2>
+    <form className="bill-desk-filters" onSubmit={apply}>
+      <label>Patient name or chart number<input name="search" type="search" maxLength={120} /></label>
+      <label>Balance filter<select name="show" defaultValue="owed"><option value="owed">Amount owed</option>
+        <option value="all">All accounts</option><option value="credit">Account credit</option>
+        {ages.map(age => <option key={age} value={age}>{age} days</option>)}</select></label>
+      <label>Aging date<input type="date" name="as_of" required defaultValue={filter.as_of} max={localDate()} /></label>
+      <button type="submit">Find accounts</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {!data && !error && <p role="status">Loading accounts…</p>}
+    {data && <><p role="status">{data.count} matching {data.count === 1 ? 'account' : 'accounts'} · As of {formatPortalDate(data.as_of)}</p>
+      <ul className="bill-account-list">{data.items.map(row => <li key={row.patient_id}>
+        <div><button type="button" aria-label={'Open billing for ' + row.patient_name} onClick={() => onOpen(row.patient_id)}>{row.patient_name}</button>
+          <small>Chart #{row.patient_id}{row.archived ? ' · Archived' : ''}</small></div>
+        <div><strong>{row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'}</strong>
+          {row.oldest_posted_on && <small>Oldest open charge · {formatPortalDate(row.oldest_posted_on)}</small>}
+          {row.balance_cents > 0 && <small>{ages.filter(age => row.buckets[age] > 0).map(age => age + ' days: ' + money(row.buckets[age])).join(' · ')}</small>}</div>
+      </li>)}</ul>
+      {data.pages > 1 && <nav aria-label="Billing accounts pages" className="bill-actions">
+        <button disabled={data.page === 1} onClick={() => setPage(data.page - 1)}>Previous</button>
+        <span>Page {data.page} of {data.pages}</span>
+        <button disabled={data.page === data.pages} onClick={() => setPage(data.page + 1)}>Next</button></nav>}
+      <details><summary>How aging is calculated</summary><p>Open charges age from their posting dates. Credits apply to charges with the same service date first, then to the oldest open charges.</p></details>
+    </>}
+  </section>
+}
+
+function Reconciliation({ revision }: { revision: number }) {
+  const today = localDate()
+  const [period, setPeriod] = useState({start: today.slice(0, 8) + '01', end: today})
+  const {data, error} = useBillingRead<Report>('/admin/billing/reconciliation?' + new URLSearchParams(period), revision)
+  return <section className="billing-panel" aria-label="Billing reconciliation"><h2>Posting reconciliation</h2>
+    <form className="bill-desk-filters" onSubmit={event => {
+      event.preventDefault()
+      const form = new FormData(event.currentTarget)
+      setPeriod({start: String(form.get('start')), end: String(form.get('end'))})
+    }}>
+      <label>Period start<input name="start" type="date" required max={today} defaultValue={period.start} /></label>
+      <label>Period end<input name="end" type="date" required max={today} defaultValue={period.end} /></label>
+      <button>Run report</button>
+    </form>
+    {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Calculating totals…</p>}
+    {data && <><p>{formatPortalDate(data.start)} through {formatPortalDate(data.end)}</p>
+      <dl><div><dt>Opening net balance</dt><dd>{money(data.opening_cents)}</dd></div>
+        {data.lines.map(row => <div key={row.kind}><dt>{row.label} ({row.count})</dt>
+          <dd>{money(row.kind === 'charge' ? row.amount_cents : -row.amount_cents || 0)}</dd></div>)}
+        <div><dt>Closing net balance</dt><dd>{money(data.closing_cents)}</dd></div>
+        <div><dt>Outstanding receivables</dt><dd>{money(data.receivable_cents)}</dd></div>
+        <div><dt>Patient account credits</dt><dd>{money(data.credit_cents)}</dd></div></dl></>}
+  </section>
+}
+
+export default function BillingDesk({ onOpen, chartError }: { onOpen: (id: number) => void; chartError: string | null }) {
+  const [revision, setRevision] = useState(0)
+  const [report, setReport] = useState(false)
+  const {data, error} = useBillingRead<Application[]>('/admin/billing/applications', revision)
+  return <main className="search-page"><section className="search-panel billing"><header className="search-panel-header">
+    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1></div>
+    <button onClick={() => setRevision(n => n + 1)}>Refresh</button></header>
+    <div className="bill-actions" role="group" aria-label="Billing views">
+      <button aria-pressed={!report} onClick={() => setReport(false)}>Account worklist</button>
+      <button aria-pressed={report} onClick={() => setReport(true)}>Reconciliation</button></div>
+    {chartError && <p role="alert">{chartError}</p>}
+    {report ? <Reconciliation revision={revision} /> : <><Accounts revision={revision} onOpen={onOpen} />
+      <section className="billing-panel" aria-label="Assistance review"><h2>Assistance applications</h2>
+        {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
+        {data?.length === 0 && <p>No applications awaiting review.</p>}
+        {data?.map(a => <div className="bill-queue-row" key={a.id}><button onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
+          <span>Submitted {formatPortalDate(a.submitted_on)}</span></div>)}
+      </section></>}
+  </section></main>
+}
