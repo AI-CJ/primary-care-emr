@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.icd10_catalog import CATALOG_PATH, lookup_code
 from backend.models import (
-    Base, Patient, Problem, Medication, MedicationIndication,
+    Base, BillingEntry, Patient, Problem, Medication, MedicationIndication,
     Appointment, AppointmentChangeRequest, AppointmentStatusChange, Encounter, EncounterProblem,
     Vital, CareGoal, FollowUpTask, EncounterMedication, EncounterVital, OutsideRecord, Referral, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
 )
@@ -43,6 +43,26 @@ class SyntheticPopulationTests(TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.engine.dispose()
+
+    def test_prior_year_billing_uses_documented_visits_and_reconciles(self):
+        with Session(self.engine) as session:
+            entries = session.scalars(select(BillingEntry)).all()
+            visits = set(session.execute(select(Encounter.patient_id, Encounter.visit_date)
+                                         .where(Encounter.finalized_at.is_not(None))).all())
+            totals = defaultdict(int)
+            years = defaultdict(set)
+            for entry in entries:
+                self.assertIn((entry.patient_id, entry.service_on), visits)
+                self.assertLessEqual(entry.service_on, entry.posted_on)
+                self.assertLessEqual(entry.posted_on, AS_OF)
+                years[entry.patient_id].add(entry.service_on.year)
+                totals[entry.patient_id, entry.service_on.year] += (
+                    entry.amount_cents if entry.kind == "charge" else -entry.amount_cents
+                )
+            self.assertTrue(any(len(history) > 1 for history in years.values()))
+            for patient_id, history in years.items():
+                for year in history - {max(history)}:
+                    self.assertEqual(totals[patient_id, year], 0)
 
     def test_pending_change_requests_match_distinct_upcoming_bookings(self):
         with Session(self.engine) as session:
