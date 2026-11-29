@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { money, useBillingRead } from '../billingData'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
+import ClaimWork from './ClaimWork'
 import './Billing.css'
 
 const ages = ['0-30', '31-60', '61-90', '91+'] as const
@@ -79,7 +80,7 @@ function Reconciliation({ revision }: { revision: number }) {
 
 export default function BillingDesk({ onOpen, chartError }: { onOpen: (id: number) => void; chartError: string | null }) {
   const [revision, setRevision] = useState(0)
-  const [report, setReport] = useState(false)
+  const [view, setView] = useState('accounts')
   const today = localDate()
   const {data: totals, error: totalsError} = useBillingRead<Report>(
     '/admin/billing/reconciliation?' + new URLSearchParams({start: today, end: today}), revision,
@@ -92,11 +93,13 @@ export default function BillingDesk({ onOpen, chartError }: { onOpen: (id: numbe
     {totalsError && <p role="alert">{totalsError}</p>}
     <button onClick={() => setRevision(n => n + 1)}>Refresh</button></header>
     <div className="bill-actions" role="group" aria-label="Billing views">
-      <button aria-pressed={!report} onClick={() => setReport(false)}>Account worklist</button>
-      <button aria-pressed={report} onClick={() => setReport(true)}>Reconciliation</button>
-      {!report && data && <a className="billing-assistance-link" href="#assistance-review-title">Assistance to review ({data.length})</a>}</div>
+      <button aria-pressed={view === 'accounts'} onClick={() => setView('accounts')}>Account worklist</button>
+      <button aria-pressed={view === 'report'} onClick={() => setView('report')}>Reconciliation</button>
+      <button aria-pressed={view === 'claims'} onClick={() => setView('claims')}>Encounter claims</button>
+      {view === 'accounts' && data && <a className="billing-assistance-link" href="#assistance-review-title">Assistance to review ({data.length})</a>}</div>
     {chartError && <p role="alert">{chartError}</p>}
-    {report ? <Reconciliation revision={revision} /> : <><Accounts revision={revision} onOpen={onOpen} />
+    {view === 'claims' ? <ClaimWork revision={revision} refresh={() => setRevision(n => n + 1)} />
+      : view === 'report' ? <Reconciliation revision={revision} /> : <><Accounts revision={revision} onOpen={onOpen} />
       <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
         {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
         {data?.length === 0 && <p>No applications awaiting review.</p>}
