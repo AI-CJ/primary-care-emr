@@ -113,3 +113,11 @@
   .role-patient .portal-header.portal-welcome > div { padding: 1rem 1.15rem; }
   .portal-welcome-photo { max-height: 76px; min-height: 76px; object-position: 50% 53%; }
 }
+
+.chart-workbench .chart-identity { background: var(--surface); border-inline-start: 4px solid var(--deep-sea); }
+.chart-context-label { display: flex; gap: .6rem; align-items: center; margin: 0 0 .55rem; }
+.chart-context-label .eyebrow { margin: 0; color: var(--deep-sea); }
+.chart-initials { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--pale-aqua); color: var(--deep-sea); font-weight: 700; letter-spacing: .035em; }
+.chart-workbench .chart-demographics { padding-top: .55rem; border-top: 1px solid var(--border); }
+.chart-demographics dd { font-variant-numeric: tabular-nums; }
+.role-workspace :is(.portal-section-heading h2, .portal-header h1, .chart-section-heading h2) { width: fit-content; max-width: 100%; }

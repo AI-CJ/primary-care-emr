@@ -451,7 +451,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           <aside className="patient-context" aria-label="Patient identification and allergies">
           <header className="patient-header chart-identity">
             <div>
-              <p className="eyebrow">Patient chart</p>
+              <div className="chart-context-label">
+                <span className="chart-initials" aria-hidden="true">{selectedPatient.first_name.slice(0, 1)}{selectedPatient.last_name.slice(0, 1)}</span>
+                <p className="eyebrow">Patient chart</p>
+              </div>
               <h1>{[selectedPatient.first_name, selectedPatient.preferred_name && `(${selectedPatient.preferred_name})`,
                 selectedPatient.middle_name, selectedPatient.last_name, selectedPatient.suffix].filter(Boolean).join(' ')}</h1>
               <dl className="chart-demographics">
