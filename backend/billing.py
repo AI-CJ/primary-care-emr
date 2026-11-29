@@ -102,6 +102,7 @@ def account_documents(entries):
     months, payments = defaultdict(list), defaultdict(list)
     docs = []
     by_id = {e.id: e for e in entries}
+    corrections = {e.reversal_of: e for e in entries if e.reversal_of}
     for e in entries:
         months[e.posted_on.strftime("%Y-%m")].append(e)
         if e.kind == "payment":
@@ -110,6 +111,9 @@ def account_documents(entries):
             docs.append(dict(kind="Itemized receipt", id=e.id, day=e.posted_on, title=f"{'Reversal' if e.reversal_of else 'Payment'} receipt #{e.id}",
                              fields={"Service date": str(e.service_on), "Item paid": e.description,
                                      "Payment date": str(e.posted_on), "Patient payment": money(-signed(e))}))
+            if e.id in corrections:
+                correction = corrections[e.id]
+                docs[-1]["fields"]["Correction"] = f"Reversed on {correction.posted_on} by posting #{correction.id}."
     balance = 0
     for month, rows in months.items():
         fields = {"Opening balance": money(balance)}

@@ -12,6 +12,19 @@ def upgrade():
     op.add_column("billing_entries", sa.Column("reversal_of", sa.Integer(), sa.ForeignKey("billing_entries.id")))
     op.add_column("billing_entries", sa.Column("posted_by", sa.Integer(), sa.ForeignKey("user_accounts.id")))
     op.create_unique_constraint("uq_billing_reversal", "billing_entries", ["reversal_of"])
+    # The preceding release already posted adjudicated claims with deterministic references.
+    connection = op.get_bind()
+    for claim in connection.execute(sa.text("SELECT encounter_id, actor_id FROM claim_events WHERE stage = 'settled'")).mappings():
+        prefix = f"claim-{claim['encounter_id']}-"
+        charge = connection.execute(sa.text("SELECT id, patient_id FROM billing_entries WHERE reference = :ref"),
+                                    {"ref": prefix + "charge"}).mappings().first()
+        if charge:
+            connection.execute(sa.text("UPDATE billing_entries SET posted_by = :actor WHERE id = :id"),
+                               {"actor": claim["actor_id"], "id": charge["id"]})
+            connection.execute(sa.text("UPDATE billing_entries SET target_charge_id = :charge, posted_by = :actor "
+                                "WHERE patient_id = :pid AND reference IN (:payment, :adjustment)"),
+                               {"charge": charge["id"], "pid": charge["patient_id"], "actor": claim["actor_id"],
+                                "payment": prefix + "insurance", "adjustment": prefix + "adjustment"})
     op.create_table("installment_plans",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("charge_id", sa.Integer(), sa.ForeignKey("billing_entries.id"), nullable=False, unique=True),
