@@ -6,6 +6,7 @@ It never submits real credentials or sends clinical records to an external API.
 import argparse
 import json
 import re
+from datetime import date
 from time import monotonic, sleep
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -57,6 +58,7 @@ CASE_REASON = "Office follow-up for billing verification"
 def sign_billing_visit(page):
     page.get_by_role("button", name="Visit notes", exact=True).click()
     page.get_by_role("button", name="+ Add Visit Note").click()
+    page.get_by_label("Visit date *").fill(date.today().isoformat())
     page.get_by_label("Reason for visit *").fill(CASE_REASON)
     page.get_by_label("Assessment", exact=True).fill("Stable at follow-up.")
     page.get_by_label("Plan", exact=True).fill("Continue routine follow-up.")
