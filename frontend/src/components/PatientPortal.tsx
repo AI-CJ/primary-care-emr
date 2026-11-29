@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
 import PortalAppointments from './PortalAppointments'
@@ -70,6 +71,7 @@ export default function PatientPortal() {
           <PortalReferrals />
           <ImagingHistory />
         </div>}
+        {section === 'documents' && <Documents />}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">
           <PortalCareGoals />

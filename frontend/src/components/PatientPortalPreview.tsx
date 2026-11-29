@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Patient, PortalAllergySummary, PortalCareGoalSummary, PortalMedicationSummary, PortalProblemSummary } from '../types'
 import './PatientPortalPreview.css'
+import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { type PortalSection, portalSections } from '../portalNavigation'
 import PortalAppointments from './PortalAppointments'
@@ -129,6 +130,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
           {portalSections.find(option => option.id === section)?.label}
         </h2>
 
+        {section === 'documents' && <Documents patientId={patient.id} />}
         {section === 'home' && <PortalHome patientId={patient.id} onNavigate={navigate} />}
         {section !== 'home' && !isLoading && overview && (
           <div className="portal-grid" key={section}>

@@ -19,7 +19,7 @@ from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
 from backend.encounter_vitals import SNAPSHOT_FIELDS as VITAL_FIELDS
 from backend.vaccine_seed import seed_vaccination_history
 from backend.models import (
-    Allergy, Appointment, AppointmentStatusChange, CareGoal, CareGoalProgress,
+    FinancialDocument, Allergy, Appointment, AppointmentStatusChange, CareGoal, CareGoalProgress,
     Encounter, EncounterMedication, EncounterProblem, EncounterVital, FollowUpTask, ImagingReport, OutsideRecord, LabOrder, LabOrderIndication,
     LabResult, Medication, MedicationIndication, Patient, Problem, Referral, Vital,
 )
@@ -677,6 +677,21 @@ def add_clinic_population(session: Session, *, as_of: date,
     seed_chart_backgrounds(session, as_of=as_of)
     if browser_index_patient is not None:
         _reference_documents(session, browser_index_patient.id, as_of)
+    session.flush()
+    # A reviewed selection of fictional outside documents is patient-visible.
+    for doc in session.scalars(select(OutsideRecord)):
+        if doc.kind == "Outside laboratory report" or (doc.kind == "Specialist consultation" and doc.patient_id % 3 == 1):
+            doc.shared_on = doc.received_on
+    latest_visits = session.execute(select(Encounter.patient_id, func.max(Encounter.visit_date)).group_by(Encounter.patient_id))
+    for pid, last_visit in latest_visits:
+        if last_visit > as_of - 3 * DAY:
+            continue
+        issued = last_visit + 2 * DAY
+        amount = (15, 20, 25, 30)[pid % 4]
+        paid = pid % 3 != 0
+        session.add(FinancialDocument(patient_id=pid, issued_on=issued, title="Office visit statement",
+            body=f"Service date {last_visit}. Visit copay ${amount}.00. Payment received ${amount if paid else 0}.00. "
+                 f"Balance ${0 if paid else amount}.00.", shared_on=issued if pid % 5 else None))
     seed_vaccination_history(session, as_of=as_of)
     # The reference enrichments above also attach terminology codes to the
     # regimens. Sign a snapshot of the list as it appeared on the visit date.

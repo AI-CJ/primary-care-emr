@@ -51,6 +51,7 @@ const loadPatientPortal = () => import('./components/PatientPortal')
 const PatientPortal = lazy(loadPatientPortal)
 const AuditReview = lazy(() => import('./components/AuditReview'))
 const OutsideRecords = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.OutsideRecords })))
+const Documents = lazy(() => import('./components/Documents'))
 const PatientBackground = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.PatientBackground })))
 const ImagingHistory = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.ImagingHistory })))
 
@@ -94,10 +95,11 @@ function patientPronouns(
 }
 
 
-type ChartSection = 'summary' | 'health' | 'immunizations' | 'appointments' | 'notes' | 'orders' | 'care'
+type ChartSection = 'documents' | 'summary' | 'health' | 'immunizations' | 'appointments' | 'notes' | 'orders' | 'care'
 const chartSections: SectionOption<ChartSection>[] = [
   { id: 'summary', label: 'Summary' },
   { id: 'health', label: 'Health record' },
+  { id: 'documents', label: 'Documents' },
   { id: 'immunizations', label: 'Immunizations' },
   { id: 'appointments', label: 'Appointments' },
   { id: 'notes', label: 'Visit notes' },
@@ -518,6 +520,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
                   setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
                 }} />
             </>}
+            {chartSection === 'documents' && <Documents patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
               <OutsideRecords patientId={selectedPatient.id} />

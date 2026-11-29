@@ -746,6 +746,7 @@ class OutsideRecord(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="RESTRICT"))
+    shared_on: Mapped[date | None] = mapped_column(nullable=True)
     service_on: Mapped[date] = mapped_column()
     received_on: Mapped[date] = mapped_column()
     organization: Mapped[str] = mapped_column(String(160))
@@ -755,3 +756,13 @@ class OutsideRecord(Base):
     reason: Mapped[str] = mapped_column(Text())
     findings: Mapped[str] = mapped_column(Text())
     plan: Mapped[str] = mapped_column(Text())
+
+
+class FinancialDocument(Base):
+    __tablename__ = "financial_documents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="RESTRICT"), index=True)
+    issued_on: Mapped[date] = mapped_column()
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(Text())
+    shared_on: Mapped[date | None] = mapped_column(nullable=True)

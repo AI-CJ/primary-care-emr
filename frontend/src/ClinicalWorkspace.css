@@ -630,3 +630,18 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .draw-patient header, .draw-patient footer, .draw-patient li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .draw-patient ul { padding: 0; list-style: none; }
 .draw-patient li { border-top: 1px solid var(--border); padding-block: .65rem; }
+
+.document-library { grid-column: 1 / -1; min-width: 0; }
+.document-filters, .document-form { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-block: 1rem; }
+.document-filters .form-field { flex: 1 1 12rem; }
+.document-list { list-style: none; padding: 0; margin: 0; }
+.document-list li { border-top: 1px solid var(--border, #cbd6d5); }
+.document-list summary { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; padding: .8rem .25rem; cursor: pointer; }
+.document-list summary::before { content: '›'; font-weight: bold; }
+.document-list details[open] summary::before { transform: rotate(90deg); }
+.document-list summary span { flex: 1 1 13rem; }
+.document-list small, .document-list time { display: block; font-size: .85rem; line-height: 1.5; }
+.document-list dl { margin: .5rem 1rem 1rem; }
+.document-list dt { font-weight: 650; }
+.document-list dd { margin: .2rem 0 .7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.document-list details > button { margin: 0 1rem 1rem; }

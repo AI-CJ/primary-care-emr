@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from backend import lab_desk
+from backend import lab_desk, chart_documents
 from backend.database import engine
 from backend.dashboard import WorkQueueCounts, read_work_queue_counts
 from backend.icd10_catalog import RELEASE, search_codes
@@ -261,7 +261,7 @@ _AUTH_PATHS = {"/auth/login", "/auth/me", "/auth/logout"}
 _PATIENT_GET_PATHS = {
     "/portal/appointments", "/portal/problems", "/portal/medications",
     "/portal/allergies", "/portal/vitals", "/portal/care-goals",
-    "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
+    "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
     "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
@@ -1123,6 +1123,48 @@ def update_allergy(
         session.commit()
         session.refresh(allergy)
         return allergy
+
+
+@app.get("/patients/{patient_id}/documents", response_model=list[chart_documents.Document])
+def staff_documents(patient_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        return chart_documents.list_documents(session, patient_id, portal=False, financial=account.staff_role == "admin")
+
+
+@app.get("/patients/{patient_id}/portal-preview/documents", response_model=list[chart_documents.Document])
+def preview_documents(patient_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        return chart_documents.list_documents(session, patient_id, portal=True, financial=account.staff_role == "admin")
+
+
+@app.get("/portal/documents", response_model=list[chart_documents.Document])
+def owned_documents(account=Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return chart_documents.list_documents(session, account.patient_id, portal=True, financial=True)
+
+
+@app.post("/patients/{patient_id}/documents/financial", status_code=201)
+def add_financial_document(patient_id: int, data: chart_documents.FinancialCreate, account=Depends(_current_account)):
+    if account.staff_role != "admin":
+        raise HTTPException(403, detail="Patient accounts access required.")
+    with Session(engine) as session:
+        lock_active_patient(session, patient_id)
+        record = chart_documents.FinancialDocument(patient_id=patient_id, issued_on=data.issued_on,
+            title=data.title, body=data.body, shared_on=date.today() if data.share else None)
+        session.add(record)
+        session.commit()
+        return {"id": record.id}
+
+
+@app.put("/patients/{patient_id}/documents/{kind}/{document_id}/sharing", status_code=204)
+def share_document(patient_id: int, kind: Literal["outside", "financial"], document_id: int,
+                   data: chart_documents.ShareChange, account=Depends(_current_account)):
+    if kind == "financial" and account.staff_role != "admin":
+        raise HTTPException(403, detail="Patient accounts access required.")
+    with Session(engine) as session:
+        chart_documents.set_shared(session, patient_id, kind, document_id, data.shared)
+        session.commit()
+    return Response(status_code=204)
 
 
 @app.get("/patients/{patient_id}/background", response_model=BackgroundRead | None)
