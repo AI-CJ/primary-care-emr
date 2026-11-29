@@ -296,6 +296,25 @@ def verify_workspace(url, revision):
         page.get_by_role("button", name="Sign in as Jordan Lee").click()
         nav.get_by_role("button", name="Settings", exact=True).click(timeout=TIMEOUT)
         expect(page.get_by_label("Preferred contact method")).to_have_value("portal")
+        # The long-tenure patient can trace earlier transactions and retrieve a prior year's records.
+        page.get_by_role("button", name="Sign out", exact=True).click()
+        page.get_by_role("button", name="Sign in as Maria Thompson").click()
+        nav.get_by_role("button", name="Billing", exact=True).click()
+        account = page.get_by_role("region", name="Billing account")
+        activity = account.get_by_role("region", name="Account activity")
+        entries = activity.get_by_role("listitem")
+        expect(entries).to_have_count(6)
+        activity.get_by_role("button", name="Show older transactions").click()
+        expect(entries).to_have_count(12)
+        year = activity.get_by_label("Posting year").locator("option").last.inner_text()
+        activity.get_by_label("Posting year").select_option(year)
+        expect(entries.first).to_contain_text(year)
+        account.get_by_label("Document year").select_option(year)
+        account.get_by_label("Document type").select_option("Billing statement")
+        statement = account.locator(".bill-document").first
+        statement.locator("summary").click()
+        expect(statement).to_contain_text(year)
+        expect(statement).to_contain_text("Closing balance")
         assert not errors, f"Browser errors: {len(errors)}"
         assert not external, f"Unexpected external requests: {external}"
         browser.close()
