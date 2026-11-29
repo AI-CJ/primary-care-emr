@@ -1,3 +1,4 @@
+import { CM_PER_INCH, KG_PER_POUND, displayMeasurement } from './vitalUnits.ts'
 import type { PortalVitalSummary } from './types'
 
 export function formatPortalVitalReadings(vital: PortalVitalSummary): string[] {
@@ -15,8 +16,8 @@ export function formatPortalVitalReadings(vital: PortalVitalSummary): string[] {
   if (vital.oxygen_saturation !== null) {
     items.push(`Oxygen saturation: ${vital.oxygen_saturation}%`)
   }
-  if (vital.height_cm !== null) items.push(`Height: ${vital.height_cm} cm`)
-  if (vital.weight_kg !== null) items.push(`Weight: ${vital.weight_kg} kg`)
+  if (vital.height_cm !== null) items.push(`Height: ${displayMeasurement(vital.height_cm, CM_PER_INCH)} in`)
+  if (vital.weight_kg !== null) items.push(`Weight: ${displayMeasurement(vital.weight_kg, KG_PER_POUND)} lb`)
   return items
 }
 

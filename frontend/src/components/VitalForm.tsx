@@ -1,3 +1,4 @@
+import { CM_PER_INCH, KG_PER_POUND, displayMeasurement, storedMeasurement } from '../vitalUnits'
 import { useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Vital, VitalInput } from '../types'
@@ -17,6 +18,8 @@ const numericFields: {
   min: string
   max: string
   step: string
+  inputName?: string
+  metricPerUnit?: number
 }[] = [
   { name: 'systolic_bp', label: 'Systolic BP (mmHg)', min: '1', max: '400', step: '1' },
   { name: 'diastolic_bp', label: 'Diastolic BP (mmHg)', min: '1', max: '300', step: '1' },
@@ -24,8 +27,8 @@ const numericFields: {
   { name: 'respiratory_rate', label: 'Respiratory rate (breaths/min)', min: '1', max: '150', step: '1' },
   { name: 'temperature_c', label: 'Temperature (°C)', min: '0', max: '60', step: '0.1' },
   { name: 'oxygen_saturation', label: 'Oxygen saturation (%)', min: '0', max: '100', step: '1' },
-  { name: 'height_cm', label: 'Height (cm)', min: '0.1', max: '300', step: '0.1' },
-  { name: 'weight_kg', label: 'Weight (kg)', min: '0.1', max: '1000', step: '0.1' },
+  { name: 'height_cm', inputName: 'height_in', label: 'Height (inches)', min: '0', max: String(300 / CM_PER_INCH), step: 'any', metricPerUnit: CM_PER_INCH },
+  { name: 'weight_kg', inputName: 'weight_lb', label: 'Weight (pounds)', min: '0', max: String(1000 / KG_PER_POUND), step: 'any', metricPerUnit: KG_PER_POUND },
 ]
 
 function localToday(): string {
@@ -58,11 +61,15 @@ function VitalForm({ patientId, vital, onSaved, onCancel }: VitalFormProps) {
       respiratory_rate: optionalNumber(formData, 'respiratory_rate'),
       temperature_c: optionalNumber(formData, 'temperature_c'),
       oxygen_saturation: optionalNumber(formData, 'oxygen_saturation'),
-      height_cm: optionalNumber(formData, 'height_cm'),
-      weight_kg: optionalNumber(formData, 'weight_kg'),
+      height_cm: storedMeasurement(optionalNumber(formData, 'height_in'), CM_PER_INCH, vital?.height_cm),
+      weight_kg: storedMeasurement(optionalNumber(formData, 'weight_lb'), KG_PER_POUND, vital?.weight_kg),
       notes: notes || null,
     }
 
+    if (vitalData.height_cm === 0 || vitalData.weight_kg === 0) {
+      setError('Height and weight must be greater than zero when entered.')
+      return
+    }
     if ((vitalData.systolic_bp === null) !== (vitalData.diastolic_bp === null)) {
       setError('Enter both systolic and diastolic blood pressure.')
       return
@@ -120,12 +127,13 @@ function VitalForm({ patientId, vital, onSaved, onCancel }: VitalFormProps) {
           <label className="form-field" key={field.name}>
             <span>{field.label}</span>
             <input
-              name={field.name}
+              name={field.inputName ?? field.name}
               type="number"
               min={field.min}
               max={field.max}
               step={field.step}
-              defaultValue={vital?.[field.name] ?? ''}
+              defaultValue={vital && vital[field.name] !== null && field.metricPerUnit
+                ? displayMeasurement(vital[field.name]!, field.metricPerUnit) : vital?.[field.name] ?? ''}
             />
           </label>
         ))}
