@@ -51,6 +51,76 @@ def verify_notices(url):
     print("Distributed third-party notices verified.")
 
 
+def verify_billing(page, nav):
+    account = page.get_by_role("region", name="Billing account")
+    nav.get_by_role("button", name="Billing", exact=True).click()
+    balance = account.locator(".bill-balance strong")
+    expect(balance).to_have_text("$35.00")
+    categories = account.get_by_label("Document type")
+    categories.select_option("Billing statement")
+    statement = account.locator(".bill-document").first
+    statement.locator("summary").click()
+    expect(statement).to_contain_text("Health plan payment")
+    expect(statement).to_contain_text("Closing balance")
+    categories.select_option("Itemized receipt")
+    receipt = account.locator(".bill-document").first
+    receipt.locator("summary").click()
+    expect(receipt).to_contain_text("Service date")
+    expect(receipt).to_contain_text("$20.00")
+    categories.select_option("Annual payment summary")
+    annual = account.locator(".bill-document").first
+    annual.locator("summary").click()
+    expect(annual).to_contain_text("Total patient payments")
+    with page.expect_download() as downloaded:
+        annual.get_by_role("button", name="Download text copy").click()
+    content = downloaded.value.path().read_text()
+    assert "Jordan Lee" in content and "Total patient payments: $20.00" in content
+    # Inspect the print tree without opening an OS print dialog in headless CI.
+    page.evaluate("window.print = () => { window.printedAccount = document.querySelector('.billing-printout')?.innerText }")
+    annual.get_by_role("button", name="Print or save PDF").click()
+    page.wait_for_function("window.printedAccount?.includes('Jordan Lee')")
+    page.emulate_media(media="print")
+    expect(page.locator(".billing-printout")).to_contain_text("Total patient payments")
+    expect(page.locator("#root")).to_be_hidden()
+    page.emulate_media(media="screen")
+    page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    account.get_by_role("button", name="Update insurance").click()
+    account.get_by_label("Member ID", exact=True).fill("DEMO-JORDAN-104")
+    account.get_by_role("button", name="Save insurance").click()
+    expect(account.get_by_text("DEMO-JORDAN-104", exact=True)).to_be_visible()
+    account.get_by_role("button", name="Apply for assistance").click()
+    account.get_by_label("People in household").fill("2")
+    account.get_by_label("Annual household income", exact=False).fill("30000")
+    account.get_by_role("button", name="Submit application").click()
+    expect(account.get_by_text("Awaiting review", exact=True)).to_be_visible()
+
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("button", name="Switch to staff sign-in").click()
+    page.get_by_role("button", name="Sign in as Administrator").click()
+    staff = page.get_by_role("navigation", name="Staff workspace")
+    staff.get_by_role("button", name="Billing", exact=True).click()
+    page.get_by_role("main").get_by_role("button", name="Jordan Lee", exact=True).click()
+    expect(account.get_by_text("DEMO-JORDAN-104", exact=True)).to_be_visible()
+    account.get_by_role("combobox", name="Decision", exact=True).select_option("approved")
+    account.get_by_label("Credit amount ($)").fill("15")
+    account.get_by_label("Explanation for patient").fill("Partial assistance approved for this visit.")
+    account.get_by_role("button", name="Record decision").click()
+    expect(balance).to_have_text("$20.00")
+    page.get_by_role("button", name="Back to billing", exact=False).click()
+    expect(page.get_by_role("heading", name="Assistance applications")).to_be_visible()
+    expect(page.get_by_role("button", name="Jordan Lee", exact=True)).to_have_count(0)
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("button", name="Switch to patient sign-in").click()
+    page.get_by_role("button", name="Sign in as Jordan Lee").click()
+    nav.get_by_role("button", name="Billing", exact=True).click()
+    expect(balance).to_have_text("$20.00")
+    expect(account.get_by_text("Approved · $15.00 credited", exact=True)).to_be_visible()
+    categories.select_option("Annual payment summary")
+    annual.locator("summary").click()
+    expect(annual.get_by_text("$20.00", exact=True)).to_be_visible()
+    print("Billing verified: statements, receipts, annual summary, document export, insurance edit, assistance review and resulting balance.")
+
+
 def verify_workspace(url, revision):
     verify_revision(url, revision)
     verify_notices(url)
@@ -122,6 +192,7 @@ def verify_workspace(url, revision):
         page.get_by_role("button", name="Search", exact=True).click()
         page.get_by_role("button", name=re.compile("Lee, Jordan")).click()
         expect(page.get_by_role("heading", name="Jordan Lee", exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Billing", exact=True)).to_have_count(0)
         expect(page.get_by_role("region", name="Active conditions")).to_contain_text(
             "Essential hypertension"
         )
@@ -206,6 +277,7 @@ def verify_workspace(url, revision):
         expect(page.get_by_role("region", name="My shared imaging reports")).to_contain_text("Wrist radiographs")
         nav.get_by_role("button", name="Vaccinations", exact=True).click()
         expect(page.get_by_role("region", name="My vaccination history")).to_contain_text("influenza virus vaccine", ignore_case=True)
+        verify_billing(page, nav)
         nav.get_by_role("button", name="Settings", exact=True).click()
         channel = page.get_by_label("Preferred contact method")
         expect(channel).to_have_value("portal")

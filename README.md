@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/AI-CJ/primary-care-emr/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/AI-CJ/primary-care-emr/actions/workflows/checks.yml)
 
-Primary Care EMR is a full-stack electronic medical record and patient portal for a fictional outpatient practice. The application brings scheduling, longitudinal patient charts, visit documentation, clinical orders, immunizations and care coordination together in one workspace.
+Primary Care EMR is a full-stack electronic medical record and patient portal for a fictional outpatient practice. The application brings scheduling, longitudinal patient charts, visit documentation, clinical orders, immunizations care coordination and patient accounts together in one workspace.
 
 **[Open the live EMR](https://ai-cj.github.io/primary-care-emr/)** · [Design rationale](docs/UX_DESIGN.md) · [Release audit](docs/UX_AUDIT.md)
 
@@ -12,7 +12,7 @@ Primary Care EMR is a full-stack electronic medical record and patient portal fo
 
 | Role | Available workflows |
 | --- | --- |
-| Administrator | Clinic and lab check-in, specimen collection, lab checkout, financial documents, chart archive/reactivation, audit review and CSV export |
+| Administrator | Clinic and lab check-in, specimen collection, lab checkout, patient accounts and assistance review, financial documents, chart archive/reactivation, audit review and CSV export |
 | Clinician | Schedule, searchable patient charts, clinical documentation, medication and vaccine records, orders and care coordination |
 | Patient | Own documents, prescription dates, health record, vaccinations, appointments, shared test and imaging reports, care goals and communication preferences |
 
@@ -41,6 +41,12 @@ The seed includes healthy patients and patients with multiple chronic conditions
 ### Patient portal
 
 The patient experience uses a lighter visual treatment and plain-language navigation. Home emphasizes the next appointment and common tasks. Patients can review their own recorded conditions, medications, allergies, vital signs, vaccinations, appointments, visits, released lab results, shared historical imaging reports, referrals and care goals. They can request appointment changes and save communication preferences. Clinical records are read-only from patient accounts; appointment requests require staff action. Staff have a chart-scoped read-only portal preview.
+
+### Billing
+
+Open **Billing** from patient home to see the posted balance, update insurance or apply for financial assistance. Monthly statements show charges, plan adjustments and payments. Itemized receipts show the service and amount paid. Annual summaries group the patient's payments by calendar year for tax records. Each document can be printed, saved as a PDF through the print dialog or downloaded as text.
+
+Administrators can review assistance applications under **Administration → Billing**, or open **Billing** inside a patient's chart to post transactions. Approving assistance posts a credit and makes the decision visible to the patient. The public demo uses fictional accounts and resets on reload.
 
 ### Reference terminology
 
@@ -247,7 +253,7 @@ The [verified application screenshot archive](https://github.com/AI-CJ/primary-c
 - The local API has authorization, session revocation, chart lifecycle safeguards and privacy-minimal audit events. Neither mode has received an independent penetration test or HIPAA compliance assessment. Passing advisory scans do not rule out unknown vulnerabilities.
 - Manual screen-reader speech testing and representative clinician/patient usability evaluation remain outstanding. Some chart and interactive worklist screens still require substantial vertical scrolling; follow-up, care-goal and referral queues now use bounded pages. Automated checks do not establish full WCAG conformance.
 - Patient histories and imaging findings are fictional and not independently physician-validated. Imaging records contain report text, not diagnostic images or PACS/DICOM integration. Historical background and imaging records are read-only in this release.
-- Terminology lookup is not electronic prescribing, dosing or interaction checking, clinical decision support, vaccine eligibility forecasting or registry reporting. Real billing, insurance claims, secure messaging and external clinical integrations are outside scope.
+- Terminology lookup is not electronic prescribing, dosing or interaction checking, clinical decision support, vaccine eligibility forecasting or registry reporting. Payment processing, payer eligibility checks, insurance claim submission, secure messaging and external clinical integrations are outside scope.
 
 The repository is public; third-party packages retain their own licenses. Distributed notices are included with the public build at [third-party-notices](https://ai-cj.github.io/primary-care-emr/third-party-notices/README.txt). No repository-level license is declared.
 
