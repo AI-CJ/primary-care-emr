@@ -29,7 +29,14 @@ async function loadRows<T>(path: string, signal: AbortSignal): Promise<T[]> {
   return data as T[]
 }
 
-export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boolean; onNavigate: (destination: StaffDestination) => void }) {
+type DashboardProps = {
+  isAdmin: boolean
+  onNavigate: (destination: StaffDestination) => void
+  onOpenVisit: (patientId: number, appointmentId: number) => void
+  chartError: string | null
+}
+
+export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, isAdmin }: DashboardProps) {
   const [day, setDay] = useState(localDate)
   const [revision, setRevision] = useState(0)
   const [schedule, setSchedule] = useState<LoadState<DailyScheduleEntry[]>>({ status: 'loading' })
@@ -74,7 +81,8 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
   const entries = schedule.status === 'ready' ? schedule.data : []
   const scheduled = entries.filter(entry => entry.appointment.status === 'scheduled').length
   const checkedIn = entries.filter(entry => entry.appointment.status === 'checked_in').length
-  const arrivals = entries.filter(entry => entry.appointment.status === 'checked_in')
+  const [arrivalFilter, setArrivalFilter] = useState<'all' | 'checked_in'>('all')
+  const roster = arrivalFilter === 'all' ? entries : entries.filter(entry => entry.appointment.status === 'checked_in')
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
@@ -95,12 +103,25 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
       <div className="dashboard-actions"><button type="button" onClick={() => onNavigate('schedule')}>Open clinic schedule <span aria-hidden="true">→</span></button>
         {isAdmin && <button type="button" onClick={() => onNavigate('desk')}>Lab check-in and collection <span aria-hidden="true">→</span></button>}
         <button type="button" onClick={() => onNavigate('patients')}>Find a patient <span aria-hidden="true">→</span></button></div>
-      {!isAdmin && schedule.status === 'ready' && <section className="arrival-list" aria-label="Patients ready to be seen">
-        <h3>Ready to be seen</h3>
-        {arrivals.length ? <ul>{arrivals.map(({ appointment, patient }) => <li key={appointment.id}>
-          <time dateTime={appointment.start_time}>{appointment.start_time.slice(0, 5)}</time>
-          {patient.preferred_name || patient.first_name} {patient.last_name}</li>)}</ul> : <p>No patients are currently checked in.</p>}
-      </section>}
+      {chartError && <p role="alert">{chartError}</p>}
+      {schedule.status === 'ready' && <div className="roster">
+        <div className="roster-filter" role="group" aria-label="Appointment status">
+          <button type="button" aria-pressed={arrivalFilter === 'all'} onClick={() => setArrivalFilter('all')}>All visits</button>
+          <button type="button" aria-pressed={arrivalFilter === 'checked_in'} onClick={() => setArrivalFilter('checked_in')}>Checked in</button>
+        </div>
+        {roster.length ? <table aria-label="Today's appointments">
+          <thead><tr><th scope="col">Time</th><th scope="col">Patient / visit</th><th scope="col">Status</th></tr></thead>
+          <tbody>{roster.map(({ appointment, patient }) => <tr key={appointment.id}>
+            <td><time dateTime={appointment.start_time}>{appointment.start_time.slice(0, 5)}</time></td>
+            <td><button type="button" className="roster-patient" onClick={() => onOpenVisit(patient.id, appointment.id)}>
+              {patient.preferred_name || patient.first_name} {patient.last_name}</button>
+              <small>{appointment.reason_for_visit}</small></td>
+            <td><span className={'roster-status status-' + appointment.status}>{{
+              scheduled: 'Scheduled', checked_in: 'Checked in', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show',
+            }[appointment.status]}</span></td>
+          </tr>)}</tbody>
+        </table> : <p>{arrivalFilter === 'all' ? 'No appointments scheduled today.' : 'No patients are currently checked in.'}</p>}
+      </div>}
     </section>
     <section className="queue-section" aria-labelledby="work-queues-title">
     <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>

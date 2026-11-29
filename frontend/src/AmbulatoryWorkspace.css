@@ -1,0 +1,59 @@
+/* Staff home puts the appointment list alongside its work queues. */
+.role-workspace .dashboard-schedule, .role-workspace .queue-section {
+  background: white; border: 1px solid var(--border); border-radius: 8px; padding: clamp(12px, 1.4vw, 22px);
+}
+.role-workspace .dashboard-schedule { border-top: 4px solid var(--deep-sea); }
+.role-workspace .dashboard-metrics { padding: .5rem 0; margin: .7rem 0; }
+.role-workspace .dashboard-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.role-workspace .dashboard-actions button { flex: 0 1 auto; min-height: 44px; padding: .45rem .65rem; }
+.roster { margin-top: 1.2rem; }
+.roster-filter { display: flex; gap: 4px; margin-bottom: .65rem; border-bottom: 1px solid var(--border); }
+.roster-filter button { background: transparent; border: 0; border-bottom: 3px solid transparent; padding: .5rem .7rem; min-height: 44px; color: var(--text-muted); cursor: pointer; }
+.roster-filter button[aria-pressed=true] { border-color: var(--deep-sea); color: var(--deep-sea); font-weight: 700; }
+.roster table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.roster th { background: var(--mist); color: var(--text-muted); font-size: .76rem; text-align: left; }
+.roster td, .roster th { padding: .5rem; border-bottom: 1px solid var(--border); }
+.roster td:first-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.roster-patient { display: inline; min-height: 44px; padding: 0; text-align: left; background: transparent; border: 0; color: var(--deep-sea); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.roster td small { display: block; color: var(--text-muted); font-size: .8rem; }
+.roster-status { display: inline-block; border-radius: 4px; color: #364d62; background: #eaf1f7; padding: 3px 6px; font-size: .75rem; }
+.roster-status.status-checked_in { color: #235944; background: #dff1e8; }
+@media (min-width: 1110px) {
+  .role-workspace .dashboard-columns { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; }
+}
+@media (min-width: 861px) {
+  .staff-workspace:has(.chart-workbench) { display: block; }
+  .staff-workspace:has(.chart-workbench) .workspace-sidebar { padding: 5px 18px; }
+  .staff-workspace:has(.chart-workbench) .workspace-sidebar-heading,
+  .staff-workspace:has(.chart-workbench) .workspace-nav-group p { display: none; }
+  .staff-workspace:has(.chart-workbench) .workspace-nav { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; position: static; }
+  .staff-workspace:has(.chart-workbench) .workspace-nav-group { display: flex; flex-wrap: wrap; gap: 2px; padding: 0; margin: 0; border: none; }
+  .staff-workspace:has(.chart-workbench) .workspace-nav button { width: auto; font-size: .78rem; gap: 5px; min-height: 38px; padding: .4rem .6rem; }
+  .chart-workbench { display: grid; grid-template-columns: clamp(190px, 17vw, 245px) minmax(0, 1fr); gap: 12px 22px; align-items: start; }
+  .chart-workbench > .back-button { grid-column: 1 / -1; justify-self: start; margin: 0; }
+  .patient-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; overscroll-behavior: contain; padding: 1px; }
+  .chart-workbench .chart-identity { display: block; position: static; padding: 16px; }
+  .chart-workbench .chart-identity h1 { margin: .25rem 0 .8rem; font-size: 1.5rem; }
+  .chart-workbench .chart-identity-actions { display: flex; flex-direction: column; align-items: stretch; margin-top: .8rem; }
+  .chart-workbench .chart-state { align-self: start; }
+  .chart-workbench .chart-allergy-context { display: block; margin-top: 10px; padding: 12px; }
+  .chart-workbench .chart-allergy-actions { margin-top: .65rem; }
+  .chart-activity { min-width: 0; }
+  .chart-activity > .section-nav { display: flex; flex-wrap: wrap; margin-top: 0; gap: 2px; padding: 4px; border-radius: 6px; }
+  .chart-activity > .section-nav button { border-radius: 4px; }
+  .chart-workbench :where(button,input,select,textarea,summary):focus { scroll-margin-top: 16px; }
+}
+.chart-demographics { display: grid; gap: 4px; margin: .7rem 0 0; font-size: .84rem; }
+.chart-demographics > div { display: flex; justify-content: space-between; gap: .75rem; }
+.chart-demographics dt { color: var(--text-muted); }
+.chart-demographics dd { margin: 0; text-align: right; font-weight: 600; }
+@media (max-width: 860px) {
+  .chart-workbench .chart-identity { position: static; }
+  .chart-demographics { display: flex; flex-wrap: wrap; gap: .2rem .8rem; }
+  .chart-demographics > div { gap: .3rem; }
+  .chart-activity > .section-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; }
+  .chart-activity > .section-nav button { min-width: 0; white-space: normal; }
+}
+@media (max-width: 540px) {
+  .roster td, .roster th { padding: .35rem .2rem; }
+}

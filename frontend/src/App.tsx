@@ -17,6 +17,7 @@ import WorkspaceNavigation from './components/WorkspaceNavigation'
 import { type StaffDestination, staffDestinationLabels } from './workspaceNavigation'
 import SectionNavigation, { type SectionOption } from './components/SectionNavigation'
 import './ClinicalWorkspace.css'
+import './AmbulatoryWorkspace.css'
 import { BrandMark } from './components/BrandArtwork'
 import ScreenBoundary from './components/ScreenBoundary'
 import StaffDashboard from './components/StaffDashboard'
@@ -433,7 +434,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   if (selectedPatient) {
     return (
       <main className="chart-page">
-        <section className="patient-chart">
+        <section className="patient-chart chart-workbench">
           <button
             className="back-button"
             type="button"
@@ -443,51 +444,18 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           </button>
 
 
+          <aside className="patient-context" aria-label="Patient identification and allergies">
           <header className="patient-header chart-identity">
             <div>
-              <p className="eyebrow">
-                Patient chart
-              </p>
-
-
-              <h1>
-                {selectedPatient.first_name}{' '}
-
-                {selectedPatient.preferred_name &&
-                  `(${selectedPatient.preferred_name}) `}
-
-                {selectedPatient.middle_name &&
-                  `${selectedPatient.middle_name} `}
-
-                {selectedPatient.last_name}
-
-                {selectedPatient.suffix &&
-                  ` ${selectedPatient.suffix}`}
-              </h1>
-
-
-              <p className="patient-meta">
-                Chart #{String(selectedPatient.id).padStart(6, '0')}{' · '}
-                DOB{' '}
-                {selectedPatient.date_of_birth}
-
-                {' · '}
-
-                {patientPronouns(
-                  selectedPatient
-                )}
-
-                {' · Sex at birth: '}
-
-                {
-                  sexAtBirthLabels[
-                    selectedPatient
-                      .sex_at_birth
-                  ]
-                }
-              </p>
-
-
+              <p className="eyebrow">Patient chart</p>
+              <h1>{[selectedPatient.first_name, selectedPatient.preferred_name && `(${selectedPatient.preferred_name})`,
+                selectedPatient.middle_name, selectedPatient.last_name, selectedPatient.suffix].filter(Boolean).join(' ')}</h1>
+              <dl className="chart-demographics">
+                <div><dt>Chart</dt><dd>#{String(selectedPatient.id).padStart(6, '0')}</dd></div>
+                <div><dt>DOB</dt><dd>{selectedPatient.date_of_birth}</dd></div>
+                <div><dt>Pronouns</dt><dd>{patientPronouns(selectedPatient)}</dd></div>
+                <div><dt>Sex at birth</dt><dd>{sexAtBirthLabels[selectedPatient.sex_at_birth]}</dd></div>
+              </dl>
             </div>
             <div className="chart-identity-actions">
               <span className={`chart-state ${selectedPatient.archived_at ? 'chart-state-archived' : ''}`}>
@@ -504,6 +472,8 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
 
           <ChartAllergyContext key={selectedPatient.id + ':' + chartSection + ':' + allergyRevision}
             patientId={selectedPatient.id} onReview={() => selectChartSection('health')} />
+          </aside>
+          <div className="chart-activity">
           <SectionNavigation label="Patient chart sections" options={chartSections}
             current={chartSection} onChange={selectChartSection} />
 
@@ -565,13 +535,15 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
               }}
             />}
           </div>
+          </div>
         </section>
       </main>
     )
   }
 
 
-  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} />
+  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} chartError={error}
+    onOpenVisit={(patientId, appointmentId) => void openPatient(patientId, appointmentId)} />
 
   if (destination === 'requests') {
     return (
