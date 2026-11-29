@@ -57,3 +57,23 @@
 @media (max-width: 540px) {
   .roster td, .roster th { padding: .35rem .2rem; }
 }
+
+/* Portal home keeps recent care in reading order before the task directory. */
+.portal-feed, .portal-directory { min-width: 0; }
+.portal-feed { display: grid; align-content: start; gap: 14px; }
+.portal-latest-result { border: 1px solid #c8d9d2; border-left: 5px solid #478274; border-radius: 16px; background: white; padding: clamp(18px, 2.5vw, 28px); }
+.portal-latest-result .portal-next-label { color: #275d55; }
+.portal-latest-result h3 { font-size: 1.25rem; margin: .6rem 0 .2rem; }
+.portal-latest-result p { margin: .3rem 0; }
+.portal-latest-result button { min-height: 44px; margin-top: .65rem; }
+.portal-directory .portal-task-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
+.portal-directory .portal-task-grid .portal-task { border: 0; border-bottom: 1px solid #d2ddd5; border-radius: 0; padding: .65rem .8rem; color: #214639; background: #fff; }
+.portal-directory .portal-task-icon { width: 36px; height: 36px; }
+.portal-directory .portal-task-grid { overflow: visible; border: 1px solid #d2ddd5; border-radius: 12px; }
+.portal-directory .portal-task:first-child { border-radius: 12px 12px 0 0; }
+.portal-directory .portal-task:last-child { border-bottom: 0; border-radius: 0 0 12px 12px; }
+@media (min-width: 850px) {
+  .portal-home { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr); align-items: start; gap: clamp(18px, 2vw, 32px); }
+  .portal-directory .portal-home-heading { margin-top: 0; }
+  .portal-home .portal-directory .portal-task-grid { grid-template-columns: minmax(0, 1fr); }
+}
