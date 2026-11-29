@@ -3,7 +3,7 @@ import { WorkspaceIcon } from './WorkspaceIcon'
 import { destinationIcon } from '../workspaceIcons'
 
 const groups: { label: string; destinations: StaffDestination[] }[] = [
-  { label: 'Clinical', destinations: ['dashboard', 'patients', 'schedule', 'past'] },
+  { label: 'Clinical', destinations: ['dashboard', 'patients', 'schedule', 'past', 'desk'] },
   { label: 'Work queues', destinations: ['requests', 'labs', 'results', 'referrals', 'goals', 'followups'] },
   { label: 'Administration', destinations: ['audit'] },
 ]

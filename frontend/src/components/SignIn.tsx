@@ -73,7 +73,7 @@ export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) 
       const allowed = mode === 'patient'
         ? account.account_type === 'patient' && account.patient_id !== null
         : account.account_type === 'staff' &&
-          ['clinician', 'admin'].includes(account.staff_role ?? '')
+          ['clinician', 'admin', 'phlebotomist'].includes(account.staff_role ?? '')
       if (!allowed) {
         await apiFetch(`${API_BASE_URL}/auth/logout`, { method: 'POST' })
         throw new Error(`This account does not have access to the ${mode === 'patient' ? 'patient portal' : 'clinical workspace'}.`)
@@ -107,7 +107,7 @@ export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) 
         {BROWSER_MODE && (
           <div className="account-choices" role="group" aria-label="Available accounts">
             {(mode === 'staff'
-              ? [{ username: 'admin', name: 'Administrator', description: 'Clinical work and chart administration' }, { username: 'clinician', name: 'Clinician', description: 'Patient care and clinic work queues' }]
+              ? [{ username: 'admin', name: 'Administrator', description: 'Clinical work and chart administration' }, { username: 'clinician', name: 'Clinician', description: 'Patient care and clinic work queues' }, { username: 'phlebotomist', name: 'Phlebotomist', description: 'Lab arrivals, blood draws and checkout' }]
               : [{ username: 'jordan.lee', name: 'Jordan Lee', description: 'Health record and appointments' }, { username: 'maria.thompson', name: 'Maria Thompson', description: 'Health record and appointments' }]
             ).map((choice) => (
               <button key={choice.username} type="button" disabled={busy} aria-label={'Sign in as ' + choice.name} aria-describedby={'account-description-' + choice.username}

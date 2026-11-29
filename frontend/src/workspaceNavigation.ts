@@ -1,8 +1,8 @@
-export type StaffDestination = 'dashboard' | 'patients' | 'schedule' | 'past' | 'requests' | 'labs' | 'results' | 'referrals' | 'goals' | 'followups' | 'audit'
+export type StaffDestination = 'dashboard' | 'patients' | 'schedule' | 'past' | 'requests' | 'labs' | 'results' | 'referrals' | 'goals' | 'followups' | 'audit' | 'desk'
 
 export const staffDestinationLabels: Record<StaffDestination, string> = {
   dashboard: 'Dashboard', patients: 'Patients', schedule: 'Clinic Schedule', past: 'Past Appointments',
   requests: 'Appointment Requests', labs: 'Pending Labs', results: 'Results to Release',
   referrals: 'Pending Referrals', goals: 'Active Care Goals', followups: 'Open Follow-ups',
-  audit: 'Audit activity',
+  audit: 'Audit activity', desk: 'Lab desk',
 }

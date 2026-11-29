@@ -12,7 +12,7 @@ from backend.database import engine
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Create a local synthetic staff account")
     parser.add_argument("--username", required=True)
-    parser.add_argument("--role", choices=("clinician", "admin"), default="clinician")
+    parser.add_argument("--role", choices=("clinician", "admin", "phlebotomist"), default="clinician")
     options = parser.parse_args(argv)
 
     password = getpass("New password (12-128 characters): ")

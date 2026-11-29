@@ -164,7 +164,7 @@ class PatientPortalLabOrderTests(unittest.TestCase):
                 orders[3]["result"]["result_text"], "Fictional released result",
             )
             self.assertEqual(set(orders[0]), {
-                "id", "test_name", "status", "ordered_at", "cancelled_at", "due_on", "result",
+                "id", "test_name", "status", "ordered_at", "cancelled_at", "due_on", "specimen_collected_on", "result",
             })
             self.assertEqual(set(orders[3]["result"]), {
                 "collected_on", "result_text", "reported_at",

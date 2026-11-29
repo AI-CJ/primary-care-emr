@@ -261,6 +261,7 @@ export type PortalReferralSummary = Pick<
 export type LabOrderPriority = 'routine' | 'urgent'
 
 export type LabOrder = {
+  specimen_collected_on?: string | null
   indications?: DiagnosisIndication[]
   id: number
   encounter_id: number
@@ -297,6 +298,7 @@ export type PortalLabResult = {
 }
 
 export type PortalLabOrder = {
+  specimen_collected_on?: string | null
   id: number
   test_name: string
   status: 'ordered' | 'resulted' | 'cancelled'

@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from backend import lab_desk
 from backend.database import engine
 from backend.dashboard import WorkQueueCounts, read_work_queue_counts
 from backend.icd10_catalog import RELEASE, search_codes
@@ -361,7 +362,8 @@ async def require_clinical_access(request: Request, call_next):
                     request.state.audit_patient_id = account.patient_id
                 staff_allowed = (
                     account is not None and account.account_type == "staff"
-                    and account.staff_role in {"admin", "clinician"}
+                    and (account.staff_role in {"admin", "clinician"} or
+                         (account.staff_role == "phlebotomist" and request.url.path.startswith("/lab-desk/")))
                 )
             if account is None:
                 response = JSONResponse(
@@ -1454,6 +1456,36 @@ def remove_encounter_allergy(encounter_id: int, allergy_id: int):
         unlink_encounter_allergy(session, encounter_id, allergy_id)
         session.commit()
 
+
+
+@app.get("/lab-desk/queue", response_model=list[lab_desk.DeskPatient])
+def read_lab_desk_queue():
+    with Session(engine) as session:
+        return lab_desk.desk_queue(session)
+
+
+@app.post("/lab-desk/patients/{patient_id}/check-in")
+def check_in_to_lab(patient_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        visit_id = lab_desk.check_in(session, patient_id, account.id)
+        session.commit()
+        return {"visit_id": visit_id}
+
+
+@app.post("/lab-desk/visits/{visit_id}/orders/{order_id}/collect", status_code=204)
+def collect_lab_specimen(visit_id: int, order_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        lab_desk.collect(session, visit_id, order_id, account.id)
+        session.commit()
+    return Response(status_code=204)
+
+
+@app.post("/lab-desk/visits/{visit_id}/check-out", status_code=204)
+def check_out_of_lab(visit_id: int, account=Depends(_current_account)):
+    with Session(engine) as session:
+        lab_desk.check_out(session, visit_id, account.id)
+        session.commit()
+    return Response(status_code=204)
 
 
 @app.get(

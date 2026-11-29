@@ -16,7 +16,7 @@ from backend.models import Patient, UserAccount
 _PASSWORD_ITERATIONS = 600_000
 _PASSWORD_SCHEME = "pbkdf2_sha256"
 _USERNAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{2,79}\Z")
-_STAFF_ROLES = frozenset({"admin", "clinician", "front_desk"})
+_STAFF_ROLES = frozenset({"admin", "clinician", "front_desk", "phlebotomist"})
 
 
 def normalize_username(value: str) -> str:

@@ -675,6 +675,7 @@ class LabOrderCancel(BaseModel):
 
 
 class LabOrderRead(LabOrderBase):
+    specimen_collected_on: date | None = None
     indications: list[DiagnosisIndicationRead] = Field(default_factory=list)
     id: int
     encounter_id: int
@@ -732,6 +733,7 @@ class PortalLabResultSummary(BaseModel):
 
 
 class PortalLabOrderSummary(BaseModel):
+    specimen_collected_on: date | None = None
     due_on: date | None = None
     id: int
     test_name: str
@@ -1152,5 +1154,5 @@ class AuthAccountRead(BaseModel):
     id: int
     username: str
     account_type: Literal["staff", "patient"]
-    staff_role: Literal["admin", "clinician", "front_desk"] | None
+    staff_role: Literal["admin", "clinician", "front_desk", "phlebotomist"] | None
     patient_id: int | None

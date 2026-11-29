@@ -300,6 +300,18 @@ class EncounterAllergy(Base):
     )
 
 
+class LabVisit(Base):
+    __tablename__ = "lab_visits"
+    __table_args__ = (Index("uq_open_lab_visit", "patient_id", unique=True,
+                      sqlite_where=text("checked_out_at IS NULL"), postgresql_where=text("checked_out_at IS NULL")),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="RESTRICT"))
+    checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    checked_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checked_in_by: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    checked_out_by: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+
+
 class LabOrder(Base):
     """A synthetic lab test request made during a visit."""
 
@@ -309,6 +321,9 @@ class LabOrder(Base):
     encounter_id: Mapped[int] = mapped_column(
         ForeignKey("encounters.id", ondelete="RESTRICT"), index=True, nullable=False
     )
+    lab_visit_id: Mapped[int | None] = mapped_column(ForeignKey("lab_visits.id"), index=True)
+    specimen_collected_on: Mapped[date | None] = mapped_column(nullable=True)
+    collected_by: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
     due_on: Mapped[date | None] = mapped_column(nullable=True)
     test_name: Mapped[str] = mapped_column(String(200), nullable=False)
     priority: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -527,7 +542,7 @@ class UserAccount(Base):
     __table_args__ = (
         CheckConstraint(
             "(account_type = 'staff' AND staff_role IS NOT NULL "
-            "AND staff_role IN ('admin', 'clinician', 'front_desk') "
+            "AND staff_role IN ('admin', 'clinician', 'front_desk', 'phlebotomist') "
             "AND patient_id IS NULL) OR (account_type = 'patient' "
             "AND staff_role IS NULL AND patient_id IS NOT NULL)",
             name="ck_user_accounts_role_scope",

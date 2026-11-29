@@ -39,6 +39,7 @@ const ClinicalSnapshot = lazy(() => import('./components/ClinicalSnapshot'))
 const PatientLifecycleControls = lazy(() => import('./components/PatientLifecycleControls'))
 const PatientPortalPreview = lazy(() => import('./components/PatientPortalPreview'))
 const PatientLabHistory = lazy(() => import('./components/PatientLabHistory'))
+const LabDesk = lazy(() => import('./components/LabDesk'))
 const PendingLabWorklist = lazy(() => import('./components/PendingLabWorklist'))
 const UnreleasedLabResultsWorklist = lazy(() => import('./components/UnreleasedLabResultsWorklist'))
 const PendingReferralWorklist = lazy(() => import('./components/PendingReferralWorklist'))
@@ -629,6 +630,8 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     )
   }
 
+  if (destination === 'desk') return <LabDesk />
+
   if (destination === 'labs') {
     return (
       <PendingLabWorklist
@@ -883,13 +886,15 @@ function App() {
     <>
       <header className={`session-bar ${account.account_type === 'patient' ? 'patient-session-bar' : ''}`}>
         <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{account.account_type === 'patient' ? 'Patient portal' : 'Clinical workspace'}</span></div>
-        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
+        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : account.staff_role === 'phlebotomist' ? 'Phlebotomist' : 'Clinician'}</span></div>
         <button type="button" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey="patient" onReady={focusRevealedPage}><PatientPortal /></ScreenBoundary>
+        : account.staff_role === 'phlebotomist'
+          ? <ScreenBoundary resetKey="lab-desk" onReady={focusRevealedPage}><LabDesk /></ScreenBoundary>
         : <StaffApp isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </>
   )

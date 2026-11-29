@@ -624,3 +624,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .lab-queue-pagebar nav { width: 100%; justify-content: space-between; }
   .pending-lab-list .lab-worklist-row { padding: 11px; }
 }
+
+.lab-desk .form-field { max-width: 34rem; }
+.draw-patient { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
+.draw-patient header, .draw-patient footer, .draw-patient li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.draw-patient ul { padding: 0; list-style: none; }
+.draw-patient li { border-top: 1px solid var(--border); padding-block: .65rem; }

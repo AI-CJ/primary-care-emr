@@ -47,7 +47,7 @@ def _validated_demo_hashes(raw: str | None) -> dict[str, str] | None:
         raise RuntimeError("Native demo seed hashes are browser-only")
     try:
         entries = json.loads(raw)
-        if not isinstance(entries, dict) or set(entries) != {"admin", "clinician", "jordan.lee", "maria.thompson"}:
+        if not isinstance(entries, dict) or set(entries) != {"admin", "clinician", "jordan.lee", "maria.thompson", "phlebotomist"}:
             return None
         salts = set()
         for value in entries.values():
@@ -61,7 +61,7 @@ def _validated_demo_hashes(raw: str | None) -> dict[str, str] | None:
             if len(salt_bytes) != 16 or len(digest_bytes) != 32:
                 return None
             salts.add(salt_bytes)
-        return entries if len(salts) == 4 else None
+        return entries if len(salts) == len(entries) else None
     except (ValueError, TypeError):
         return None
 
@@ -95,7 +95,7 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
                 session, username=username, password_hash=demo_hashes[username], **identity,
             )
 
-        for username, role in (("admin", "admin"), ("clinician", "clinician")):
+        for username, role in (("admin", "admin"), ("clinician", "clinician"), ("phlebotomist", "phlebotomist")):
             seed_account(username, account_type="staff", staff_role=role)
         for username, patient in (("jordan.lee", jordan), ("maria.thompson", maria)):
             seed_account(username, account_type="patient", patient_id=patient.id)
