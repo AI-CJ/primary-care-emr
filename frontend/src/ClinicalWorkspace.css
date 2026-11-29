@@ -724,10 +724,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .role-patient .portal-task-icon { border-radius: 50%; }
 .role-patient .portal-task:nth-child(3n+1) .portal-task-icon { background: #f5e5d9; color: #794a32; }
 .role-patient .portal-task:nth-child(3n) .portal-task-icon { background: #e7eaf4; color: #4c5778; }
-.role-phlebotomist { background: #edf5f3; }
-.role-phlebotomist .session-bar { background: #214943; }
-.role-phlebotomist .lab-desk { min-height: 0; padding-block: clamp(1rem,4vw,3.5rem); }
-.role-phlebotomist .search-panel { max-width: 58rem; border-top: 4px solid #3d7f70; }
 @media (max-width: 540px) {
   .role-patient .portal-welcome { grid-template-columns: minmax(0,1fr); position: relative; }
   .role-patient .portal-welcome > div { padding-right: 20%; }
@@ -740,3 +736,5 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .arrival-list p, .arrival-list ul { margin: .4rem 0 0; font-size: .9rem; color: var(--text-muted); }
 .arrival-list ul { list-style: none; padding: 0; }
 .arrival-list li { display: flex; align-items: baseline; gap: .65rem; padding-block: .25rem; }
+
+.session-bar .workspace-home-action { min-height: 44px; }

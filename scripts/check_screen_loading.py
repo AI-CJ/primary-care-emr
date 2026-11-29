@@ -26,6 +26,8 @@ def exercise_screen_loading(browser, url):
         expect(page.get_by_role("heading", name="This screen could not be loaded")).to_be_focused()
         expect(page.get_by_role("alert")).to_contain_text("Reloading resets all changes")
         expect(page.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Workspace home", exact=True).click()
+        expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_focused()
         navigation.get_by_role("button", name="Patients", exact=True).click()
         expect(page.get_by_role("heading", name="Patient Search", exact=True)).to_be_focused()
         expect(page.get_by_text("400 patients found", exact=False)).to_be_visible()

@@ -728,6 +728,7 @@ def extend_browser_population() -> None:
     """Extend only the fixed, freshly created tab-local demonstration dataset."""
     import sys
     from backend.database import engine
+    from backend.lab_demo_seed import seed_lab_checkouts
 
     if sys.platform != "emscripten" or engine.dialect.name != "sqlite" or engine.url.database not in (None, "", ":memory:"):
         raise RuntimeError("Population extension is restricted to the browser demo")
@@ -739,6 +740,7 @@ def extend_browser_population() -> None:
             raise RuntimeError("Expected the original three reference charts")
         add_clinic_population(session, as_of=date.today(), reference_patients=tuple(patients[1:]),
                               browser_index_patient=patients[0])
+        seed_lab_checkouts(session, reference_ids=[p.id for p in patients])
         if session.scalar(select(func.count()).select_from(Patient)) != POPULATION_SIZE:
             raise RuntimeError("Synthetic patient population did not initialize")
         session.commit()

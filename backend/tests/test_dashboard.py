@@ -75,7 +75,7 @@ class DashboardTests(unittest.TestCase):
     def test_archived_charts_are_excluded_and_reactivation_is_current(self):
         original = self.counts()
         self.assertEqual(original, {"requests": 0, "results": 1, "followups": 1,
-                                    "labs": 0, "referrals": 1, "goals": 1})
+                                    "labs": 0, "checkout": 0, "referrals": 1, "goals": 1})
         with Session(self.engine) as session:
             session.get(Patient, 1).archived_at = datetime.now(timezone.utc)
             session.commit()

@@ -2,6 +2,7 @@
 from collections import defaultdict
 from datetime import date
 from unittest import TestCase, skipUnless
+from unittest.mock import patch
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -42,6 +43,36 @@ class SyntheticPopulationTests(TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.engine.dispose()
+
+    def test_demo_checkout_visits_end_without_closing_orders_or_reseeding(self):
+        from backend.lab_demo_seed import seed_lab_checkouts
+        from backend.lab_desk import check_out, desk_queue
+        from backend.models import LabVisit
+
+        class ClinicDate(date):
+            @classmethod
+            def today(cls):
+                return AS_OF
+
+        self.enterContext(patch("backend.lab_demo_seed.date", ClinicDate))
+        self.enterContext(patch("backend.lab_desk.date", ClinicDate))
+        with Session(self.engine) as session:
+            seed_lab_checkouts(session, reference_ids=[1, 2, 3])
+            visits = [p for p in desk_queue(session) if p.visit_id]
+            self.assertEqual(len(visits), 2)
+            for patient in visits:
+                self.assertNotIn(patient.patient_id, {1, 2, 3})
+                self.assertTrue(patient.orders)
+                visit = session.get(LabVisit, patient.visit_id)
+                for item in patient.orders:
+                    order = session.get(LabOrder, item.order_id)
+                    self.assertEqual(order.specimen_collected_on, AS_OF)
+                    self.assertLessEqual(item.due_on, AS_OF)
+                    self.assertEqual(order.collected_by, visit.checked_in_by)
+                    self.assertEqual(order.status, "ordered")
+                check_out(session, visit.id, visit.checked_in_by)
+            self.assertFalse(any(p.visit_id for p in desk_queue(session)))
+            self.assertTrue(any(p.orders for p in desk_queue(session)))
 
     def test_population_and_longitudinal_coverage(self):
         with Session(self.engine) as session:

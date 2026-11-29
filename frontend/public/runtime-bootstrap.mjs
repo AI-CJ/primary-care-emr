@@ -15,7 +15,7 @@ export async function prepareDemoHashes(provider = globalThis.crypto) {
   if (!provider?.subtle || typeof provider.getRandomValues !== 'function') return null
   try {
     const password = new TextEncoder().encode('Welcome-EMR-2026')
-    const identities = ['admin', 'clinician', 'jordan.lee', 'maria.thompson', 'phlebotomist']
+    const identities = ['admin', 'clinician', 'jordan.lee', 'maria.thompson']
     const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_')
     const entries = await Promise.all(identities.map(async username => {
       const salt = provider.getRandomValues(new Uint8Array(16))

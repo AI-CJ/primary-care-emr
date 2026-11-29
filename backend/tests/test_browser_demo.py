@@ -81,7 +81,7 @@ class BrowserDemoTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_seed_hashes_are_browser_only_and_preserve_authentication(self):
         hashes = {name: hash_password(BROWSER_PASSWORD) for name in
-                  ("admin", "clinician", "jordan.lee", "maria.thompson", "phlebotomist")}
+                  ("admin", "clinician", "jordan.lee", "maria.thompson")}
         raw = json.dumps(hashes)
         with self.assertRaises(RuntimeError):
             _validated_demo_hashes(raw)

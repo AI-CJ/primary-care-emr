@@ -362,8 +362,7 @@ async def require_clinical_access(request: Request, call_next):
                     request.state.audit_patient_id = account.patient_id
                 staff_allowed = (
                     account is not None and account.account_type == "staff"
-                    and (account.staff_role in {"admin", "clinician"} or
-                         (account.staff_role == "phlebotomist" and request.url.path.startswith("/lab-desk/")))
+                    and account.workspace_role in {"admin", "clinician"}
                 )
             if account is None:
                 response = JSONResponse(
@@ -445,7 +444,7 @@ def read_audit_events(
     account: UserAccount = Depends(_current_account),
 ):
     """Allow administrators, but not clinical staff or patients, to review audits."""
-    if account.account_type != "staff" or account.staff_role != "admin":
+    if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
         return list_audit_events(
@@ -459,7 +458,7 @@ def read_audit_activity(
     account: UserAccount = Depends(_current_account),
 ):
     """Review recent failure counts without returning patient or account details."""
-    if account.account_type != "staff" or account.staff_role != "admin":
+    if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
         return summarize_audit_activity(session, hours=hours)
@@ -473,7 +472,7 @@ def download_audit_events(
     account: UserAccount = Depends(_current_account),
 ):
     """Export at most one page of approved audit metadata for administrators."""
-    if account.account_type != "staff" or account.staff_role != "admin":
+    if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
         content = export_audit_csv(list_audit_events(
@@ -581,7 +580,7 @@ def archive_patient_chart(
     patient_id: int, account: UserAccount = Depends(_current_account),
 ):
     """Administrative status transition; never delete historical records."""
-    if account.account_type != "staff" or account.staff_role != "admin":
+    if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
         return archive_patient(session, patient_id, account.id)
@@ -591,7 +590,7 @@ def archive_patient_chart(
 def reactivate_patient_chart(
     patient_id: int, account: UserAccount = Depends(_current_account),
 ):
-    if account.account_type != "staff" or account.staff_role != "admin":
+    if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
         return reactivate_patient(session, patient_id, account.id)
@@ -601,7 +600,7 @@ def reactivate_patient_chart(
 def read_patient_lifecycle(
     patient_id: int, account: UserAccount = Depends(_current_account),
 ):
-    if account.account_type != "staff" or account.staff_role != "admin":
+    if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
         return list_patient_lifecycle_events(session, patient_id)
@@ -619,7 +618,7 @@ def read_patient_timeline(patient_id: int, limit: int = Query(default=50, ge=1, 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
 def read_dashboard_work_queue_counts(account=Depends(_current_account)):
     with Session(engine) as session:
-        return read_work_queue_counts(session, urgent_only=account.staff_role == "clinician")
+        return read_work_queue_counts(session, urgent_only=account.workspace_role == "clinician")
 
 
 @app.get(
@@ -1128,13 +1127,13 @@ def update_allergy(
 @app.get("/patients/{patient_id}/documents", response_model=list[chart_documents.Document])
 def staff_documents(patient_id: int, account=Depends(_current_account)):
     with Session(engine) as session:
-        return chart_documents.list_documents(session, patient_id, portal=False, financial=account.staff_role == "admin")
+        return chart_documents.list_documents(session, patient_id, portal=False, financial=account.workspace_role == "admin")
 
 
 @app.get("/patients/{patient_id}/portal-preview/documents", response_model=list[chart_documents.Document])
 def preview_documents(patient_id: int, account=Depends(_current_account)):
     with Session(engine) as session:
-        return chart_documents.list_documents(session, patient_id, portal=True, financial=account.staff_role == "admin")
+        return chart_documents.list_documents(session, patient_id, portal=True, financial=account.workspace_role == "admin")
 
 
 @app.get("/portal/documents", response_model=list[chart_documents.Document])
@@ -1145,7 +1144,7 @@ def owned_documents(account=Depends(_current_patient_account)):
 
 @app.post("/patients/{patient_id}/documents/financial", status_code=201)
 def add_financial_document(patient_id: int, data: chart_documents.FinancialCreate, account=Depends(_current_account)):
-    if account.staff_role != "admin":
+    if account.workspace_role != "admin":
         raise HTTPException(403, detail="Patient accounts access required.")
     with Session(engine) as session:
         lock_active_patient(session, patient_id)
@@ -1159,7 +1158,7 @@ def add_financial_document(patient_id: int, data: chart_documents.FinancialCreat
 @app.put("/patients/{patient_id}/documents/{kind}/{document_id}/sharing", status_code=204)
 def share_document(patient_id: int, kind: Literal["outside", "financial"], document_id: int,
                    data: chart_documents.ShareChange, account=Depends(_current_account)):
-    if kind == "financial" and account.staff_role != "admin":
+    if kind == "financial" and account.workspace_role != "admin":
         raise HTTPException(403, detail="Patient accounts access required.")
     with Session(engine) as session:
         chart_documents.set_shared(session, patient_id, kind, document_id, data.shared)
@@ -1543,7 +1542,7 @@ def read_pending_lab_orders(account=Depends(_current_account)):
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
                 visit_date=visit_date,
             )
-            for order, visit_date, patient in list_pending_lab_orders(session, urgent_only=account.staff_role == "clinician")
+            for order, visit_date, patient in list_pending_lab_orders(session, urgent_only=account.workspace_role == "clinician")
         ]
 
 
