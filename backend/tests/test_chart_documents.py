@@ -52,7 +52,6 @@ class ChartDocumentsTests(TestCase):
             self.assertEqual("Transfer letter" in self.client.get("/portal/documents", headers=jordan).text, accessible)
             self.assertNotIn("Transfer letter", self.client.get("/portal/documents", headers=maria).text)
         self.assertEqual(self.client.get("/patients/1/documents", headers=maria).status_code, 403)
-        self.assertEqual(self.client.get("/patients/1/documents", headers=self.login("phlebotomist")).status_code, 403)
 
     def test_only_admin_and_owner_can_view_a_shared_statement(self):
         admin, provider, patient = [self.login(user) for user in ("admin", "clinician", "jordan.lee")]

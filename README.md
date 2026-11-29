@@ -12,9 +12,8 @@ Primary Care EMR is a full-stack electronic medical record and patient portal fo
 
 | Role | Available workflows |
 | --- | --- |
-| Administrator | Practice operations, financial documents, chart archive/reactivation, audit review and CSV export |
+| Administrator | Clinic and lab check-in, specimen collection, lab checkout, financial documents, chart archive/reactivation, audit review and CSV export |
 | Clinician | Schedule, searchable patient charts, clinical documentation, medication and vaccine records, orders and care coordination |
-| Phlebotomist | Lab desk, draw check-in, specimen collection and checkout |
 | Patient | Own documents, prescription dates, health record, vaccinations, appointments, shared test and imaging reports, care goals and communication preferences |
 
 Select a staff account on the sign-in screen, or choose **Switch to patient sign-in** to explore the portal as Jordan Lee or Maria Thompson. The application prepares its isolated Python runtime while the sign-in page is open. Once **Workspace ready** appears, account sign-in typically takes a fraction of a second in the measured test environments.
@@ -56,7 +55,7 @@ Reference imports record source provenance and version identifiers. The medicati
 
 ## Design and accessibility
 
-The clinician dashboard pairs a compact schedule with a blue-gray clinical worklist. The administrative desk uses plum navigation and prioritizes scheduling and operations. The patient portal uses a warm canvas, illustrated welcome and larger task links. The phlebotomy account opens directly to the draw desk. Responsive controls, keyboard focus, accessibility-tree checks, sampled contrast and narrow-screen reflow are part of verification. See the [design rationale](docs/UX_DESIGN.md) and [release audit](docs/UX_AUDIT.md). Full accessibility conformance and representative-user validation have not been established.
+The clinician dashboard pairs a compact schedule with a blue-gray clinical worklist. The administrative desk uses plum navigation and prioritizes scheduling and operations. The patient portal uses a warm canvas, illustrated welcome and larger task links. Laboratory staff use the administrative dashboard to open the lab desk, checkout queue and patient charts. Responsive controls, keyboard focus, accessibility-tree checks, sampled contrast and narrow-screen reflow are part of verification. See the [design rationale](docs/UX_DESIGN.md) and [release audit](docs/UX_AUDIT.md). Full accessibility conformance and representative-user validation have not been established.
 
 ## Architecture
 

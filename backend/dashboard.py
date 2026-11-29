@@ -1,11 +1,13 @@
 """Small, current work-queue summaries without loading clinical records."""
+from datetime import date
+
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.models import (
     AppointmentChangeRequest, CareGoal, Encounter, FollowUpTask,
-    LabOrder, LabResult, Patient, Referral,
+    LabOrder, LabResult, LabVisit, Patient, Referral,
 )
 
 
@@ -14,6 +16,7 @@ class WorkQueueCounts(BaseModel):
     results: int = Field(ge=0)
     followups: int = Field(ge=0)
     labs: int = Field(ge=0)
+    checkout: int = Field(ge=0)
     referrals: int = Field(ge=0)
     goals: int = Field(ge=0)
 
@@ -25,7 +28,17 @@ def read_work_queue_counts(session: Session, *, urgent_only: bool = False) -> Wo
     chart fields or ORM collections are loaded, and no counts are cached.
     """
     active_chart = Patient.archived_at.is_(None)
+    # A ready visit has at least one collected specimen and no outstanding draw.
+    collected = select(LabOrder.id).where(
+        LabOrder.lab_visit_id == LabVisit.id, LabOrder.specimen_collected_on.is_not(None)
+    ).exists()
+    outstanding_draw = select(LabOrder.id).join(Encounter).where(
+        Encounter.patient_id == LabVisit.patient_id, Encounter.visit_date <= date.today(),
+        LabOrder.status == "ordered", LabOrder.lab_visit_id.is_(None),
+    ).exists()
     queries = {
+        "checkout": select(func.count(LabVisit.id)).join(Patient, Patient.id == LabVisit.patient_id)
+        .where(LabVisit.checked_out_at.is_(None), active_chart, collected, ~outstanding_draw),
         "requests": select(func.count(AppointmentChangeRequest.id))
         .join(Patient, Patient.id == AppointmentChangeRequest.patient_id)
         .where(AppointmentChangeRequest.status == "pending", active_chart),

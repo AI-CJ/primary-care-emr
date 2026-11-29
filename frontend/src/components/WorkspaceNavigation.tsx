@@ -3,7 +3,7 @@ import { WorkspaceIcon } from './WorkspaceIcon'
 import { destinationIcon } from '../workspaceIcons'
 
 const groups: { label: string; destinations: StaffDestination[] }[] = [
-  { label: 'Clinical', destinations: ['dashboard', 'patients', 'schedule', 'past', 'desk'] },
+  { label: 'Clinical', destinations: ['dashboard', 'patients', 'schedule', 'past', 'desk', 'checkout'] },
   { label: 'Work queues', destinations: ['requests', 'labs', 'results', 'referrals', 'goals', 'followups'] },
   { label: 'Administration', destinations: ['audit'] },
 ]
@@ -18,7 +18,7 @@ type Props = {
 export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNavigate }: Props) {
   const visible = groups.map(group => ({
     ...group,
-    destinations: group.destinations.filter(id => isAdmin || !['labs', 'desk', 'audit'].includes(id)),
+    destinations: group.destinations.filter(id => isAdmin || !['labs', 'desk', 'checkout', 'audit'].includes(id)),
   })).filter(group => group.destinations.length > 0)
   return (
     <aside className="workspace-sidebar">

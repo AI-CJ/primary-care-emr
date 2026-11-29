@@ -9,7 +9,9 @@ function readyForCheckout(patient: Patient) {
   return patient.visit_id !== null && patient.orders.length > 0 && patient.orders.every(order => order.collected_on !== null)
 }
 
-export default function LabDesk({ checkoutOnly = false }: { checkoutOnly?: boolean }) {
+type Props = { checkoutOnly: boolean; onOpenChart: (patientId: number) => void; chartError: string | null }
+
+export default function LabDesk({ checkoutOnly, onOpenChart, chartError }: Props) {
   const [patients, setPatients] = useState<Patient[]>([])
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
@@ -66,7 +68,8 @@ export default function LabDesk({ checkoutOnly = false }: { checkoutOnly?: boole
 
   function patientRow(p: Patient) {
     return <article key={p.patient_id} className="draw-patient">
-      <header><div><h3>{p.name}</h3><p>Born {formatPortalDate(p.birth_date)}</p></div>
+      <header><div><h3>{p.name}</h3><p>Born {formatPortalDate(p.birth_date)}</p>
+        <button type="button" className="secondary-action-button" disabled={busy} onClick={() => onOpenChart(p.patient_id)}>Open chart</button></div>
         {p.visit_id ? <strong>{readyForCheckout(p) ? 'Ready for checkout' : 'Checked in'}</strong> : <button className="secondary-action-button" disabled={busy || loading}
           onClick={() => void update('patients/' + p.patient_id + '/check-in', p.name + ' checked in.')}>Check in</button>}</header>
       <ul>{p.orders.map(o => <li key={o.order_id}><span><strong>{o.test}</strong> · {o.priority === 'urgent' ? 'Urgent' : 'Routine'}
@@ -84,6 +87,7 @@ export default function LabDesk({ checkoutOnly = false }: { checkoutOnly?: boole
       <p>{checkoutOnly ? 'Confirm the patient and collected specimens before checkout.' : 'Find an arriving patient, record a draw, or check out a patient below.'}</p></div>
       <button type="button" className="secondary-action-button" disabled={busy || loading} onClick={refresh}>Refresh</button></header>
     <label className="form-field"><span>{checkoutOnly ? 'Find a patient in checkout' : 'Find a patient for a draw'}</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+    {chartError && <p role="alert">{chartError}</p>}
     {message && <p role="status">{message}</p>}{(error || readError) && <p role="alert">{error || readError}</p>}
     {loading && <p role="status">Loading lab desk…</p>}
     {needle ? <section aria-label="Matching patients"><h2>Matching patients</h2>

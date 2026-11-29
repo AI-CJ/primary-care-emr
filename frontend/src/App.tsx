@@ -20,7 +20,6 @@ import './ClinicalWorkspace.css'
 import { BrandMark } from './components/BrandArtwork'
 import ScreenBoundary from './components/ScreenBoundary'
 import StaffDashboard from './components/StaffDashboard'
-import LaboratoryHome from './components/LaboratoryHome'
 import type { PortalSection } from './portalNavigation'
 
 const AppointmentChangeRequestsWorklist = lazy(() => import('./components/AppointmentChangeRequestsWorklist'))
@@ -306,7 +305,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
       setChartSection(noteAction ? 'notes'
         : appointmentId !== null ? 'appointments'
-        : ['labs', 'results', 'referrals'].includes(destination) ? 'orders'
+        : ['desk', 'checkout', 'labs', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
         : 'summary')
       setShowPortalPreview(false)
@@ -635,7 +634,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     )
   }
 
-  if (isAdmin && destination === 'desk') return <LabDesk />
+  if (isAdmin && (destination === 'desk' || destination === 'checkout')) {
+    return <LabDesk key={destination} checkoutOnly={destination === 'checkout'}
+      onOpenChart={id => void openPatient(id)} chartError={error} />
+  }
 
   if (isAdmin && destination === 'labs') {
     return (
@@ -835,7 +837,6 @@ function App() {
   const [signingOut, setSigningOut] = useState(false)
   const [homeRevision, setHomeRevision] = useState(0)
   const [portalSection, setPortalSection] = useState<PortalSection>('home')
-  const [labPage, setLabPage] = useState<'home' | 'desk' | 'checkout'>('desk')
 
   useEffect(() => {
     const sessionEnded = () => {
@@ -856,12 +857,11 @@ function App() {
     }
   }, [])
 
-  useEffect(() => { focusRevealedPage() }, [account, signInMode, homeRevision, labPage, focusRevealedPage])
+  useEffect(() => { focusRevealedPage() }, [account, signInMode, homeRevision, focusRevealedPage])
 
   function goHome() {
     if (signOutGuard.current && !signOutGuard.current()) return
     focusAfterTransition.current = true
-    setLabPage('home')
     setPortalSection('home')
     setHomeRevision(current => current + 1)
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -897,7 +897,6 @@ function App() {
         onSignedIn={(signedIn) => {
           focusAfterTransition.current = true
           setPortalSection('home')
-          setLabPage('desk')
           setAccount(signedIn)
         }}
       />
@@ -905,13 +904,13 @@ function App() {
   }
 
   const role = account.account_type === 'patient' ? 'patient' : account.staff_role
-  const workspaceName = role === 'admin' ? 'Practice administration' : role === 'phlebotomist' ? 'Laboratory' :
+  const workspaceName = role === 'admin' ? 'Practice administration' :
     role === 'patient' ? 'Patient portal' : 'Clinical workspace'
   return (
     <div className={`role-workspace role-${role}`}>
       <header className={`session-bar ${account.account_type === 'patient' ? 'patient-session-bar' : ''}`}>
         <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{workspaceName}</span></div>
-        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : account.staff_role === 'phlebotomist' ? 'Phlebotomist' : 'Clinician'}</span></div>
+        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
         <button type="button" className="workspace-home-action" disabled={signingOut} onClick={goHome}>Workspace home</button>
         <button type="button" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
@@ -921,12 +920,6 @@ function App() {
         ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
             <PatientPortal section={portalSection} onNavigate={setPortalSection} />
           </ScreenBoundary>
-        : account.staff_role === 'phlebotomist'
-          ? <ScreenBoundary resetKey={labPage} onReady={focusRevealedPage}>
-              {labPage === 'home'
-                ? <LaboratoryHome onOpen={page => { focusAfterTransition.current = true; setLabPage(page) }} />
-                : <LabDesk key={labPage} checkoutOnly={labPage === 'checkout'} />}
-            </ScreenBoundary>
         : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>
   )

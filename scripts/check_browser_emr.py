@@ -87,7 +87,8 @@ def verify_lab_and_documents(page):
     expect(page.get_by_text(re.compile(r"^Complete by ")).first).to_be_visible()
     sign_out(page)
     page.get_by_role("button", name="Switch to staff sign-in").click()
-    sign_in(page, "Phlebotomist")
+    sign_in(page, "Administrator")
+    staff_section(page, "Lab desk")
     page.get_by_role("searchbox", name="Find a patient for a draw").fill("Jordan")
     draw = page.locator(".draw-patient").filter(has_text="Jordan Lee")
     draw.get_by_role("button", name="Check in", exact=True).click()
@@ -95,8 +96,7 @@ def verify_lab_and_documents(page):
     expect(draw).to_contain_text("All listed specimens collected.")
     draw.get_by_role("button", name="Check out", exact=True).click()
     expect(page.get_by_role("status").filter(has_text="Jordan Lee checked out.")).to_be_visible()
-    sign_out(page)
-    sign_in(page, "Administrator")
+    staff_section(page, "Patients")
     search(page, "Jordan")
     page.get_by_role("button", name="Lee, Jordan", exact=False).click()
     chart_section(page, "Labs & referrals")
@@ -157,7 +157,7 @@ def run():
         expect(page.locator(".dashboard-metrics dd").first).to_have_text(re.compile(r"^[0-9]+$"), timeout=TIMEOUT)
         if os.environ.get("EMR_SCREENSHOT_DIR"):
             expect(page.locator(".dashboard-queue strong")).to_have_text(
-                [re.compile(r"^[0-9]+$")] * 6, timeout=TIMEOUT)
+                [re.compile(r"^[0-9]+$")] * 7, timeout=TIMEOUT)
         capture_reference(page, "02-staff-dashboard")
         exercise_worklist_usability(page)
         # Each dashboard tile opens its real worklist.

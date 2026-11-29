@@ -28,12 +28,12 @@ def seed_lab_checkouts(session: Session, *, reference_ids: list[int]) -> None:
     if len(by_patient) != 2:
         raise ValueError("The demo checkout queue requires two patients with open lab orders.")
 
-    actor = session.scalar(select(UserAccount).where(UserAccount.staff_role == "phlebotomist")
+    actor = session.scalar(select(UserAccount).where(UserAccount.staff_role == "admin")
                            .order_by(UserAccount.id).limit(1))
     if actor is None:
         # Local seed runs can precede creation of any staff login.
         actor = UserAccount(username="seed.draw." + uuid4().hex, password_hash="!",
-                            account_type="staff", staff_role="phlebotomist", is_active=False)
+                            account_type="staff", staff_role="admin", is_active=False)
         session.add(actor)
         session.flush()
     for patient_id, order_ids in by_patient.items():

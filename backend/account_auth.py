@@ -10,13 +10,13 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.models import Patient, UserAccount
+from backend.models import Patient, UserAccount, workspace_staff_role
 
 
 _PASSWORD_ITERATIONS = 600_000
 _PASSWORD_SCHEME = "pbkdf2_sha256"
 _USERNAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{2,79}\Z")
-_STAFF_ROLES = frozenset({"admin", "clinician", "front_desk", "phlebotomist"})
+_STAFF_ROLES = frozenset({"admin", "clinician", "front_desk"})
 
 
 def normalize_username(value: str) -> str:
@@ -130,6 +130,7 @@ def _create_user_account_with_hash(
     """Shared account invariants; pre-derived hashes are internal, never API input."""
     username = normalize_username(username)
     if account_type == "staff":
+        staff_role = workspace_staff_role(staff_role)
         if staff_role not in _STAFF_ROLES or patient_id is not None:
             raise ValueError("Staff accounts need a valid staff role and no patient link")
     elif account_type == "patient":

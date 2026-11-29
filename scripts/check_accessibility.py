@@ -370,8 +370,8 @@ def run():
         assert_exposed(page, "group", "Available accounts")
         admin = assert_exposed(page, "button", "Sign in as Administrator")[0]
         assert "patient accounts" in ax_value(admin, "description")
-        draw_role = assert_exposed(page, "button", "Sign in as Phlebotomist")[0]
-        assert "blood draws" in ax_value(draw_role, "description")
+        assert "blood draws" in ax_value(admin, "description")
+        expect(page.get_by_role("button", name="Sign in as Phlebotomist")).to_have_count(0)
         assert_exposed(page, "textbox", "Username")
         assert_exposed(page, "status")
         assert_solid_contrast(page.get_by_role("button", name="Sign in", exact=True))

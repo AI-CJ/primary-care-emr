@@ -1158,5 +1158,5 @@ class AuthAccountRead(BaseModel):
     id: int
     username: str
     account_type: Literal["staff", "patient"]
-    staff_role: Literal["admin", "clinician", "front_desk", "phlebotomist"] | None
+    staff_role: Literal["admin", "clinician", "front_desk"] | None = Field(validation_alias="workspace_role")
     patient_id: int | None

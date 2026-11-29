@@ -535,8 +535,17 @@ class AppointmentStatusChange(Base):
 
 
 
+def workspace_staff_role(stored_role: str | None) -> str | None:
+    """Existing phlebotomy logins use the same administrative profile."""
+    return "admin" if stored_role == "phlebotomist" else stored_role
+
+
 class UserAccount(Base):
     """An identity for a staff member or one synthetic patient."""
+
+    @property
+    def workspace_role(self) -> str | None:
+        return workspace_staff_role(self.staff_role)
 
     __tablename__ = "user_accounts"
     __table_args__ = (

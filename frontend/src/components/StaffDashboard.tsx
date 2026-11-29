@@ -12,12 +12,13 @@ const queues = {
   requests: { title: 'Appointment requests', description: 'Review requested changes' },
   results: { title: 'Lab results to review', description: 'Review returned results and release them to patients' },
   followups: { title: 'Open follow-ups', description: 'Review outstanding care tasks' },
+  checkout: { title: 'Lab checkout', description: 'Check patients out after all specimens are collected' },
   labs: { title: 'Lab order tracking', description: 'Track outstanding laboratory orders' },
   referrals: { title: 'Pending referrals', description: 'Review specialist referrals' },
   goals: { title: 'Active care goals', description: 'Review ongoing care plans' },
 } as const
 type QueueId = keyof typeof queues
-const adminQueues: QueueId[] = ['requests', 'labs', 'referrals', 'followups', 'results', 'goals']
+const adminQueues: QueueId[] = ['requests', 'checkout', 'labs', 'referrals', 'followups', 'results', 'goals']
 const clinicianQueues: QueueId[] = ['results', 'followups', 'referrals', 'goals', 'requests']
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 
@@ -93,6 +94,7 @@ export default function StaffDashboard({ onNavigate, isAdmin }: { isAdmin: boole
         </dl>}
       </div>
       <div className="dashboard-actions"><button type="button" onClick={() => onNavigate('schedule')}>Open clinic schedule <span aria-hidden="true">→</span></button>
+        {isAdmin && <button type="button" onClick={() => onNavigate('desk')}>Lab check-in and collection <span aria-hidden="true">→</span></button>}
         <button type="button" onClick={() => onNavigate('patients')}>Find a patient <span aria-hidden="true">→</span></button></div>
       {!isAdmin && schedule.status === 'ready' && <section className="arrival-list" aria-label="Patients ready to be seen">
         <h3>Ready to be seen</h3>
