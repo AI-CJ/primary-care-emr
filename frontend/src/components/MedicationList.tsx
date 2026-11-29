@@ -150,6 +150,7 @@ function MedicationList({ patientId }: MedicationListProps) {
                     : 'No RxNorm code recorded'}</p>
                   <DiagnosisIndications records={medication.indications} />
 
+                  {medication.prescribed_on && <p>Prescribed <time dateTime={medication.prescribed_on}>{medication.prescribed_on}</time></p>}
                   {(medication.start_date || medication.end_date) && (
                     <p className="medication-meta">
                       {medication.start_date &&

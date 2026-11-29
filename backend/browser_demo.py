@@ -115,10 +115,10 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
         session.add_all([
             Medication(patient_id=jordan.id, name="Lisinopril", strength="20 mg",
                        dose="20 mg", route="oral", frequency="Daily", status="active",
-                       start_date=previous, indications=[MedicationIndication(**diagnosis_snapshot(hypertension))]),
+                       start_date=previous, prescribed_on=previous, indications=[MedicationIndication(**diagnosis_snapshot(hypertension))]),
             Medication(patient_id=jordan.id, name="Atorvastatin", strength="20 mg",
                        dose="20 mg", route="oral", frequency="Nightly", status="active",
-                       start_date=previous, indications=[MedicationIndication(**diagnosis_snapshot(lipids))]),
+                       start_date=previous, prescribed_on=previous, indications=[MedicationIndication(**diagnosis_snapshot(lipids))]),
             Allergy(patient_id=maria.id, allergen="Penicillin", reaction="Rash",
                     severity="moderate", status="active"),
             Vital(patient_id=jordan.id, recorded_on=previous, systolic_bp=142,

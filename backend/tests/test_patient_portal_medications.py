@@ -37,7 +37,7 @@ class PatientPortalMedicationTests(unittest.TestCase):
                 Medication(
                     patient_id=self.patient_id, name="Fictional vitamin",
                     status="active", strength="100 mg", dose="One tablet",
-                    route="Oral", frequency="Daily", start_date=date(2026, 9, 1),
+                    route="Oral", frequency="Daily", prescribed_on=date(2026, 8, 28), start_date=date(2026, 9, 1),
                     instructions="Take with breakfast",
                 ),
                 Medication(
@@ -99,13 +99,14 @@ class PatientPortalMedicationTests(unittest.TestCase):
             self.assertEqual(response.json()[0]["strength"], "100 mg")
             self.assertEqual(response.json()[0]["dose"], "One tablet")
             self.assertEqual(response.json()[0]["frequency"], "Daily")
+            self.assertEqual(response.json()[0]["prescribed_on"], "2026-08-28")
             self.assertEqual(response.json()[0]["start_date"], "2026-09-01")
             self.assertEqual(response.json()[0]["instructions"], "Take with breakfast")
             self.assertEqual(response.json()[1]["end_date"], "2026-08-01")
             self.assertEqual(response.json()[2]["end_date"], "2026-10-03")
             self.assertEqual(set(response.json()[0]), {
                 "id", "name", "strength", "dose", "frequency", "status",
-                "start_date", "end_date", "instructions",
+                "prescribed_on", "start_date", "end_date", "instructions",
             })
             self.assertNotIn("route", response.json()[0])
             self.assertNotIn("patient_id", response.text)

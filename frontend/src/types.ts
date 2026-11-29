@@ -80,6 +80,7 @@ export type Medication = {
   route: string | null
   frequency: string | null
   status: MedicationStatus
+  prescribed_on?: string | null
   start_date: string | null
   end_date: string | null
   instructions: string | null
@@ -95,6 +96,7 @@ export type PortalMedicationSummary = Pick<
   | 'dose'
   | 'frequency'
   | 'status'
+  | 'prescribed_on'
   | 'start_date'
   | 'end_date'
   | 'instructions'
@@ -191,6 +193,7 @@ export type EncounterMedication = {
   route_at_link: string | null
   frequency_at_link: string | null
   status_at_link: MedicationStatus
+  prescribed_on_at_link?: string | null
   start_date_at_link: string | null
   end_date_at_link: string | null
   instructions_at_link: string | null

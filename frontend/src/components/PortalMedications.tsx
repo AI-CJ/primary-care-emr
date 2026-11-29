@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import type { PortalMedicationSummary } from '../types'
+import { formatPortalDate } from '../portalAppointments'
 import { groupPortalMedications } from '../portalMedicationGroups'
 
 type PortalMedicationsProps = {
   // Staff preview passes chart-scoped summaries; patient sign-in never supplies a patient ID.
   medications?: PortalMedicationSummary[]
+}
+
+function PrescriptionDate({ date }: { date?: string | null }) {
+  return <span>Prescribed {date ? <time dateTime={date}>{formatPortalDate(date)}</time> : 'date not recorded'}</span>
 }
 
 export default function PortalMedications({ medications }: PortalMedicationsProps) {
@@ -84,6 +89,7 @@ export default function PortalMedications({ medications }: PortalMedicationsProp
               {active.map((medication) => (
                 <li key={medication.id}>
                   <strong>{medication.name}{medication.strength ? ' · ' + medication.strength : ''}</strong>
+                  <PrescriptionDate date={medication.prescribed_on} />
                   {medication.dose && <span>Dose: {medication.dose}</span>}
                   {medication.frequency && <span>How often: {medication.frequency}</span>}
                   {medication.instructions && <span>Instructions: {medication.instructions}</span>}
@@ -98,6 +104,7 @@ export default function PortalMedications({ medications }: PortalMedicationsProp
                 {past.map((medication) => (
                   <li key={medication.id}>
                     <strong>{medication.name}{medication.strength ? ' · ' + medication.strength : ''}</strong>
+                    <PrescriptionDate date={medication.prescribed_on} />
                     <span>Status: {medication.status === 'completed' ? 'Completed' : 'Discontinued'}</span>
                     {medication.start_date && (
                       <span>Recorded start: <time dateTime={medication.start_date}>

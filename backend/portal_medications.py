@@ -23,6 +23,7 @@ def list_portal_preview_medications(
             Medication.dose,
             Medication.frequency,
             Medication.status,
+            Medication.prescribed_on,
             Medication.start_date,
             Medication.end_date,
             Medication.instructions,
@@ -38,12 +39,12 @@ def list_portal_preview_medications(
             dose=dose,
             frequency=frequency,
             status=status,
-            start_date=start_date,
+            prescribed_on=prescribed_on, start_date=start_date,
             end_date=end_date,
             instructions=instructions,
         )
         for (
             medication_id, name, strength, dose, frequency, status,
-            start_date, end_date, instructions,
+            prescribed_on, start_date, end_date, instructions,
         ) in rows
     ]

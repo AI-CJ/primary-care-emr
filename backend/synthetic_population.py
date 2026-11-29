@@ -316,16 +316,16 @@ def _medication_courses(chart, rng, as_of):
                 why = "Previous statin replaced at the formulary review."
             chart.medications.append(Medication(patient_id=chart.patient.id, name=old, dose=strength,
                 strength=strength, route=old_route, frequency=freq, status="discontinued",
-                start_date=p.onset_date, end_date=started - DAY, instructions=why,
+                prescribed_on=p.onset_date, start_date=p.onset_date, end_date=started - DAY, instructions=why,
                 indications=[MedicationIndication(**diagnosis_snapshot(p))]))
         chart.medications.append(Medication(**base, name=name, dose=dose, strength=dose,
-            frequency=frequency, status="active", start_date=started,
+            frequency=frequency, status="active", prescribed_on=started, start_date=started,
             indications=[MedicationIndication(**diagnosis_snapshot(p))]))
         if c.code == "J45.909":
             chart.medications.append(Medication(patient_id=chart.patient.id, name="Albuterol",
                 strength="90 mcg/actuation", dose="2 puffs", route="inhalation",
                 frequency="Every 4 to 6 hours as needed for wheezing", status="active",
-                start_date=started, indications=[MedicationIndication(**diagnosis_snapshot(p))]))
+                prescribed_on=started, start_date=started, indications=[MedicationIndication(**diagnosis_snapshot(p))]))
 
 
 def _medication_note(chart, day, previous):

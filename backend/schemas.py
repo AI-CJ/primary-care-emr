@@ -226,6 +226,7 @@ class IndicationSelection(BaseModel):
 
 
 class MedicationBase(BaseModel):
+    prescribed_on: date | None = None
     name: str = Field(max_length=200)
     strength: str | None = Field(default=None, max_length=100)
     dose: str | None = Field(default=None, max_length=100)
@@ -294,6 +295,7 @@ class MedicationRead(MedicationBase):
 
 
 class PortalMedicationSummary(BaseModel):
+    prescribed_on: date | None = None
     id: int
     name: str
     strength: str | None
@@ -600,6 +602,7 @@ class EncounterMedicationRead(EncounterMedicationLinkCreate):
     route_at_link: str | None
     frequency_at_link: str | None
     status_at_link: MedicationStatus
+    prescribed_on_at_link: date | None = None
     start_date_at_link: date | None
     end_date_at_link: date | None
     instructions_at_link: str | None
