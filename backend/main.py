@@ -44,7 +44,8 @@ from backend.session_auth import create_session, get_session_account, revoke_ses
 from backend.models import UserAccount
 from backend.schemas import AuthAccountRead, AuthLoginRequest, AuthLoginResponse, DiagnosisCodeSearch, IndicationSelection
 from backend.patient_timeline import list_patient_timeline
-from backend.chart_history import BackgroundRead, ImagingRead, SharedImagingRead, read_background, list_imaging
+from backend.chart_history import (BackgroundRead, ImagingRead, RecordHistoryRead, SharedImagingRead,
+                                   read_background, read_record_history, list_imaging)
 from backend.portal_medications import list_portal_preview_medications
 from backend.portal_problems import list_portal_preview_problems
 from backend.portal_allergies import list_portal_preview_allergies
@@ -1126,6 +1127,12 @@ def update_allergy(
 def read_patient_background(patient_id: int):
     with Session(engine) as session:
         return read_background(session, patient_id)
+
+
+@app.get("/patients/{patient_id}/outside-records", response_model=RecordHistoryRead)
+def read_patient_outside_records(patient_id: int):
+    with Session(engine) as session:
+        return read_record_history(session, patient_id)
 
 
 @app.get("/patients/{patient_id}/imaging-reports", response_model=list[ImagingRead])

@@ -123,3 +123,56 @@ export function ImagingHistory({ patientId, staff = false }: { patientId?: numbe
     </ul> : <p>{staff ? 'No prior imaging reports recorded.' : 'No imaging reports have been shared.'}</p>)}
   </section>
 }
+
+type OutsideDocument = {
+  id: number
+  patient_id: number
+  service_on: string
+  received_on: string
+  organization: string
+  author: string
+  title: string
+  kind: string
+  reason: string
+  findings: string
+  plan: string
+}
+
+type RecordHistory = {
+  patient_id: number
+  first_visit_on: string | null
+  visit_count: number
+  documents: OutsideDocument[]
+}
+
+export function OutsideRecords({ patientId }: { patientId: number }) {
+  const heading = useId()
+  const validate = useCallback((data: RecordHistory) =>
+    data.patient_id === patientId && Number.isInteger(data.visit_count) &&
+    Array.isArray(data.documents) && data.documents.every(doc => doc.patient_id === patientId), [patientId])
+  const { state, retry } = useHistory<RecordHistory>('/patients/' + patientId + '/outside-records', validate)
+  return <section className="overview-card chart-history-card" aria-labelledby={heading}>
+    <h2 id={heading}>Outside records</h2>
+    {!state && <p role="status">Loading outside records…</p>}
+    {state?.status === 'error' && <HistoryError retry={retry} />}
+    {state?.status === 'ready' && <>
+      <p className="encounter-meta">{state.data.first_visit_on
+        ? `${state.data.visit_count} finalized practice ${state.data.visit_count === 1 ? 'visit' : 'visits'}. First seen ${formatPortalDate(state.data.first_visit_on)}.`
+        : 'No finalized visits at this practice.'}</p>
+      {state.data.documents.length ? <ul className="chart-imaging-list">
+        {state.data.documents.map(doc => <li key={doc.id}><details>
+          <summary><strong>{doc.title}</strong>
+            <span>{formatPortalDate(doc.service_on)} · {doc.organization}</span>
+          </summary>
+          <dl className="chart-report-details">
+            <div><dt>Document</dt><dd>{doc.kind} · {doc.author}</dd></div>
+            <div><dt>Received</dt><dd>{formatPortalDate(doc.received_on)}</dd></div>
+            <div><dt>Reason</dt><dd>{doc.reason}</dd></div>
+            <div><dt>Findings</dt><dd>{doc.findings}</dd></div>
+            <div><dt>Plan at the time</dt><dd>{doc.plan}</dd></div>
+          </dl>
+        </details></li>)}
+      </ul> : <p>No outside records on file.</p>}
+    </>}
+  </section>
+}

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from backend.models import (
     CareGoal, Encounter, FollowUpTask, LabOrder, LabResult,
-    Patient, Referral, Vital,
+    OutsideRecord, Patient, Referral, Vital,
 )
 from backend.schemas import PatientTimelineEntry
 
@@ -26,6 +26,12 @@ def list_patient_timeline(
             kind="visit", record_id=visit.id, occurred_on=visit.visit_date,
             title=visit.reason_for_visit,
             status="finalized" if visit.finalized_at else "draft",
+        ))
+
+    for document in session.scalars(select(OutsideRecord).where(OutsideRecord.patient_id == patient_id)):
+        entries.append(PatientTimelineEntry(
+            kind="outside_record", record_id=document.id, occurred_on=document.service_on,
+            title=f"{document.title} · {document.organization}", status="imported",
         ))
 
     for vital in session.scalars(

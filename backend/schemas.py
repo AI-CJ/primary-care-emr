@@ -1120,7 +1120,7 @@ class PatientTimelineEntry(BaseModel):
 
     kind: Literal[
         "visit", "vitals", "lab_order", "lab_result",
-        "referral", "care_goal", "follow_up",
+        "referral", "care_goal", "follow_up", "outside_record",
     ]
     record_id: int = Field(gt=0)
     occurred_on: date

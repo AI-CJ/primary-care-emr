@@ -23,7 +23,7 @@ Changes persist in the current tab when switching accounts. **Demo reset**, refr
 ## Clinical workspace
 
 - Dashboard with today's schedule and live work-queue counts.
-- 400 searchable fictional adult patient charts; the directory renders 25 records per page.
+- 400 searchable fictional adult charts, ranging from intake to seven years of practice history. Open **Health record → Outside records** for dated transfers, consultations and outside test results.
 - Dated medical, surgical, family and social history, personal care context, active and historical diagnoses, medication regimens, allergies and serial vital signs.
 - ICD-10-CM diagnosis selection and explicitly documented medication and laboratory indications.
 - RxNorm medication lookup, optional standardized medication identifiers and historical encounter snapshots.

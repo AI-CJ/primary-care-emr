@@ -146,20 +146,21 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
         for appointment in visits:
             session.add(AppointmentStatusChange(
                 appointment_id=appointment.id, previous_status=None, new_status="scheduled",
+                changed_at=past_time - timedelta(days=14) if appointment == visits[0] else past_time,
             ))
         for prior, current in (("scheduled", "checked_in"), ("checked_in", "completed")):
             session.add(AppointmentStatusChange(
                 appointment_id=visits[0].id, previous_status=prior, new_status=current,
-                changed_at=past_time,
+                changed_at=past_time - timedelta(minutes=35) if current == "checked_in" else past_time,
             ))
 
         note = Encounter(
             patient_id=jordan.id, appointment_id=visits[0].id,
             visit_date=previous, reason_for_visit="Annual physical",
-            subjective="Reports monitoring blood pressure at home.",
-            objective="Reviewed vital signs and medication list.",
-            assessment="Hypertension and hyperlipidemia reviewed.",
-            plan="Continue current care plan and review interval readings.",
+            subjective="Brought a handwritten home log. Most morning systolic readings are in the low 140s. Takes medication with breakfast and asked about evening dosing for the cholesterol tablet.",
+            objective="Office BP 142/88 mmHg, pulse 76 bpm, weight 84 kg. Prior office documented BP 146/90. No peripheral edema.",
+            assessment="Hypertension with similar home and office readings. Reviewed the outside medication history and discussed lipid risk.",
+            plan="Reconciled lisinopril 20 mg daily and atorvastatin 20 mg nightly. Ordered renal function, lipids and CBC. Bring the home cuff and log to the blood pressure follow-up.",
             patient_instructions="Bring your blood pressure log to your next visit.",
             finalized_at=past_time,
         )
@@ -193,7 +194,7 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
                       result_text="LDL 121 mg/dL; HDL 52 mg/dL.",
                       reported_at=past_time, released_at=past_time),
             LabResult(lab_order_id=orders[2].id, collected_on=previous,
-                      result_text="Results recorded; awaiting review.", reported_at=past_time),
+                      result_text="Hemoglobin 14.2 g/dL; WBC 6.8 × 10³/µL; platelets 247 × 10³/µL.", reported_at=past_time),
         ])
         session.commit()
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.browser_demo import BROWSER_PASSWORD, create_browser_engine, seed_browser_database
 from backend.main import app
-from backend.models import ImagingReport, PatientBackground
+from backend.models import ImagingReport, OutsideRecord, PatientBackground
 
 
 class ChartHistoryAccessTests(TestCase):
@@ -22,6 +22,12 @@ class ChartHistoryAccessTests(TestCase):
                 patient_id=1, reviewed_on=today, medical_history="Previously reviewed history.",
                 surgical_history="No operations reported.", family_history="Family history incomplete.",
                 social_history="Lives independently.", care_context="Prefers written instructions.",
+            ))
+            session.add(OutsideRecord(
+                patient_id=1, service_on=today - timedelta(days=70), received_on=today - timedelta(days=35),
+                kind="Primary care transfer", title="Transfer note", organization="Willow Bend Family Medicine",
+                author="Avery Sloan, DO", reason="Transfer of care", findings="Prior BP 136/82 mmHg.",
+                plan="Compare home readings at intake.",
             ))
             for patient_id, study, shared in (
                 (1, "Shared knee report", today - timedelta(days=2)),
@@ -63,6 +69,20 @@ class ChartHistoryAccessTests(TestCase):
         self.assertEqual(self.read(path, self.staff)["patient_id"], 1)
         self.assertIsNone(self.read("/patients/2/background", self.staff))
         self.read("/patients/99999/background", self.staff, 404)
+
+    def test_outside_records_and_timeline_are_patient_scoped(self):
+        path = "/patients/1/outside-records"
+        self.read(path, {}, 401)
+        self.read(path, self.jordan, 403)
+        history = self.read(path, self.staff)
+        self.assertEqual(history["visit_count"], 1)
+        self.assertEqual([doc["patient_id"] for doc in history["documents"]], [1])
+        self.assertEqual(self.read("/patients/2/outside-records", self.staff),
+                         {"patient_id": 2, "first_visit_on": None, "visit_count": 0, "documents": []})
+        timeline = self.read("/patients/1/timeline", self.staff)
+        outside = [item for item in timeline if item["kind"] == "outside_record"]
+        self.assertEqual([item["occurred_on"] for item in outside], [history["documents"][0]["service_on"]])
+        self.read("/patients/99999/outside-records", self.staff, 404)
 
     def test_report_visibility_and_portal_ownership(self):
         path = "/patients/1/imaging-reports"

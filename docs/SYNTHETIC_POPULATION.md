@@ -6,6 +6,23 @@ The generator uses a fixed pseudorandom seed and a supplied reference date; the 
 
 The browser keeps its existing demo accounts instead of creating 400 logins. Clinicians can search all charts. Patient accounts retain the same patient-specific authorization boundaries. The directory renders 25 rows per page and searches the full list. Population initialization is measured separately from runtime and reference-account setup.
 
+## Exploring a patient's history
+
+In the staff workspace, open **Patients**, select a chart, then open **Health record → Outside records**. The card displays the first finalized practice visit and the number of finalized visits. Expand a document to see its author, sending organization, date of service, date received, findings and plan. The chart timeline uses the date of service. Outside documents are staff-only.
+
+| Patient in the browser workspace | What to look for |
+| --- | --- |
+| Camila Mitchell | Awaiting intake with a booked appointment. The outside CBC and prior medication list are available before the practice has examined her. |
+| Devin Brooks | Recently completed intake. Compare the prior office's medication list with the list reconciled at the first visit. |
+| Maria Thompson | Approximately seven years of primary care. Compare the metformin regimen at intake with the later dose change, serial A1c results and specialist correspondence. |
+| Jordan Lee | Compare the prior office's blood pressure with the annual physical and subsequent vital reading. The orthopedic letter documents recovery after the wrist injury visible under prior imaging. |
+
+Each chart receives a fictional primary care transfer. Selected charts also receive lab reports, emergency department summaries and consultation letters. An outside laboratory report stays attributed to the sending office. When a consultation follows a documented practice referral, the chart links its service date and plan to the completed referral. Some patients arrive with records from specialists they saw before meeting the practice.
+
+The visit calendar limits direct history to seven years and to visits after the eighteenth birthday. Short-interval rechecks, acute illnesses and longer gaps coexist with routine care. Serial observations have patient-specific baselines, variation and time courses. Medication starts and dose changes can influence later observations. Signed visits preserve the regimen and vitals known that day. A later visit can cite a returned result or a received letter. These are fictional documentation scenarios for exercising the application.
+
+Clinical background for the serial measurements includes the [NIDDK explanation of A1c](https://www.niddk.nih.gov/health-information/diagnostic-tests/a1c-test) and the [American Heart Association guide to home blood pressure logs](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home).
+
 ## Verification
 
 The population tests assert record counts, age coverage, unique names, documented history, diagnosis diversity, same-patient associations, valid chronology, unique appointment slots and code titles against the pinned reference when present. Browser tests check the complete directory count, paging, search and reset. Use CI output for actual performance and test results; no measurements are assumed here.

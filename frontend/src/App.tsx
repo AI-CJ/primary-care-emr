@@ -49,6 +49,7 @@ const VitalList = lazy(() => import('./components/VitalList'))
 const loadPatientPortal = () => import('./components/PatientPortal')
 const PatientPortal = lazy(loadPatientPortal)
 const AuditReview = lazy(() => import('./components/AuditReview'))
+const OutsideRecords = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.OutsideRecords })))
 const PatientBackground = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.PatientBackground })))
 const ImagingHistory = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.ImagingHistory })))
 
@@ -518,6 +519,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             </>}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
+              <OutsideRecords patientId={selectedPatient.id} />
               <ProblemList patientId={selectedPatient.id} />
               <MedicationList patientId={selectedPatient.id} />
               <AllergyList patientId={selectedPatient.id} onChanged={() => setAllergyRevision(n => n + 1)} />

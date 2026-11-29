@@ -18,7 +18,8 @@ SEED_REFERENCE_PATH = Path(__file__).resolve().parent / "data" / "seed-reference
 MEDICATION_NAMES = {
     "amlodipine", "atorvastatin", "metformin", "levothyroxine",
     "budesonide", "cetirizine", "omeprazole", "sertraline",
-    "lisinopril", "famotidine", "escitalopram",
+    "lisinopril", "famotidine", "escitalopram", "ferrous sulfate", "cholecalciferol",
+             "losartan", "rosuvastatin", "pantoprazole", "albuterol",
 }
 VACCINE_CODES = {"88", "115", "187", "216", "45", "208", "207"}
 MANUFACTURER_CODES = {"PFR", "MOD"}
