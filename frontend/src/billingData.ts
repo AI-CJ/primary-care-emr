@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from './api'
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
@@ -25,3 +25,14 @@ export function useBillingRead<T>(path: string, revision: number, active = true)
   }, [path, revision, active])
   return { data, error }
 }
+
+// Preserve the reference for an identical retry if the server committed before the response was lost.
+export function usePostingReference() {
+  const last = useRef({ body: '', reference: '' })
+  return (body: object) => {
+    const value = JSON.stringify(body)
+    if (value !== last.current.body) last.current = { body: value, reference: crypto.randomUUID() }
+    return last.current.reference
+  }
+}
+

@@ -135,3 +135,78 @@ class PatientAccountsTests(TestCase):
         case = next(c for c in self.client.get(root, headers=self.admin).json() if c["id"] == case["id"])
         self.assertEqual([e["operator"] for e in case["history"]], ["admin"] * 4)
         self.assertEqual(case["history"][1]["note"], "Missing subscriber identifier")
+        path = "/patients/1/billing"
+        staff = self.client.get(path, headers=self.admin).json()
+        charge = staff["charges"][0]
+        self.assertEqual(charge["due_cents"], 4000)
+        plan = dict(charge_id=charge["id"], principal_cents=4000, months=2,
+                    first_due=date.today().isoformat(), reference=str(uuid4()))
+        payment = dict(kind="payment", target_charge_id=charge["id"], amount_cents=1500,
+                       service_on=charge["service_on"], description="Installment payment", reference=str(uuid4()))
+        def save(url, payload, code=204):
+            response = self.client.post(path + url, headers=self.admin, json=payload)
+            self.assertEqual(response.status_code, code, response.text)
+        for _ in range(2):
+            save("/plans", plan)
+            save("/entries", payment)
+        self.assertEqual(self.get_account()["plans"][0]["installments"][0]["remaining_cents"], 500)
+        entry = self.get_account()["activity"][0]["id"]
+        correction = dict(reason="Entered incorrect amount", reference=str(uuid4()))
+        for _ in range(2):
+            save(f"/entries/{entry}/reversal", correction)
+        save(f"/entries/{entry}/reversal", {**correction, "reference": str(uuid4())}, 409)
+        for _ in range(2):
+            save("/entries", {**payment, "amount_cents": 2000, "reference": str(uuid4())})
+        account = self.get_account()
+        self.assertEqual(account["balance_cents"], 0)
+        self.assertEqual(account["plans"][0]["remaining_cents"], 0)
+        self.assertEqual([part["remaining_cents"] for part in account["plans"][0]["installments"]], [0, 0])
+        docs = {doc["kind"]: doc["fields"] for doc in account["documents"]}
+        self.assertEqual(docs["Annual payment summary"]["Total patient payments"], "$40.00")
+        self.assertEqual(docs["Billing statement"]["Closing balance"], "$0.00")
+        staff = self.client.get(path, headers=self.admin).json()
+        self.assertTrue(all(row["operator"] == "admin" for row in staff["activity"]))
+        self.assertNotIn("operator", account["activity"][0])
+        save("/entries", {**payment, "reference": str(uuid4())}, 409)
+        report = self.client.get("/admin/billing/reconciliation", headers=self.admin,
+            params={"start": date.today(), "end": date.today()}).json()
+        self.assertEqual(report["closing_cents"], 0)
+        self.assertEqual(next(row["amount_cents"] for row in report["lines"] if row["kind"] == "payment"), -4000)
+
+    def test_assistance_correspondence_requires_ownership_and_preserves_operator(self):
+        self.client.post("/portal/billing/assistance", headers=self.patient,
+                         json={"household_size": 2, "annual_income": 30000}).raise_for_status()
+        record = self.get_account()["applications"][0]
+        payload = dict(application_id=record["id"], revision=0, body="Confirm household size.",
+                       due_on=str(date.today()), reference=str(uuid4()))
+        path = "/patients/1/billing/assistance/follow-up"
+        for _ in range(2):
+            self.assertEqual(self.client.post(path, headers=self.admin, json=payload).status_code, 204)
+        reply = {**payload, "revision": 1, "body": "Two people.", "due_on": None, "reference": str(uuid4())}
+        path = "/portal/billing/assistance/reply"
+        self.assertEqual(self.client.post(path, headers=self.other, json=reply).status_code, 404)
+        for _ in range(2):
+            self.assertEqual(self.client.post(path, headers=self.patient, json=reply).status_code, 204)
+        self.assertEqual(len(self.get_account()["applications"][0]["messages"]), 2)
+        self.assertEqual(self.client.get("/admin/billing/applications", headers=self.admin).json()[0]["follow_up"], "Patient replied")
+        self.assertEqual(self.client.post(path, headers=self.patient, json={**reply, "reference": str(uuid4()), "revision": 2}).status_code, 409)
+
+    def test_reversing_a_prior_year_payment_corrects_its_receipt_and_tax_year(self):
+        from sqlalchemy.orm import Session
+        from backend.main import engine
+        from backend.models import BillingEntry
+        last_year = date(date.today().year - 1, 12, 3)
+        with Session(engine) as session, session.begin():
+            payment = BillingEntry(patient_id=1, service_on=last_year, posted_on=last_year, kind="payment",
+                         amount_cents=5000, description="Prior year payment", reference=str(uuid4()))
+            session.add(payment)
+            session.flush()
+            payment_id = payment.id
+        data = {"reason": "Receipt entered twice", "reference": str(uuid4())}
+        url = f"/patients/1/billing/entries/{payment_id}/reversal"
+        self.assertEqual(self.client.post(url, headers=self.admin, json=data).status_code, 204)
+        account = self.get_account()
+        year = next(doc for doc in account["documents"] if doc["kind"] == "Annual payment summary")
+        self.assertEqual((year["id"], year["fields"]["Total patient payments"]), (last_year.year, "$0.00"))
+        original = next(doc for doc in account["documents"] if doc["kind"] == "Itemized receipt" and doc["id"] == payment_id)
+        self.assertIn("Reversed on", original["fields"]["Correction"])

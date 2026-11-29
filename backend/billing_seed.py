@@ -1,13 +1,14 @@
 """Build fictional patient accounts from intake and the practice's signed encounters."""
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
+from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import insert, select
 
 from backend.billing import money
 from backend.models import (
-    Appointment, AssistanceApplication, BillingEntry, Encounter, FinancialDocument,
-    InsuranceCoverage, Patient, UserAccount,
+    Appointment, AssistanceApplication, AssistanceMessage, BillingEntry, ClaimEvent, Encounter, FinancialDocument,
+    InsuranceCoverage, InstallmentPlan, Patient, UserAccount,
 )
 
 
@@ -55,6 +56,21 @@ def visit_amounts(patient_id, reason, sequence, payer):
     return charge, allowed, share
 
 
+def seed_claim(session, encounter_id, patient_id, ready, as_of, payer, charge, reviewer):
+    if not reviewer or patient_id % 4 == 0:
+        return
+    details = [{"stage": "submitted", "payer": payer, "amount_cents": charge}]
+    if patient_id % 4 in (2, 3) and ready + DAY <= as_of:
+        details.append({"stage": "denied", "note": "Subscriber ID did not match the payer's enrollment record."})
+    if len(details) == 2 and patient_id % 4 == 3 and ready + 2 * DAY <= as_of:
+        details.append({"stage": "resubmitted", "note": "Verified the member ID against the coverage record and resubmitted."})
+    for index, fields in enumerate(details):
+        ref = str(uuid5(NAMESPACE_URL, f"demo/claims/{encounter_id}/{index}"))
+        session.add(ClaimEvent(encounter_id=encounter_id, sequence=index + 1, stage=fields["stage"],
+                    reference=ref, actor_id=reviewer, request={**fields, "revision": index, "reference": ref},
+                    recorded_at=datetime.combine(ready + index * DAY, time(16, 0), timezone.utc)))
+
+
 def seed_visit(session, entries, patient_id, visit, sequence, latest, payer, reviewer, as_of):
     encounter_id, service_date, reason, signed_at = visit
     ready = max(service_date, signed_at.date())
@@ -62,6 +78,7 @@ def seed_visit(session, entries, patient_id, visit, sequence, latest, payer, rev
     charge, allowed, share = visit_amounts(patient_id, reason, sequence, payer)
 
     if adjudicated > as_of:
+        seed_claim(session, encounter_id, patient_id, ready, as_of, payer, charge, reviewer)
         session.add(FinancialDocument(patient_id=patient_id, issued_on=ready, shared_on=ready,
                     title="Insurance review in progress",
                     body=f"{payer} is reviewing the {service_date} visit for {reason}. "
@@ -147,3 +164,33 @@ def seed_patient_accounts(session, as_of):
             seed_visit(session, entries, patient.id, visit, sequence, sequence == len(history) - 1, payer, reviewer, as_of)
     if entries:
         session.execute(insert(BillingEntry), entries)
+
+    if reviewer:
+        seed_followup_examples(session, reviewer, as_of)
+
+
+def seed_followup_examples(session, reviewer, as_of):
+    """Use existing open visit balances without creating new ledger activity."""
+    from backend.receivables import open_charges
+    open_apps = session.scalars(select(AssistanceApplication).where(AssistanceApplication.status == "pending")
+                               .order_by(AssistanceApplication.id))
+    for index, app in enumerate(open_apps):
+        if index % 2 == 0:
+            session.add(AssistanceMessage(application_id=app.id, sequence=1, operator_id=reviewer,
+                        from_staff=True, body="Please confirm the number of people supported by the income listed.",
+                        due_on=app.submitted_on + 7 * DAY, sent_on=min(app.submitted_on + DAY, as_of),
+                        reference=str(uuid5(NAMESPACE_URL, f"demo/assistance/{app.id}"))))
+    by_patient = defaultdict(list)
+    rows = session.scalars(select(BillingEntry).where(BillingEntry.patient_id % 6 == 0)
+                           .order_by(BillingEntry.posted_on, BillingEntry.id))
+    for row in rows:
+        by_patient[row.patient_id].append(row)
+    for pid, rows in by_patient.items():
+        charges, _ = open_charges(rows)
+        if not charges:
+            continue
+        cid, (charge, due) = next(iter(charges.items()))
+        if due >= 300 and pid % 4 == 0:
+            session.add(InstallmentPlan(charge_id=cid, patient_id=pid, principal_cents=due, months=3,
+                        first_due=max(charge.posted_on, as_of - 4 * DAY) + (7 if pid % 24 else 0) * DAY, operator_id=reviewer,
+                        reference=str(uuid5(NAMESPACE_URL, f"demo/plan/{cid}"))))

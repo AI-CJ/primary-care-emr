@@ -264,7 +264,7 @@ _PATIENT_GET_PATHS = {
     "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
-    ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"),
+    ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"), ("POST", "/portal/billing/assistance/reply"),
     ("PUT", "/portal/communication-preferences"),
     ("POST", "/portal/appointment-change-requests"),
 }
@@ -418,7 +418,13 @@ app.add_api_route("/auth/login", browser_login if sys.platform == "emscripten" e
 
 @app.get("/auth/me", response_model=AuthAccountRead)
 def read_current_account(account: UserAccount = Depends(_current_account)):
-    return account
+    identity = AuthAccountRead.model_validate(account)
+    if account.account_type == "patient":
+        with Session(engine) as session:
+            patient = session.get(Patient, account.patient_id)
+            if patient:
+                identity.display_name = f"{patient.preferred_name or patient.first_name} {patient.last_name}"
+    return identity
 
 
 @app.post("/auth/logout", status_code=204)
@@ -1150,6 +1156,20 @@ def apply_for_assistance(data: billing.AssistanceForm, account=Depends(_current_
     return {"status": "pending"}
 
 
+@app.post("/portal/billing/assistance/reply", status_code=204)
+def assistance_reply(data: billing.AssistanceNote, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        billing.send_assistance_note(session, account.patient_id, data, account.id, False)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/assistance/follow-up", status_code=204)
+def request_assistance_detail(patient_id: int, data: billing.AssistanceNote, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.send_assistance_note(session, patient_id, data, account.id, True)
+    return Response(status_code=204)
+
+
 @app.get("/admin/billing/claims")
 def claim_queue(account=Depends(billing_administrator)):
     with Session(engine) as session:
@@ -1176,6 +1196,12 @@ def billing_reconciliation(start: date, end: date, account=Depends(billing_admin
         return billing_reports.reconcile(session, start, end)
 
 
+@app.get("/admin/billing/installments")
+def billing_installments(account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return billing_reports.installment_worklist(session, date.today())
+
+
 @app.get("/admin/billing/applications")
 def billing_review_queue(account=Depends(billing_administrator)):
     with Session(engine) as session:
@@ -1185,13 +1211,27 @@ def billing_review_queue(account=Depends(billing_administrator)):
 @app.get("/patients/{patient_id}/billing")
 def read_billing_account(patient_id: int, account=Depends(billing_administrator)):
     with Session(engine) as session:
-        return billing.account(session, patient_id)
+        return billing.account(session, patient_id, staff=True)
 
 
 @app.post("/patients/{patient_id}/billing/entries", status_code=204)
 def post_billing_entry(patient_id: int, data: billing.EntryForm, account=Depends(billing_administrator)):
     with Session(engine) as session, session.begin():
-        billing.post_entry(session, patient_id, data)
+        billing.post_entry(session, patient_id, data, account.id)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/entries/{entry_id}/reversal", status_code=204)
+def reverse_billing_payment(patient_id: int, entry_id: int, data: billing.Reversal, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.reverse_payment(session, patient_id, entry_id, data, account.id)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/plans", status_code=204)
+def start_installment_plan(patient_id: int, data: billing.PlanForm, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.create_plan(session, patient_id, data, account.id)
     return Response(status_code=204)
 
 

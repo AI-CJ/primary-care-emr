@@ -82,11 +82,29 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
   const scheduled = entries.filter(entry => entry.appointment.status === 'scheduled').length
   const checkedIn = entries.filter(entry => entry.appointment.status === 'checked_in').length
   const [arrivalFilter, setArrivalFilter] = useState<'all' | 'checked_in'>('all')
-  const roster = arrivalFilter === 'all' ? entries : entries.filter(entry => entry.appointment.status === 'checked_in')
+  const [periodFilter, setPeriodFilter] = useState('')
+  const roster = entries.filter(({appointment}) =>
+    (arrivalFilter === 'all' || appointment.status === 'checked_in') &&
+    (!periodFilter || (appointment.start_time < '12:00' ? 'Morning' : 'Afternoon') === periodFilter))
   const dayLoad = [
     { label: 'Morning', count: entries.filter(({ appointment }) => appointment.start_time < '12:00').length },
     { label: 'Afternoon', count: entries.filter(({ appointment }) => appointment.start_time >= '12:00').length },
   ]
+  const workQueues = (
+    <section className="queue-section" aria-labelledby="work-queues-title">
+    <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
+    {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
+    <div className="dashboard-queue-grid">
+      {visibleQueues.map(id => {
+        const queue = queues[id]
+        return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
+          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
+          <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
+          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
+        </button>
+      })}
+    </div></section>
+  )
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
@@ -94,6 +112,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
       <button type="button" className="secondary-action-button" onClick={refresh}>Refresh dashboard</button>
     </header>
     <div className="dashboard-columns">
+    {isAdmin && workQueues}
     <section className="dashboard-schedule" aria-labelledby="dashboard-schedule-title">
       <div><p className="dashboard-kicker"><WorkspaceIcon name="calendar" size={17} /> {formatPortalDate(day)}</p><h2 id="dashboard-schedule-title">Today's schedule</h2>
         {schedule.status === 'loading' && <p role="status">Loading schedule…</p>}
@@ -108,19 +127,20 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
         {isAdmin && <button type="button" onClick={() => onNavigate('desk')}>Lab check-in and collection <span aria-hidden="true">→</span></button>}
         <button type="button" onClick={() => onNavigate('patients')}>Find a patient <span aria-hidden="true">→</span></button></div>
       {schedule.status === 'ready' && entries.length > 0 && <div className="clinic-day-load" aria-label="Appointments by time of day" role="group">
-        {dayLoad.map(period => <div key={period.label}>
-          <span>{period.label}</span><meter min={0} max={entries.length} value={period.count} aria-label={period.label + ' appointments'} /><strong>{period.count}</strong>
-        </div>)}
+        {dayLoad.map(period => <button type="button" key={period.label} aria-pressed={periodFilter === period.label}
+          aria-label={period.label + ' appointments, ' + period.count} onClick={() => setPeriodFilter(periodFilter === period.label ? '' : period.label)}>
+          <span>{period.label}</span><meter aria-hidden="true" min={0} max={entries.length} value={period.count} aria-label={period.label + ' appointments'} /><strong>{period.count}</strong>
+        </button>)}
       </div>}
       {chartError && <p role="alert">{chartError}</p>}
       {schedule.status === 'ready' && <div className="roster">
         <div className="roster-filter" role="group" aria-label="Appointment status">
-          <button type="button" aria-pressed={arrivalFilter === 'all'} onClick={() => setArrivalFilter('all')}>All visits</button>
+          <button type="button" aria-pressed={arrivalFilter === 'all' && !periodFilter} onClick={() => { setArrivalFilter('all'); setPeriodFilter('') }}>All visits</button>
           <button type="button" aria-pressed={arrivalFilter === 'checked_in'} onClick={() => setArrivalFilter('checked_in')}>Checked in</button>
         </div>
         {roster.length ? <table aria-label="Today's appointments">
           <thead><tr><th scope="col">Time</th><th scope="col">Patient / visit</th><th scope="col">Status</th></tr></thead>
-          <tbody>{roster.map(({ appointment, patient }) => <tr key={appointment.id}>
+          <tbody>{roster.map(({ appointment, patient }) => <tr key={appointment.id} data-status={appointment.status}>
             <td><time dateTime={appointment.start_time}>{appointment.start_time.slice(0, 5)}</time></td>
             <td><button type="button" className="roster-patient" onClick={() => onOpenVisit(patient.id, appointment.id)}>
               {patient.preferred_name || patient.first_name} {patient.last_name}</button>
@@ -129,22 +149,10 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
               scheduled: 'Scheduled', checked_in: 'Checked in', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show',
             }[appointment.status]}</span></td>
           </tr>)}</tbody>
-        </table> : <p>{arrivalFilter === 'all' ? 'No appointments scheduled today.' : 'No patients are currently checked in.'}</p>}
+        </table> : <p>{periodFilter ? 'No matching appointments for this part of the day.' : arrivalFilter === 'all' ? 'No appointments scheduled today.' : 'No patients are currently checked in.'}</p>}
       </div>}
     </section>
-    <section className="queue-section" aria-labelledby="work-queues-title">
-    <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
-    {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
-    <div className="dashboard-queue-grid">
-      {visibleQueues.map(id => {
-        const queue = queues[id]
-        return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
-          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
-          <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
-          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
-        </button>
-      })}
-    </div></section>
+    {!isAdmin && workQueues}
     </div>
   </main>
 }

@@ -103,13 +103,19 @@ def record(session, encounter_id, data, operator):
         amount = submitted["amount_cents"]
         if data.payer_cents + data.adjustment_cents > amount:
             raise HTTPException(422, "Payer payment and adjustment exceed the reviewed charge.")
+        charge_id = None
         for kind, cents, label in (("charge", amount, visit.reason_for_visit),
                                    ("adjustment", data.adjustment_cents, "Contractual adjustment"),
                                    ("insurance", data.payer_cents, submitted["payer"] + " payment")):
             if cents:
-                session.add(BillingEntry(patient_id=visit.patient_id, kind=kind, amount_cents=cents,
+                entry = BillingEntry(patient_id=visit.patient_id, kind=kind, amount_cents=cents,
+                    posted_by=operator, target_charge_id=charge_id,
                     service_on=visit.visit_date, posted_on=date.today(), description=label[:200],
-                    reference=f"claim-{visit.id}-{kind}"))
+                    reference=f"claim-{visit.id}-{kind}")
+                session.add(entry)
+                if kind == "charge":
+                    session.flush()
+                    charge_id = entry.id
     session.add(ClaimEvent(encounter_id=visit.id, sequence=data.revision + 1, stage=data.stage,
                            reference=str(data.reference), request=request, actor_id=operator,
                            recorded_at=datetime.now(timezone.utc)))

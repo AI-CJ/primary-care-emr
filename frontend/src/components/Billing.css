@@ -112,3 +112,43 @@
 .claim-detail ol { padding-left: 1.3rem; }
 .claim-detail li { margin: .4rem 0; }
 .claim-detail input, .claim-detail label { min-width: 0; max-width: 100%; }
+.plan-schedule { list-style: none; margin: .5rem 0; padding: 0; }
+.plan-schedule li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .5rem; padding: .45rem 0; border-bottom: 1px solid #d8ccdd; }
+.billing select { max-width: 100%; min-width: 0; }
+
+.patient-billing-overview { display: grid; grid-template-columns: minmax(12rem,.74fr) minmax(0,1.5fr); background: #fffdf7; border: 1px solid #b4c3b9; border-radius: 18px; overflow: hidden; }
+.patient-billing-overview .bill-balance { display: flex; flex-direction: column; align-items: start; justify-content: center; border: 0; border-radius: 0; color: #fff; background: radial-gradient(ellipse at 0% 0%,#226a5c 0%,transparent 75%),#143d37; padding: clamp(1.2rem,3vw,3rem); gap: 1rem; }
+.patient-billing-overview .bill-balance small { color: #c3e8d8; }
+.patient-billing-overview .bill-balance h3 { color: white; font-weight: 500; font-size: 1rem; }
+.patient-billing-overview .bill-balance strong { font: 500 clamp(2.5rem,4vw,4.5rem)/1 Georgia,serif; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.visit-costs { padding: clamp(1rem,2vw,1.7rem); color: #193f33; min-width: 0; }
+.visit-cost-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.visit-costs h3 { margin: 0; font: 500 clamp(1.35rem,2vw,1.85rem)/1.2 Georgia,serif; }
+.visit-costs label { color: #435d52; font-size: .78rem; }
+.visit-costs p { margin-block: .7rem; }
+.visit-cost-ruler,.visit-costs li { display: flex; align-items: center; gap: .5rem; }
+.visit-cost-ruler { justify-content: space-between; font-size: .85rem; margin-top: 1rem; }
+.visit-costs b { font-variant-numeric: tabular-nums; }
+.visit-cost-band { display: flex; gap: 3px; height: .85rem; margin: .5rem 0 1rem; background: #eff2ed; border-radius: 3px; overflow: hidden; }
+.visit-costs ul { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 0; margin: 0; gap: .5rem 1.25rem; list-style: none; font-size: .82rem; }
+.visit-costs li i { width: .6rem; height: .6rem; border-radius: 2px; flex: none; }
+.visit-costs li b { margin-left: auto; }
+.visit-costs [data-kind=payer] { background: #1e6155; }
+.visit-costs [data-kind=credit] { background: #83988d; }
+.visit-costs [data-kind=payment] { background: #bb8358; }
+.visit-costs [data-kind=due] { background: #624669; }
+.billing .claim-lanes { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); margin: 1rem 0; background: #332a40; border-radius: .65rem; padding: .3rem; gap: 2px; }
+.billing .claim-lanes button { display: flex; flex-direction: column; align-items: start; justify-content: space-between; gap: .5rem; padding: .6rem; width: 100%; background: #44384e; color: #fbf6fc; border: 1px solid transparent; border-radius: .3rem; }
+.billing .claim-lanes button[aria-pressed=true] { background: #f4edf5; color: #40254d; border-color: #694777; }
+.claim-lanes span { font-size: .78rem; text-align: left; }
+.claim-lanes b { font-size: 1.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.claim-lanes button[data-stage=denied] b { color: #ffceae; }
+.claim-lanes button[data-stage=denied][aria-pressed=true] b { color: #783926; }
+@media(max-width:850px) { .visit-costs ul { grid-template-columns: 1fr; } }
+@media(max-width:680px) { .patient-billing-overview { grid-template-columns: minmax(0,1fr); } .billing .claim-lanes {grid-template-columns: repeat(2,minmax(0,1fr));} }
+.bill-priority { display: flex; flex-wrap: wrap; align-items: stretch; border-block: 1px solid #bfb0c6; margin-block: .4rem 1rem; padding: .25rem 0; }
+.billing .bill-priority :is(button,a) { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font: 600 .85rem/1.4 system-ui,sans-serif; text-decoration: none; color: #503c59; background: none; border: 0; padding: .45rem .8rem; }
+.bill-priority b { font-variant-numeric: tabular-nums; color: #713924; background: #f8e7dd; padding: .12rem .42rem; border-radius: 4px; }
+.bill-priority :is(button,a):hover { text-decoration: underline; }
+
+.billing .claim-account-link { margin: 0 .65rem .8rem; }

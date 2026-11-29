@@ -186,7 +186,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
   const confirmNavigation = useCallback(() => {
-    const forms = workspaceRef.current?.querySelectorAll<HTMLFormElement>('form:not(.search-form)')
+    const forms = workspaceRef.current?.querySelectorAll<HTMLFormElement>('form:not(.search-form):not([data-view-filter])')
     if (forms && Array.from(forms).some((form) => dirtyForms.current.has(form) && form.getClientRects().length > 0)) {
       return window.confirm('Leave this screen? Unsaved form changes will be discarded.')
     }
@@ -783,7 +783,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         onChangeCapture={(event) => {
           if (event.target instanceof HTMLElement) {
             const form = event.target.closest('form')
-            if (form && !form.classList.contains('search-form')) dirtyForms.current.add(form)
+            if (form && !form.matches('.search-form, [data-view-filter]')) dirtyForms.current.add(form)
           }
         }}>
         <ScreenBoundary
@@ -877,7 +877,7 @@ function App() {
     <div className={`role-workspace role-${role}`}>
       <header className={`session-bar ${account.account_type === 'patient' ? 'patient-session-bar' : ''}`}>
         <div className="workspace-brand"><BrandMark /><strong>Primary Care EMR</strong><span className="workspace-product">{workspaceName}</span></div>
-        <div className="session-account"><strong>{account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
+        <div className="session-account"><strong>{account.display_name || account.username}</strong><span>{account.account_type === 'patient' ? 'Patient' : account.staff_role === 'admin' ? 'Administrator' : 'Clinician'}</span></div>
         <button type="button" className="workspace-home-action" disabled={signingOut} onClick={goHome}>Workspace home</button>
         <button type="button" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
@@ -885,7 +885,7 @@ function App() {
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
-            <PatientPortal section={portalSection} onNavigate={setPortalSection} />
+            <PatientPortal displayName={account.display_name} section={portalSection} onNavigate={setPortalSection} />
           </ScreenBoundary>
         : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>

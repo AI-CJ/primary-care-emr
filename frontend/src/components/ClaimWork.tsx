@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
-import { money, useBillingRead } from '../billingData'
+import { money } from '../billingData'
 import { formatPortalDate } from '../portalAppointments'
 
 const stages = {
@@ -10,7 +10,7 @@ const stages = {
 type Stage = keyof typeof stages
 type ClaimEvent = { stage: Exclude<Stage, 'review'>; at: string; operator: string; note?: string;
   amount_cents?: number; payer?: string; payer_cents?: number; adjustment_cents?: number }
-type Visit = { id: number; patient: string; patient_id: number; service_on: string; reason: string;
+export type Visit = { id: number; patient: string; patient_id: number; service_on: string; reason: string;
   payer: string | null; stage: Stage; history: ClaimEvent[] }
 
 function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) {
@@ -66,9 +66,10 @@ function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) 
   </div>
 }
 
-export default function ClaimWork({ revision, refresh }: { revision: number; refresh: () => void }) {
-  const {data, error} = useBillingRead<Visit[]>('/admin/billing/claims', revision)
-  const [filter, setFilter] = useState('')
+export default function ClaimWork({ data, error, initialFilter, refresh, onOpenAccount }: {
+  data: Visit[] | null; error: string; initialFilter: string; refresh: () => void; onOpenAccount: (id: number) => void
+}) {
+  const [filter, setFilter] = useState(initialFilter)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [open, setOpen] = useState<number | null>(null)
@@ -76,6 +77,10 @@ export default function ClaimWork({ revision, refresh }: { revision: number; ref
     (v.patient + ' ' + v.patient_id + ' ' + v.reason).toLowerCase().includes(search.trim().toLowerCase()))
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 8) - 1))
   return <section className="billing-panel" aria-label="Encounter claims"><h2>Encounter claims</h2>
+    {data && <div className="claim-lanes" role="group" aria-label="Claim workflow filters">
+      {(['review', 'submitted', 'denied', 'resubmitted', 'settled'] as Stage[]).map(stage => <button key={stage} data-stage={stage}
+        aria-pressed={filter === stage} onClick={() => { setFilter(filter === stage ? '' : stage); setPage(0) }}>
+        <span>{stages[stage]}</span><b>{data.filter(row => row.stage === stage).length}</b></button>)}</div>}
     <div className="bill-desk-filters"><label>Patient, chart or visit reason<input type="search" value={search}
       onChange={e => { setSearch(e.target.value); setPage(0) }} /></label>
       <label>Claim status<select value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}>
@@ -86,7 +91,8 @@ export default function ClaimWork({ revision, refresh }: { revision: number; ref
       <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
         <span><strong>{v.patient}</strong><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
         <span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></button>
-      {open === v.id && <ClaimDetail key={v.history.length} visit={v} refresh={refresh} />}</li>)}</ul>
+      {open === v.id && <><ClaimDetail key={v.history.length} visit={v} refresh={refresh} />
+        <button className="claim-account-link" onClick={() => onOpenAccount(v.patient_id)}>Open billing account for {v.patient}</button></>}</li>)}</ul>
     {rows.length > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => setPage(current - 1)}>Previous</button>
       <span>Page {current + 1} of {Math.ceil(rows.length / 8)}</span><button disabled={(current + 1) * 8 >= rows.length}
         onClick={() => setPage(current + 1)}>Next</button></nav>}

@@ -3,15 +3,16 @@ import { createPortal } from 'react-dom'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
-import { money, useBillingRead } from '../billingData'
+import { money, useBillingRead, usePostingReference } from '../billingData'
+import { Allocate, PaymentPlans, Reverse, type Charge, type Plan, type Save } from './PaymentPlans'
+import VisitCosts from './VisitCosts'
 import './Billing.css'
 
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }
-type Application = { id: number; submitted_on: string; household_size: number; annual_income: number; note: string; status: string; decision_note: string | null; award_cents: number }
+type Application = { messages: { body: string; from_staff: boolean; due_on: string | null; sent_on: string; operator?: string }[]; id: number; submitted_on: string; household_size: number; annual_income: number; note: string; status: string; decision_note: string | null; award_cents: number }
 type Document = { kind: string; id: number; day: string; title: string; fields: Record<string,string> }
-type Posting = { id: number; type: string; description: string; posted_on: string; service_on: string; change_cents: number; balance_cents: number }
-type Account = { activity: Posting[]; patient_id: number; patient_name: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
-type Save = (url: string, method: string, payload: object, notice: string) => Promise<boolean>
+type Posting = { operator?: string; can_reverse?: boolean; target_charge_id?: number | null; id: number; type: string; description: string; posted_on: string; service_on: string; change_cents: number; balance_cents: number }
+type Account = { plans: Plan[]; charges?: Charge[]; activity: Posting[]; patient_id: number; patient_name: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
 const cents = (value: FormDataEntryValue | null) => Math.round(Number(value) * 100)
 
 function download(doc: Document, account: Account) {
@@ -38,7 +39,7 @@ function YearFilter({ label, dates, value, onChange }: {
   </select></label>
 }
 
-function AccountActivity({ activity }: { activity: Posting[] }) {
+function AccountActivity({ activity, base, save, busy, editable }: { activity: Posting[]; base: string; save: Save; busy: boolean; editable: boolean }) {
   const [year, setYear] = useState('')
   const [limit, setLimit] = useState(rowsPerPage)
   const filtered = activity.filter(row => row.posted_on.startsWith(year))
@@ -49,6 +50,9 @@ function AccountActivity({ activity }: { activity: Posting[] }) {
       <ul className="bill-postings">{filtered.slice(0, limit).map(row => <li key={row.id}>
         <div><strong>{row.type}</strong><span>{money(row.change_cents)}</span></div>
         <p>{row.description}</p>
+        {row.target_charge_id && <small>Applied to charge #{row.target_charge_id}</small>}
+        {row.operator && <small>Posted by {row.operator}</small>}
+        {editable && row.can_reverse && <Reverse id={row.id} base={base} save={save} busy={busy}/>}
         <small>Posted {formatPortalDate(row.posted_on)}{row.service_on !== row.posted_on && <> · Service {formatPortalDate(row.service_on)}</>}</small>
         <small>{row.balance_cents < 0 ? 'Credit after posting' : 'Balance after posting'} {money(Math.abs(row.balance_cents))}</small>
       </li>)}</ul>}
@@ -120,6 +124,23 @@ function Coverage({ insurance, name, save, editable, busy }: { insurance: Insura
   </section>
 }
 
+function Correspondence({application, base, staff, editable, save, busy}: {application: Application; base: string; staff: boolean; editable: boolean; save: Save; busy: boolean}) {
+  const reference = usePostingReference()
+  const last = application.messages.at(-1)
+  return <><ul className="assistance-thread">{application.messages.map((m, i) => <li key={i}>
+    <strong>{m.from_staff ? 'Patient accounts' : 'Patient'}</strong> · {formatPortalDate(m.sent_on)}{m.operator && ' · ' + m.operator}
+    <p>{m.body}</p>{m.due_on && <small>Reply requested by {formatPortalDate(m.due_on)}</small>}</li>)}</ul>
+    {editable && application.status === 'pending' && (staff || last?.from_staff) &&
+      <details key={application.messages.length}><summary>{staff ? 'Request information' : 'Reply to patient accounts'}</summary><form onSubmit={async e => {
+        e.preventDefault()
+        const form = new FormData(e.currentTarget)
+        const body = {application_id: application.id, revision: application.messages.length, body: form.get('message'), due_on: form.get('due')}
+        await save(base + (staff ? '/assistance/follow-up' : '/assistance/reply'), 'POST', {...body, reference: reference(body)}, 'Message sent.')
+      }}><fieldset disabled={busy}><label>Message<textarea name="message" required maxLength={500}/></label>
+        {staff && <label>Reply requested by<input type="date" name="due" defaultValue={localDate()} min={localDate()} required/></label>}
+        <button>Send message</button></fieldset></form></details>}</>
+}
+
 function Assistance({ account, staff, busy, archived, save, base }: { account: Account; staff: boolean; archived: boolean; busy: boolean; save: Save; base: string }) {
   const [applying, setApplying] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -144,6 +165,7 @@ function Assistance({ account, staff, busy, archived, save, base }: { account: A
       <p>{a.status === 'pending' ? 'Awaiting review' : a.status === 'approved' ? 'Approved · ' + money(a.award_cents) + ' credited' : 'Declined'}</p>
       {staff && <p>Household of {a.household_size} · Annual income {money(a.annual_income * 100)}</p>}
       {a.note && <p>{a.note}</p>}{a.decision_note && <p>{a.decision_note}</p>}
+      <Correspondence application={a} base={base} staff={staff} editable={!archived} busy={busy} save={save}/>
       {staff && !archived && a.status === 'pending' && <DecisionForm path={base + '/applications/' + a.id + '/decision'} balance={account.balance_cents ?? 0} busy={busy} save={save}/>}
     </article>)}
     {staff && !account.applications.length && <p>No applications on this account.</p>}
@@ -205,9 +227,12 @@ export default function Billing({ patientId, archived = false, active = true }: 
     {error && <p role="alert">{error} <button onClick={() => setRevision(n => n+1)}>Retry billing</button></p>}
     {!account && !error && <p role="status">Loading account…</p>}
     {notice && <p role="status">{notice}</p>}{actionError && <p role="alert">{actionError} <button type="button" onClick={() => { setActionError(''); setRevision(n => n + 1) }}>Refresh billing</button></p>}
-    {account && <><div className="bill-balance"><div><small>Patient accounts</small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
+    {account && <><div className={patientId === undefined ? 'patient-billing-overview' : ''}><div className="bill-balance"><div><small>{patientId === undefined ? account.patient_name + ' · Billing' : 'Patient accounts'}</small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
       <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
-      <div className="bill-columns"><div><AccountActivity activity={account.activity}/><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
+      {patientId === undefined && <VisitCosts entries={account.activity}/>}</div>
+      <div className="bill-columns"><div><AccountActivity activity={account.activity} base={base} save={save} busy={busy} editable={patientId !== undefined && !archived}/>
+        {patientId !== undefined && !archived && <Allocate charges={account.charges ?? []} plans={account.plans} base={base} save={save} busy={busy}/>}
+        <PaymentPlans plans={account.plans}/><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
         <Coverage insurance={account.insurance} name={account.patient_name} editable={patientId === undefined} busy={busy} save={save}/>
         <Assistance account={account} staff={patientId !== undefined} archived={archived} busy={busy} base={base} save={save}/>
       </div></div></>}
