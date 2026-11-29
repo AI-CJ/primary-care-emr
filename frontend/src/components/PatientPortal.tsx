@@ -1,5 +1,5 @@
 import { lazy, useEffect, useRef, useState } from 'react'
-import { CareIllustration } from './BrandArtwork'
+import clinicWelcome from '../assets/practice-welcome.webp'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
@@ -53,7 +53,7 @@ export default function PatientPortal({ section, onNavigate }: {
           <div><p className="portal-eyebrow">Primary care</p>
           <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1>
           {section === 'home' && <p>Check your next visit, read a note from your care team or find your latest results.</p>}</div>
-          {section === 'home' && <CareIllustration patient />}
+          {section === 'home' && <img className="portal-welcome-photo" src={clinicWelcome} alt="" />}
         </header>
         {section !== 'home' && navigation}
         {section !== 'home' && <div className="portal-section-heading">
