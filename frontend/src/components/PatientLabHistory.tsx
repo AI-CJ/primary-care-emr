@@ -112,7 +112,7 @@ function PatientLabHistory({ patientId, archived = false }: PatientLabHistoryPro
                 <span className="patient-lab-status">{statusLabels[order.status]}</span>
               </div>
               <p className="encounter-meta">
-                Visit <time dateTime={order.visit_date}>{order.visit_date}</time>
+                Collection due {order.due_on ? <time dateTime={order.due_on}>{order.due_on}</time> : 'date not recorded'}
                 {' · '}
                 {order.priority === 'urgent' ? 'Urgent' : 'Routine'}
                 {' · '}

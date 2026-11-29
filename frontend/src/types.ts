@@ -266,11 +266,12 @@ export type LabOrder = {
   clinical_reason: string | null
   status: 'ordered' | 'resulted' | 'cancelled'
   ordered_at: string
+  due_on?: string | null
   cancelled_at: string | null
   cancellation_reason: string | null
 }
 
-export type LabOrderInput = Pick<LabOrder, 'test_name' | 'priority' | 'clinical_reason'> & { problem_ids?: number[] }
+export type LabOrderInput = Pick<LabOrder, 'test_name' | 'priority' | 'clinical_reason' | 'due_on'> & { problem_ids?: number[] }
 
 export type LabResult = {
   id: number
@@ -297,6 +298,7 @@ export type PortalLabOrder = {
   test_name: string
   status: 'ordered' | 'resulted' | 'cancelled'
   ordered_at: string
+  due_on?: string | null
   cancelled_at: string | null
   result: PortalLabResult | null
 }

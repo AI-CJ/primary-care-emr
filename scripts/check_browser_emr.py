@@ -374,6 +374,7 @@ def run():
         expect(note.get_by_text("Draft", exact=True)).to_be_visible()
         note.get_by_text("View note", exact=True).click()
         requests = note.get_by_role("region", name="Visit lab requests")
+        requests.get_by_label("Collection due date *").fill("2099-03-01")
         requests.get_by_label("Lab test name *").fill("Example screening panel")
         requests.get_by_role("checkbox", name=re.compile(r"Z13\.0 ")).check()
         requests.get_by_role("button", name="Add Lab Request", exact=True).click()

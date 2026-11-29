@@ -65,6 +65,7 @@ def list_portal_preview_lab_orders(
             LabOrder.status,
             LabOrder.ordered_at,
             LabOrder.cancelled_at,
+            LabOrder.due_on,
             LabResult.collected_on,
             LabResult.reported_at,
             LabResult.result_text,
@@ -85,7 +86,7 @@ def list_portal_preview_lab_orders(
             test_name=test_name,
             status=status,
             ordered_at=ordered_at,
-            cancelled_at=cancelled_at,
+            cancelled_at=cancelled_at, due_on=due_on,
             result=PortalLabResultSummary(
                 collected_on=collected_on,
                 reported_at=reported_at,
@@ -93,7 +94,7 @@ def list_portal_preview_lab_orders(
             ) if released_at is not None else None,
         )
         for (
-            order_id, test_name, status, ordered_at, cancelled_at,
+            order_id, test_name, status, ordered_at, cancelled_at, due_on,
             collected_on, reported_at, result_text, released_at,
         ) in rows
     ]
@@ -110,6 +111,7 @@ def list_pending_lab_orders(
         .where(LabOrder.status == "ordered", Patient.archived_at.is_(None))
         .order_by(
             case((LabOrder.priority == "urgent", 0), else_=1),
+            LabOrder.due_on.asc().nulls_last(),
             LabOrder.ordered_at,
             LabOrder.id,
         )
@@ -162,6 +164,9 @@ def create_lab_order(
             status_code=409,
             detail="Lab orders cannot be added to a finalized visit note.",
         )
+
+    if order_data.due_on and order_data.due_on < max(date.today(), encounter.visit_date):
+        raise HTTPException(422, detail="Collection due date cannot precede the order or visit date.")
 
     order = LabOrder(
         encounter_id=encounter.id,

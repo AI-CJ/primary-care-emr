@@ -48,7 +48,7 @@ class LabOrderTests(unittest.TestCase):
                 session, self.draft_id,
                 LabOrderCreate(
                     test_name="  Fictional blood panel  ",
-                    priority="routine",
+                    priority="routine", due_on=date.today(),
                     clinical_reason="  Synthetic screening  ",
                 ),
             )
@@ -58,6 +58,7 @@ class LabOrderTests(unittest.TestCase):
             self.assertEqual(saved.encounter_id, self.draft_id)
             self.assertEqual(saved.test_name, "Fictional blood panel")
             self.assertEqual(saved.clinical_reason, "Synthetic screening")
+            self.assertEqual(saved.due_on, date.today())
             self.assertEqual(saved.status, "ordered")
             self.assertIsNotNone(saved.ordered_at)
 

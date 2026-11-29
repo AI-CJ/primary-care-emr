@@ -109,6 +109,7 @@ function PortalLabResults({ patientId }: PortalLabResultsProps) {
                     {formatPortalDate(order.ordered_at.slice(0, 10))}
                   </time>
                 </span>
+                <span>{order.due_on ? <>Complete by <time dateTime={order.due_on}>{formatPortalDate(order.due_on)}</time></> : 'Collection due date not recorded'}</span>
                 <span className="portal-record-status">No result recorded</span>
               </li>
             ))}

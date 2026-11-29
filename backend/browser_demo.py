@@ -180,7 +180,7 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
             LabOrder(encounter_id=note.id, test_name="Lipid panel", priority="routine",
                      status="resulted", ordered_at=past_time,
                      indications=[LabOrderIndication(**diagnosis_snapshot(lipids))]),
-            LabOrder(encounter_id=note.id, test_name="Basic metabolic panel", priority="routine",
+            LabOrder(encounter_id=note.id, due_on=today, test_name="Basic metabolic panel", priority="routine",
                      status="ordered", ordered_at=past_time,
                      clinical_reason="Blood pressure medication monitoring", indications=[LabOrderIndication(**diagnosis_snapshot(hypertension))]),
             LabOrder(encounter_id=note.id, test_name="Complete blood count", priority="routine",

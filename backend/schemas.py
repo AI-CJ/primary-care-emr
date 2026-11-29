@@ -630,6 +630,7 @@ class EncounterAllergyRead(EncounterAllergyLinkCreate):
 
 
 class LabOrderBase(BaseModel):
+    due_on: date | None = None
     model_config = ConfigDict(extra="forbid")
 
     test_name: str = Field(min_length=1, max_length=200)
@@ -728,6 +729,7 @@ class PortalLabResultSummary(BaseModel):
 
 
 class PortalLabOrderSummary(BaseModel):
+    due_on: date | None = None
     id: int
     test_name: str
     status: Literal["ordered", "resulted", "cancelled"]

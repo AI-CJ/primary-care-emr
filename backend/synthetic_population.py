@@ -624,7 +624,8 @@ def add_clinic_population(session: Session, *, as_of: date,
                     priority="routine", status="requested", requested_at=linked))
         for c, problem, result in tests:
             name, reason = c.lab
-            order = LabOrder(encounter_id=note.id, test_name=name, priority="routine",
+            due = note.visit_date if result else note.visit_date + timedelta(days=(30, 60, 90)[chart.patient.id % 3])
+            order = LabOrder(encounter_id=note.id, due_on=due, test_name=name, priority="routine",
                              clinical_reason=reason, status="resulted" if result else "ordered",
                              ordered_at=linked, indications=[LabOrderIndication(**diagnosis_snapshot(problem))])
             session.add(order)

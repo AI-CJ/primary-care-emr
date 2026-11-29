@@ -307,6 +307,7 @@ class LabOrder(Base):
     encounter_id: Mapped[int] = mapped_column(
         ForeignKey("encounters.id", ondelete="RESTRICT"), index=True, nullable=False
     )
+    due_on: Mapped[date | None] = mapped_column(nullable=True)
     test_name: Mapped[str] = mapped_column(String(200), nullable=False)
     priority: Mapped[str] = mapped_column(String(20), nullable=False)
     clinical_reason: Mapped[str | None] = mapped_column(Text(), nullable=True)
