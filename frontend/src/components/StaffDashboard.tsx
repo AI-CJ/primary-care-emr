@@ -13,12 +13,11 @@ const queues = {
   results: { title: 'Lab results to review', description: 'Review returned results and release them to patients' },
   followups: { title: 'Open follow-ups', description: 'Review outstanding care tasks' },
   checkout: { title: 'Lab checkout', description: 'Check patients out after all specimens are collected' },
-  labs: { title: 'Lab order tracking', description: 'Track outstanding laboratory orders' },
   referrals: { title: 'Pending referrals', description: 'Review specialist referrals' },
   goals: { title: 'Active care goals', description: 'Review ongoing care plans' },
 } as const
 type QueueId = keyof typeof queues
-const adminQueues: QueueId[] = ['requests', 'checkout', 'labs', 'referrals', 'followups', 'results', 'goals']
+const adminQueues: QueueId[] = ['requests', 'checkout', 'referrals', 'followups', 'results', 'goals']
 const clinicianQueues: QueueId[] = ['results', 'followups', 'referrals', 'goals', 'requests']
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 

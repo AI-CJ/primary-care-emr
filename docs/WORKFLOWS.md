@@ -98,9 +98,9 @@ while their historical chart and progress reads remain available. Follow-up task
 creation, completion, cancellation, and due-date changes also reject archived
 charts; the open follow-up worklist excludes archived patients without altering
 task history or due-date change records. Lab order creation, cancellation, result
-recording and result release also reject archived charts. Pending orders and
-unreleased results for archived charts are hidden from their active worklists;
-historical orders and results remain readable and reactivation restores access.
+recording and result release also reject archived charts. Staff can still read historical orders and results in the patient chart.
+Archiving removes collection requests from lab desk searches and unreleased results
+from the review queue. Reactivation restores access.
 Referral creation, cancellation, and completion likewise reject archived charts;
 pending referrals from archived patients are excluded from the worklist while
 historical referral reads remain available. Reactivation restores referral writes.
@@ -166,4 +166,4 @@ See [the audit](UX_AUDIT.md) for the verified implementation, release evidence a
 
 ## Resolving outstanding laboratory requests
 
-The Pending Lab Requests worklist and the patient's Lab History section both provide direct actions to record a received result or cancel an outstanding request. Cancellation requires a reason and explicit confirmation; it retains the original order, cancellation timestamp and reason in the chart. Recording a result requires the collection date, result text and confirmation of the patient/result review. Neither action deletes records. A successful response removes the order from the pending queue; recording a result does not automatically release it to the patient portal. Finalized visits can still receive results or cancellation events under the existing API rules. Archived charts remain read-only. Staff can retain the pending request by dismissing the form without saving. The existing patient, encounter and order locking and authorization rules are unchanged.
+From **Labs & referrals** in the patient chart, staff can record a received result or cancel an outstanding request in **Lab History**. Cancellation requires a reason and confirmation. The chart retains the original order, cancellation time and reason. To record a result, enter the collection date and result details, verify the patient, and confirm. Results from signed visits appear in **Lab results to review** for release to the patient. Archived charts are read-only.

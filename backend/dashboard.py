@@ -15,13 +15,12 @@ class WorkQueueCounts(BaseModel):
     requests: int = Field(ge=0)
     results: int = Field(ge=0)
     followups: int = Field(ge=0)
-    labs: int = Field(ge=0)
     checkout: int = Field(ge=0)
     referrals: int = Field(ge=0)
     goals: int = Field(ge=0)
 
 
-def read_work_queue_counts(session: Session, *, urgent_only: bool = False) -> WorkQueueCounts:
+def read_work_queue_counts(session: Session) -> WorkQueueCounts:
     """Use the worklists' status/archive rules in one aggregate SQL statement.
 
     Appointment requests are counted beyond the worklist's 100-row page. No
@@ -51,10 +50,6 @@ def read_work_queue_counts(session: Session, *, urgent_only: bool = False) -> Wo
         "followups": select(func.count(FollowUpTask.id))
         .join(Patient, Patient.id == FollowUpTask.patient_id)
         .where(FollowUpTask.status == "open", active_chart),
-        "labs": select(func.count(LabOrder.id))
-        .join(Encounter, Encounter.id == LabOrder.encounter_id)
-        .join(Patient, Patient.id == Encounter.patient_id)
-        .where(LabOrder.status == "ordered", active_chart),
         "referrals": select(func.count(Referral.id))
         .join(Encounter, Encounter.id == Referral.encounter_id)
         .join(Patient, Patient.id == Encounter.patient_id)
@@ -63,8 +58,6 @@ def read_work_queue_counts(session: Session, *, urgent_only: bool = False) -> Wo
         .join(Patient, Patient.id == CareGoal.patient_id)
         .where(CareGoal.status == "active", active_chart),
     }
-    if urgent_only:
-        queries["labs"] = queries["labs"].where(LabOrder.priority == "urgent")
     row = session.execute(select(*(
         query.scalar_subquery().label(name) for name, query in queries.items()
     ))).mappings().one()

@@ -143,7 +143,7 @@ def run():
         assert all("indications" not in item for item in request("GET", "/portal/lab-orders", token=patient))
         for path in ("/portal/medications", "/portal/allergies", "/portal/vitals",
                      "/portal/care-goals", "/portal/referrals", "/portal/appointments",
-                     "/patients/1/timeline", "/worklists/pending-lab-orders",
+                     "/patients/1/timeline", "/lab-desk/queue",
                      "/worklists/unreleased-lab-results", "/worklists/pending-referrals",
                      "/worklists/active-care-goals", "/worklists/open-follow-up-tasks",
                      "/admin/audit-events/activity"):

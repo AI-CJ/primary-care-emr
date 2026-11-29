@@ -466,19 +466,23 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
             result_path = f"/lab-orders/{release_id}/result"
             original_result = client.get(result_path, headers=admin)
             self.assertEqual(original_result.status_code, 200, original_result.text)
-            pending_path = "/worklists/pending-lab-orders"
             unreleased_path = "/worklists/unreleased-lab-results"
 
-            def queue_ids(path, key):
-                response = client.get(path, headers=admin)
+            def lab_desk_order_ids():
+                response = client.get("/lab-desk/queue", headers=admin)
                 self.assertEqual(response.status_code, 200, response.text)
-                return {row[key] for row in response.json()}
+                return {order["order_id"] for patient in response.json() for order in patient["orders"]}
+
+            def unreleased_order_ids():
+                response = client.get(unreleased_path, headers=admin)
+                self.assertEqual(response.status_code, 200, response.text)
+                return {row["order_id"] for row in response.json()}
 
             self.assertEqual(
-                queue_ids(pending_path, "id"), {cancel_id, record_id, other_pending},
+                lab_desk_order_ids(), {cancel_id, record_id, other_pending},
             )
             self.assertEqual(
-                queue_ids(unreleased_path, "order_id"), {release_id, other_release},
+                unreleased_order_ids(), {release_id, other_release},
             )
             archived = client.post(
                 f"/patients/{self.first_id}/archive", headers=admin,
@@ -509,8 +513,8 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
             saved_result = client.get(result_path, headers=admin)
             self.assertEqual(saved_result.status_code, 200, saved_result.text)
             self.assertEqual(saved_result.json(), original_result.json())
-            self.assertEqual(queue_ids(pending_path, "id"), {other_pending})
-            self.assertEqual(queue_ids(unreleased_path, "order_id"), {other_release})
+            self.assertEqual(lab_desk_order_ids(), {other_pending})
+            self.assertEqual(unreleased_order_ids(), {other_release})
 
             active_write = client.post(
                 f"/lab-orders/{other_pending}/cancel", headers=admin,
@@ -526,8 +530,8 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
                 f"/patients/{self.first_id}/reactivate", headers=admin,
             )
             self.assertEqual(resumed.status_code, 200, resumed.text)
-            self.assertEqual(queue_ids(pending_path, "id"), {cancel_id, record_id})
-            self.assertEqual(queue_ids(unreleased_path, "order_id"), {release_id})
+            self.assertEqual(lab_desk_order_ids(), {cancel_id, record_id})
+            self.assertEqual(unreleased_order_ids(), {release_id})
             for path, payload, status in writes:
                 with self.subTest(reactivated=path):
                     kwargs = {"headers": admin}

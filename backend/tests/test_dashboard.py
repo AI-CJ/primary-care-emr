@@ -43,7 +43,7 @@ class DashboardTests(unittest.TestCase):
     def test_summary_matches_worklists_and_loads_no_clinical_records(self):
         expected = {
             "requests": "appointment-change-requests", "results": "unreleased-lab-results",
-            "followups": "open-follow-up-tasks", "labs": "pending-lab-orders",
+            "followups": "open-follow-up-tasks",
             "referrals": "pending-referrals", "goals": "active-care-goals",
         }
         counts = self.counts()
@@ -58,12 +58,17 @@ class DashboardTests(unittest.TestCase):
         event.listen(self.engine, "before_cursor_execute", record_statement)
         try:
             with Session(self.engine) as session:
-                self.assertEqual(read_work_queue_counts(session, urgent_only=True).model_dump(), counts)
+                self.assertEqual(read_work_queue_counts(session).model_dump(), counts)
                 self.assertEqual(len(session.identity_map), 0)
         finally:
             event.remove(self.engine, "before_cursor_execute", record_statement)
         self.assertEqual(len(statements), 1)
         self.assertTrue(all(type(value) is int for value in counts.values()))
+
+    def test_retired_lab_tracking_endpoint_is_absent_for_both_staff_roles(self):
+        for staff in (self.staff, self.login("admin")):
+            self.assertEqual(self.client.get("/worklists/pending-lab-orders", headers=staff).status_code, 404)
+            self.assertNotIn("labs", self.client.get("/worklists/counts", headers=staff).json())
 
     def test_summary_requires_staff_and_cannot_be_cached(self):
         for headers, status in (({}, 401), (self.login("jordan.lee"), 403),
@@ -75,7 +80,7 @@ class DashboardTests(unittest.TestCase):
     def test_archived_charts_are_excluded_and_reactivation_is_current(self):
         original = self.counts()
         self.assertEqual(original, {"requests": 0, "results": 1, "followups": 1,
-                                    "labs": 0, "checkout": 0, "referrals": 1, "goals": 1})
+                                    "checkout": 0, "referrals": 1, "goals": 1})
         with Session(self.engine) as session:
             session.get(Patient, 1).archived_at = datetime.now(timezone.utc)
             session.commit()

@@ -41,7 +41,6 @@ const PatientLifecycleControls = lazy(() => import('./components/PatientLifecycl
 const PatientPortalPreview = lazy(() => import('./components/PatientPortalPreview'))
 const PatientLabHistory = lazy(() => import('./components/PatientLabHistory'))
 const LabDesk = lazy(() => import('./components/LabDesk'))
-const PendingLabWorklist = lazy(() => import('./components/PendingLabWorklist'))
 const UnreleasedLabResultsWorklist = lazy(() => import('./components/UnreleasedLabResultsWorklist'))
 const PendingReferralWorklist = lazy(() => import('./components/PendingReferralWorklist'))
 const PatientReferralHistory = lazy(() => import('./components/PatientReferralHistory'))
@@ -305,7 +304,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
       setChartSection(noteAction ? 'notes'
         : appointmentId !== null ? 'appointments'
-        : ['desk', 'checkout', 'labs', 'results', 'referrals'].includes(destination) ? 'orders'
+        : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
         : 'summary')
       setShowPortalPreview(false)
@@ -638,19 +637,6 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     return <LabDesk key={destination} checkoutOnly={destination === 'checkout'}
       onOpenChart={id => void openPatient(id)} chartError={error} />
   }
-
-  if (isAdmin && destination === 'labs') {
-    return (
-      <PendingLabWorklist
-        onBack={() => navigate('patients')}
-        onOpenPatient={(patientId) => {
-          void openPatient(patientId)
-        }}
-        patientError={error}
-      />
-    )
-  }
-
 
   if (destination === 'past') {
     return (

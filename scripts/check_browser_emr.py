@@ -157,7 +157,7 @@ def run():
         expect(page.locator(".dashboard-metrics dd").first).to_have_text(re.compile(r"^[0-9]+$"), timeout=TIMEOUT)
         if os.environ.get("EMR_SCREENSHOT_DIR"):
             expect(page.locator(".dashboard-queue strong")).to_have_text(
-                [re.compile(r"^[0-9]+$")] * 7, timeout=TIMEOUT)
+                [re.compile(r"^[0-9]+$")] * 6, timeout=TIMEOUT)
         capture_reference(page, "02-staff-dashboard")
         exercise_worklist_usability(page)
         # Each dashboard tile opens its real worklist.
@@ -165,84 +165,13 @@ def run():
             ("Appointment requests", "Appointment change requests"),
             ("Lab results to review", "Lab results to review"),
             ("Open follow-ups", "Open Follow-ups"),
-            ("Lab order tracking", "Lab order tracking"),
+            ("Lab checkout", "Lab checkout"),
             ("Pending referrals", "Pending Referrals"),
             ("Active care goals", "Active Care Goals"),
         )
         for title, heading in destinations:
             page.locator(".dashboard-queue").filter(has_text=title).click()
             expect(page.get_by_role("heading", name=heading, exact=True)).to_be_focused()
-            if title == "Lab order tracking":
-                pending = page.locator(".pending-lab-row")
-                expect(pending).to_have_count(6, timeout=TIMEOUT)
-                pages = page.get_by_role("navigation", name="Pending lab pages")
-                expect(pages.get_by_role("button", name="Previous", exact=True)).to_be_disabled()
-                first_request = pending.first.inner_text()
-                pages.get_by_role("button", name="Next", exact=True).click()
-                expect(page.get_by_text("Showing 7–12 of", exact=False)).to_be_visible()
-                assert pending.first.inner_text() != first_request
-                pages.get_by_role("button", name="Previous", exact=True).click()
-                expect(page.get_by_text("Showing 1–6 of", exact=False)).to_be_focused()
-                filters = page.get_by_role("group", name="Filter pending lab requests")
-                filters.get_by_label("Priority", exact=True).select_option("urgent")
-                expect(pending.get_by_text("Routine", exact=True)).to_have_count(0)
-                filters.get_by_role("button", name="Clear filters").click()
-                search_field = filters.get_by_role("searchbox", name="Find a request")
-                search_field.fill("No such fictional request")
-                expect(page.get_by_text("No pending requests match your filters.")).to_be_visible()
-                filters.get_by_role("button", name="Clear filters").click()
-                expect(pending).to_have_count(6)
-                desktop_size = page.viewport_size
-                page.set_viewport_size({"width": 320, "height": 800})
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
-                capture_reference(page, "13-pending-labs-mobile")
-                assert desktop_size is not None
-                page.set_viewport_size(desktop_size)
-                search_field.fill("Jordan Lee Basic metabolic panel")
-                row = pending.filter(has_text="Basic metabolic panel").filter(has_text="Jordan Lee")
-                expect(row).to_be_visible(timeout=TIMEOUT)
-                count = pending.count()
-                # Compact desktop actions share the patient column, rather than
-                # occupying a separate full-width row for every pending order.
-                details = row.locator(".lab-worklist-details").bounding_box()
-                actions = row.locator(".pending-lab-resolution").bounding_box()
-                assert details and actions and actions["x"] >= details["x"] + details["width"]
-                original_viewport = page.viewport_size
-                for width in (360, 320):
-                    page.set_viewport_size({"width": width, "height": 800})
-                    for label in ("Cancel request", "Record result", "Jordan Lee"):
-                        target = row.get_by_role("button", name=label, exact=True)
-                        expect(target).to_be_visible()
-                        assert target.bounding_box()["height"] >= 44
-                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
-                row.get_by_role("button", name="Cancel request", exact=True).click()
-                expect(row.get_by_label("Cancellation reason *")).to_be_focused()
-                expect(search_field).to_be_disabled()
-                expect(filters.get_by_label("Priority", exact=True)).to_be_disabled()
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
-                expect(row.get_by_role("button", name="Confirm cancellation", exact=True)).to_be_disabled()
-                capture_reference(page, "12-pending-lab-cancel-mobile")
-                row.get_by_role("button", name="Keep request pending", exact=True).click()
-                expect(row.get_by_role("button", name="Cancel request", exact=True)).to_be_focused()
-                expect(pending).to_have_count(count)
-                assert original_viewport is not None
-                page.set_viewport_size(original_viewport)
-                row.get_by_role("button", name="Cancel request", exact=True).click()
-                expect(row.get_by_label("Cancellation reason *")).to_be_focused()
-                expect(row.get_by_role("button", name="Confirm cancellation", exact=True)).to_be_disabled()
-                row.get_by_label("Cancellation reason *").fill("Entered duplicate request")
-                row.get_by_role("button", name="Keep request pending", exact=True).click()
-                expect(row).to_be_visible()
-                expect(pending).to_have_count(count)
-                row.get_by_role("button", name="Cancel request", exact=True).click()
-                row.get_by_label("Cancellation reason *").fill("Entered duplicate request")
-                row.get_by_role("button", name="Confirm cancellation", exact=True).click()
-                expect(row).to_have_count(0)
-                expect(pending).to_have_count(count - 1)
-                expect(page.get_by_text("Basic metabolic panel for Jordan Lee cancelled.", exact=False)).to_be_focused()
-                filters.get_by_role("button", name="Clear filters").click()
-                expect(pending).to_have_count(6)
-                capture_reference(page, "11-pending-labs")
             staff_section(page, "Dashboard")
             expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_focused()
         page.get_by_role("button", name="Find a patient", exact=False).click()
@@ -300,6 +229,16 @@ def run():
         expect(background.get_by_text("Remote wrist fracture", exact=False)).to_be_visible()
         chart_section(page, "Labs & referrals")
         cancelled = page.locator(".patient-lab-row").filter(has_text="Basic metabolic panel")
+        cancelled.get_by_role("button", name="Cancel request", exact=True).click()
+        reason = cancelled.get_by_label("Cancellation reason *")
+        expect(reason).to_be_focused()
+        confirm = cancelled.get_by_role("button", name="Confirm cancellation", exact=True)
+        expect(confirm).to_be_disabled()
+        cancelled.get_by_role("button", name="Keep request pending", exact=True).click()
+        expect(cancelled.get_by_role("button", name="Cancel request", exact=True)).to_be_focused()
+        cancelled.get_by_role("button", name="Cancel request", exact=True).click()
+        reason.fill("Entered duplicate request")
+        confirm.click()
         expect(cancelled).to_contain_text("Cancelled")
         expect(cancelled).to_contain_text("Entered duplicate request")
         expect(cancelled.get_by_role("button", name="Record result", exact=True)).to_have_count(0)
@@ -451,10 +390,6 @@ def run():
         expect(order).to_contain_text("Not released to portal preview.")
         page.get_by_role("region", name="Lab History").get_by_role("button", name="Refresh", exact=True).click()
         expect(order).to_contain_text("Resulted")
-        staff_section(page, "Dashboard")
-        page.locator(".dashboard-queue").filter(has_text="Lab order tracking").click()
-        page.get_by_role("searchbox", name="Find a request").fill("Example screening panel")
-        expect(page.get_by_text("No pending requests match your filters.")).to_be_visible()
         staff_section(page, "Dashboard")
         page.locator(".dashboard-queue").filter(has_text="Lab results to review").click()
         expect(page.get_by_text("Example screening panel", exact=True)).to_be_visible()
