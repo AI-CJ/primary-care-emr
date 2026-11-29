@@ -5,6 +5,7 @@ import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
 import { money, useBillingRead, usePostingReference } from '../billingData'
 import { Allocate, PaymentPlans, Reverse, type Charge, type Plan, type Save } from './PaymentPlans'
+import VisitCosts from './VisitCosts'
 import './Billing.css'
 
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }
@@ -226,8 +227,9 @@ export default function Billing({ patientId, archived = false, active = true }: 
     {error && <p role="alert">{error} <button onClick={() => setRevision(n => n+1)}>Retry billing</button></p>}
     {!account && !error && <p role="status">Loading account…</p>}
     {notice && <p role="status">{notice}</p>}{actionError && <p role="alert">{actionError} <button type="button" onClick={() => { setActionError(''); setRevision(n => n + 1) }}>Refresh billing</button></p>}
-    {account && <><div className="bill-balance"><div><small>Patient accounts</small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
+    {account && <><div className={patientId === undefined ? 'patient-billing-overview' : ''}><div className="bill-balance"><div><small>{patientId === undefined ? account.patient_name + ' · Billing' : 'Patient accounts'}</small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
       <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
+      {patientId === undefined && <VisitCosts entries={account.activity}/>}</div>
       <div className="bill-columns"><div><AccountActivity activity={account.activity} base={base} save={save} busy={busy} editable={patientId !== undefined && !archived}/>
         {patientId !== undefined && !archived && <Allocate charges={account.charges ?? []} plans={account.plans} base={base} save={save} busy={busy}/>}
         <PaymentPlans plans={account.plans}/><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>

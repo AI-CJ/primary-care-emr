@@ -76,6 +76,10 @@ export default function ClaimWork({ revision, refresh }: { revision: number; ref
     (v.patient + ' ' + v.patient_id + ' ' + v.reason).toLowerCase().includes(search.trim().toLowerCase()))
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 8) - 1))
   return <section className="billing-panel" aria-label="Encounter claims"><h2>Encounter claims</h2>
+    {data && <div className="claim-lanes" role="group" aria-label="Claim workflow filters">
+      {(['review', 'submitted', 'denied', 'resubmitted', 'settled'] as Stage[]).map(stage => <button key={stage} data-stage={stage}
+        aria-pressed={filter === stage} onClick={() => { setFilter(filter === stage ? '' : stage); setPage(0) }}>
+        <span>{stages[stage]}</span><b>{data.filter(row => row.stage === stage).length}</b></button>)}</div>}
     <div className="bill-desk-filters"><label>Patient, chart or visit reason<input type="search" value={search}
       onChange={e => { setSearch(e.target.value); setPage(0) }} /></label>
       <label>Claim status<select value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}>
