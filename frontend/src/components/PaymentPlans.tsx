@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { money } from '../billingData'
+import { useState } from 'react'
+import { money, usePostingReference } from '../billingData'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
 
@@ -7,16 +7,6 @@ export type Charge = { id: number; due_cents: number; description: string; servi
 export type Plan = { charge_id: number; remaining_cents: number; principal_cents: number;
   installments: { due_on: string; remaining_cents: number; amount_cents: number }[] }
 export type Save = (url: string, method: string, payload: object, notice: string) => Promise<boolean>
-
-// Preserve the reference for an identical retry if the server committed before the response was lost.
-export function usePostingReference() {
-  const last = useRef({ body: '', reference: '' })
-  return (body: object) => {
-    const value = JSON.stringify(body)
-    if (value !== last.current.body) last.current = { body: value, reference: crypto.randomUUID() }
-    return last.current.reference
-  }
-}
 
 export function PaymentPlans({plans}: {plans: Plan[]}) {
   if (!plans.length) return null

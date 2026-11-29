@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
-import { money, useBillingRead } from '../billingData'
-import { Allocate, PaymentPlans, Reverse, usePostingReference, type Charge, type Plan, type Save } from './PaymentPlans'
+import { money, useBillingRead, usePostingReference } from '../billingData'
+import { Allocate, PaymentPlans, Reverse, type Charge, type Plan, type Save } from './PaymentPlans'
 import './Billing.css'
 
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }

@@ -218,13 +218,21 @@ def decide(session, pid, application_id, data, actor):
         raise HTTPException(404, "Application not found.")
     if row.status != "pending":
         raise HTTPException(409, "This application already has a decision.")
-    balance = sum(map(signed, entries_for(session, pid)))
+    entries = entries_for(session, pid)
+    balance = sum(map(signed, entries))
     if data.status == "approved":
         if not 0 < data.award_cents <= balance:
             raise HTTPException(422, "Enter an award greater than zero and no more than the current balance.")
-        session.add(BillingEntry(patient_id=pid, kind="assistance", description="Financial assistance award", posted_by=actor,
-                                 service_on=date.today(), posted_on=date.today(), amount_cents=data.award_cents,
-                                 reference=f"assistance-{row.id}"))
+        remaining = data.award_cents
+        charges, _ = open_charges(entries)
+        for cid, (charge, due) in charges.items():
+            applied = min(due, remaining)
+            session.add(BillingEntry(patient_id=pid, kind="assistance", description="Financial assistance award",
+                        posted_by=actor, service_on=charge.service_on, posted_on=date.today(), amount_cents=applied,
+                        target_charge_id=cid, reference=f"assistance-{row.id}-{cid}"))
+            remaining -= applied
+            if remaining == 0:
+                break
     elif data.award_cents:
         raise HTTPException(422, "A declined application cannot include an award.")
     row.status, row.award_cents = data.status, data.award_cents
