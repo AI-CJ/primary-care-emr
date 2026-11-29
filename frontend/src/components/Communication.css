@@ -1,0 +1,39 @@
+.practice-contacts { padding: 1rem 1.2rem; margin: 1rem 0; border: 1px solid #c4d4cb; border-radius: 12px; background: #f7faf5; color: #1a4539; }
+.practice-contacts header,.practice-contacts h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.practice-contacts header { justify-content: space-between; gap: .4rem 1rem; }
+.practice-contacts :is(h3,h4) { margin: .2rem 0; }
+.practice-contacts header small { color: #51645c; }
+.practice-contacts > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .9rem; margin-top: .8rem; }
+.practice-contacts a { display: block; width: fit-content; overflow-wrap: anywhere; color: #20584c; line-height: 1.7; text-underline-offset: .16em; }
+.practice-contacts a:focus-visible { outline: 3px solid #167289; outline-offset: 2px; }
+
+.comm-workspace { --comm-ink:var(--deep-sea,#195244); --comm-tint:var(--mist,#edf5ee); padding:clamp(.9rem,2.4vw,1.6rem); border:1px solid var(--border,#cad9ce); border-radius:12px; background:white; min-width:0; overflow-wrap:anywhere; }
+.comm-toolbar,.comm-actions,.message-history header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; }
+.comm-actions { justify-content:flex-start; gap:.5rem; }
+.comm-toolbar h3,.conversation h3 { margin:.25rem 0; }
+.comm-toolbar p,.conversation > p { margin:.25rem 0 .6rem; color:var(--text-muted,#405a51); }
+.comm-workspace button,.record-submit button,.record-control { min-height:44px; padding:.45rem .8rem; background:white; color:var(--comm-ink,#24564b); border:1px solid #9bada4; border-radius:.45rem; font:inherit; cursor:pointer; }
+.comm-actions button:first-child,.record-submit button[type=submit] { background:var(--comm-ink,#24564b); border-color:var(--comm-ink,#24564b); color:white; }
+.comm-workspace :focus-visible,.record-submit :focus-visible,.record-control:focus-visible { outline:3px solid #167289; outline-offset:2px; }
+.comm-list,.message-history { list-style:none; padding:0; }
+.comm-list li { border-top:1px solid var(--border,#cedbd2); }
+.comm-list button { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; width:100%; padding:.7rem .3rem; border:0; text-align:left; }
+.comm-list button:hover { background:var(--comm-tint); }
+.comm-list small,.message-history time { display:block; color:var(--text-muted,#445f53); margin:.2rem 0; font-size:.8rem; }
+.comm-status { font-size:.78rem; color:#285548; background:#e7f3eb; padding:.2rem .45rem; border-radius:4px; }
+.comm-status[data-waiting=true] { color:#71412a; background:#fbefdf; }
+.comm-back { margin:.8rem 0; }
+.message-history li { margin:.65rem 0; border-inline-start:3px solid #a2b2aa; padding:.65rem 1rem; background:#f7f8f7; }
+.message-history li[data-own=true] { margin-left:clamp(.4rem,3vw,2rem); border-color:var(--comm-ink); background:var(--comm-tint); }
+.message-history p { margin:.35rem 0 0; white-space:pre-wrap; }
+.correspondence-form fieldset,.record-submit fieldset { display:grid; gap:.65rem; min-width:0; padding:.8rem 0; border:0; }
+.correspondence-form legend,.record-submit legend { font-weight:650; }
+.correspondence-form label,.comm-filter,.record-submit label { display:grid; gap:.25rem; }
+.correspondence-form :is(input,textarea,select),.comm-filter select,.record-submit :is(input,select,textarea) { box-sizing:border-box; min-height:44px; max-width:100%; min-width:0; padding:.55rem; border:1px solid #889d91; border-radius:.4rem; background:white; color:#243e34; font:inherit; }
+.record-submit { margin-block: .65rem 1rem; padding: .85rem 1rem; background: #f4f8f3; border-inline-start: 3px solid #5c8874; border-radius: .3rem; }
+.record-submit h3,.record-submit p { margin:.2rem 0; }
+.record-submit input[type=file] { width:100%; overflow:hidden; }
+.record-controls { margin:.6rem 0; }
+.intake-row { border-top:1px solid var(--border,#d0d9d4); padding:.5rem 0; }
+.intake-row summary { min-height:44px; cursor:pointer; }
+.intake-row summary small { display:block; color:var(--text-muted,#4b6357); }

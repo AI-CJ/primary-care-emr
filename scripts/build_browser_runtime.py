@@ -126,7 +126,8 @@ def main() -> None:
         list(pool.map(download_package, resolved.items()))
     with ZipFile(OUTPUT / "backend.zip", "w", ZIP_DEFLATED) as archive:
         archive.writestr("backend/__init__.py", "")
-        archive.write(ROOT / "backend/data/seed-reference.json", "backend/data/seed-reference.json")
+        for name in ("seed-reference.json", "demo-therapy-summary.pdf"):
+            archive.write(ROOT / "backend/data" / name, "backend/data/" + name)
         for source in sorted((ROOT / "backend").glob("*.py")):
             if source.name not in {"__init__.py", "seed.py", "bootstrap_staff.py", "bootstrap_patient.py"}:
                 archive.write(source, f"backend/{source.name}")

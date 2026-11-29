@@ -866,3 +866,45 @@ class AssistanceMessage(Base):
     due_on: Mapped[date | None]
     sent_on: Mapped[date]
     reference: Mapped[str] = mapped_column(String(36))
+
+
+class PortalThread(Base):
+    __tablename__ = "portal_threads"
+    __table_args__ = (CheckConstraint("recipient IN ('office','provider','billing')", name="ck_thread_recipient"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    recipient: Mapped[str] = mapped_column(String(12))
+    subject: Mapped[str] = mapped_column(String(120))
+
+
+class PortalMessage(Base):
+    __tablename__ = "portal_messages"
+    __table_args__ = (UniqueConstraint("sender_id", "reference", name="uq_portal_message_reference"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("portal_threads.id"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    reference: Mapped[str] = mapped_column(String(36))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    body: Mapped[str] = mapped_column(String(4000))
+
+
+class SubmittedRecord(Base):
+    __tablename__ = "submitted_records"
+    __table_args__ = (UniqueConstraint("patient_id", "reference", name="uq_submitted_record_reference"),
+                      CheckConstraint("status IN ('received','filed','returned')", name="ck_submitted_record_status"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    submitted_by: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    submitted_on: Mapped[date]
+    reference: Mapped[str] = mapped_column(String(36))
+    title: Mapped[str] = mapped_column(String(160))
+    organization: Mapped[str] = mapped_column(String(160))
+    service_on: Mapped[date | None]
+    filename: Mapped[str] = mapped_column(String(185))
+    size: Mapped[int]
+    digest: Mapped[str] = mapped_column(String(64))
+    content: Mapped[bytes] = mapped_column(deferred=True)
+    status: Mapped[str] = mapped_column(String(10), index=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+    reviewed_on: Mapped[date | None]
+    review_note: Mapped[str | None] = mapped_column(String(500))

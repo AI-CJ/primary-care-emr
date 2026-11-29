@@ -11,7 +11,8 @@ const actions: { section: PortalSection; title: string; description: string; ico
   { section: 'visits', title: 'Appointments & visits', description: 'Review appointments and visit instructions', icon: 'calendar' },
   { section: 'results', title: 'Test results & referrals', description: 'See released results and referral information', icon: 'results' },
   { section: 'health', title: 'My health', description: 'Medications, conditions, allergies and vital signs', icon: 'health' },
-  { section: 'documents', title: 'Documents', description: 'Search records, reports and statements', icon: 'history' },
+  { section: 'messages', title: 'Messages', description: 'Write to your provider, office staff or billing', icon: 'messages' },
+  { section: 'documents', title: 'Documents', description: 'Find documents and submit outside records', icon: 'history' },
   { section: 'immunizations', title: 'Vaccinations', description: 'Review your recorded vaccines and dates', icon: 'audit' },
   { section: 'care', title: 'Care plan', description: 'Review your health goals and progress', icon: 'heart' },
   { section: 'billing', title: 'Billing', description: 'Balance, insurance, statements and financial assistance', icon: 'billing' },
@@ -92,7 +93,7 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
     {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={() => onNavigate('results')} />}
     </div>
     <div className="portal-directory"><h2 className="portal-home-heading">Your health at a glance</h2>
-    <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing'].includes(action.section)).map(action =>
+    <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing', 'messages'].includes(action.section)).map(action =>
       <button className="portal-task" type="button" key={action.section}
         aria-labelledby={taskId + action.section + "-title"} aria-describedby={taskId + action.section + "-description"}
         onClick={() => onNavigate(action.section)}>

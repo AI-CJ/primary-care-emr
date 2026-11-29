@@ -8,6 +8,7 @@ from collections import Counter
 
 from playwright.sync_api import expect, sync_playwright
 
+from scripts.check_workspace_navigation import verify_home_destinations
 from scripts.check_browser_emr import URL, TIMEOUT
 
 
@@ -423,7 +424,7 @@ def run():
         assert_solid_contrast(page.get_by_role("navigation", name="Patient portal sections")
                               .get_by_role("button", name="My health", exact=True))
         nav = page.get_by_role("navigation", name="Patient portal sections")
-        expect(nav.get_by_role("button")).to_have_count(8)
+        verify_home_destinations(nav)
         health = assert_exposed(page, "button", "My health")[0]
         assert "Medications, conditions" in ax_value(health, "description")
         keyboard_click(page, nav.get_by_role("button", name="Documents", exact=True))

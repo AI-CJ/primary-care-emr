@@ -1,0 +1,96 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
+import { useBillingRead as useRead, usePostingReference } from '../billingData'
+import PracticeContacts from './PracticeContacts'
+import './Communication.css'
+
+const teams = { office: 'Office staff', provider: 'Your provider', billing: 'Billing' }
+type Team = keyof typeof teams
+type Thread = { id: number; subject: string; patient: string; recipient: Team; awaiting_staff: boolean; updated_at: string }
+type Item = { id: number; author?: string; patient_sender: boolean; sent_at: string; body: string }
+const when = (value: string) => new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
+
+function Composer({base, thread, onSent, onCancel}: {base: string; thread?: Thread; onSent: (id: number) => void; onCancel?: () => void}) {
+  const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [error, setError] = useState('')
+  const running = useRef(false)
+  const reference = usePostingReference()
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (running.current) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const body = String(fields.get('body')).trim()
+    const data = thread ? {thread_id: thread.id, body} : {recipient: fields.get('recipient'), subject: String(fields.get('subject')).trim(), body}
+    running.current = true; setBusy(true); setError('')
+    try {
+      const response = await apiFetch(API_BASE_URL + base + (thread ? '/reply' : ''), {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...data, reference:reference(data)})})
+      if (!response.ok) throw new Error(await getApiErrorMessage(response))
+      const result = await response.json()
+      form.reset(); setDirty(false); onSent(result.id)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Message could not be sent.') }
+    finally { running.current = false; setBusy(false) }
+  }
+  return <form className="correspondence-form" data-unsaved={dirty || undefined} onChange={() => setDirty(true)} onSubmit={submit}>
+    <fieldset disabled={busy}><legend>{thread ? 'Reply to this conversation' : 'New message'}</legend>
+      {!thread && <><label>Send to<select name="recipient" required defaultValue=""><option value="" disabled>Choose a recipient</option>
+        {Object.entries(teams).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Subject<input name="subject" maxLength={120} required/></label></>}
+      <label>{thread ? 'Your reply' : 'Your message'}<textarea name="body" maxLength={4000} rows={4} required/></label>
+      <div className="comm-actions"><button>{thread ? 'Send reply' : 'Send message'}</button>
+        {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}</div>
+    </fieldset>{error && <p role="alert">{error}</p>}
+  </form>
+}
+
+function Conversation({base, thread, staff, revision, refresh}: {base: string; thread: Thread; staff: boolean; revision: number; refresh: () => void}) {
+  const {data, error} = useRead<Item[]>(base + '/thread?thread_id=' + thread.id, revision)
+  const team = thread.recipient === 'provider' && staff ? 'Provider' : teams[thread.recipient]
+  return <article className="conversation" aria-label="Open conversation"><h3>{thread.subject}</h3><p>{thread.patient} · {team}</p>
+    {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading conversation…</p>}
+    <ol className="message-history">{data?.map(item => <li key={item.id} data-own={item.patient_sender !== staff}>
+      <header><strong>{item.patient_sender ? thread.patient : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
+      <p>{item.body}</p></li>)}</ol>
+    {data && <Composer key={data.length} base={base} thread={thread} onSent={refresh}/>}
+  </article>
+}
+
+export default function MessageCenter({staff = false, admin = false, active = true}: {staff?: boolean; admin?: boolean; active?: boolean}) {
+  const base = staff ? '/staff/messages' : '/portal/messages'
+  const [revision, setRevision] = useState(0)
+  const {data, error} = useRead<Thread[]>(base, revision, active)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [compose, setCompose] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [notice, setNotice] = useState('')
+  const container = useRef<HTMLDivElement>(null)
+  const thread = data?.find(t => t.id === selected)
+  const rows = data?.filter(t => !filter || t.recipient === filter)
+  const refresh = () => setRevision(n => n + 1)
+  function open(id: number | null, writing = false) {
+    if (id === selected && writing === compose) return
+    if (container.current?.querySelector('form[data-unsaved="true"]') && !window.confirm('Discard this message draft?')) return
+    setSelected(id); setCompose(writing); setNotice('')
+  }
+  const inner = <div className="comm-workspace" ref={container}>
+    <div className="comm-toolbar"><div><h3>{staff ? 'Team inbox' : 'Your conversations'}</h3><p>{staff ? (admin ? 'Office and billing messages' : 'Messages to the provider') : 'Send a non-urgent question to the practice.'}</p></div>
+      <div className="comm-actions">{!staff && <button onClick={() => open(null,true)}>New message</button>}
+        <button onClick={refresh}>Refresh inbox</button></div></div>
+    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {setCompose(false);setSelected(id);setNotice('Message sent.');refresh()}}/> :
+      thread ? <><button className="comm-back" onClick={() => open(null)}>← Back to conversations</button>
+        <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {setNotice('Reply sent.');refresh()}}/></> :
+      <>{admin && <label className="comm-filter">Mailbox<select value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="">Office and billing</option><option value="office">Office staff</option><option value="billing">Billing</option></select></label>}
+      {!data && !error && <p role="status">Loading conversations…</p>}
+      {rows?.length === 0 && <p>No conversations in this inbox yet.</p>}
+      <ul className="comm-list">{rows?.map(t => <li key={t.id}><button onClick={() => open(t.id)}>
+        <span><strong>{t.subject}</strong><small>{staff ? t.patient + ' · ' : ''}{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small></span>
+        <span><b className="comm-status" data-waiting={t.awaiting_staff}>{t.awaiting_staff ? 'Awaiting staff reply' : 'Staff replied'}</b>
+        <small>{when(t.updated_at)}</small></span></button></li>)}</ul></>}
+  </div>
+  return staff ? <main className="search-page"><section className="search-panel"><h1>Patient messages</h1>{inner}</section></main> :
+    <>{inner}<PracticeContacts/></>
+}

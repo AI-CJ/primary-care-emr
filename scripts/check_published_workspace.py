@@ -15,6 +15,8 @@ from playwright.sync_api import expect, sync_playwright
 
 from scripts.check_browser_emr import URL as LOCAL_URL, TIMEOUT
 
+from scripts.check_patient_communications import verify_patient_communications
+
 PUBLIC_URL = "https://ai-cj.github.io/primary-care-emr/"
 
 
@@ -413,6 +415,7 @@ def verify_workspace(url, revision):
         nav.get_by_role("button", name="Vaccinations", exact=True).click()
         expect(page.get_by_role("region", name="My vaccination history")).to_contain_text("influenza virus vaccine", ignore_case=True)
         verify_billing(page, nav)
+        verify_patient_communications(page, nav)
         nav.get_by_role("button", name="Settings", exact=True).click()
         channel = page.get_by_label("Preferred contact method")
         expect(channel).to_have_value("portal")

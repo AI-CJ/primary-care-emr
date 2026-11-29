@@ -8,11 +8,11 @@ from playwright.sync_api import expect, sync_playwright
 if __package__:
     from .check_worklist_usability import exercise_worklist_usability
     from .check_screen_loading import exercise_screen_loading
-    from .check_workspace_navigation import exercise_workspace_navigation
+    from .check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations
 else:
     from check_worklist_usability import exercise_worklist_usability
     from check_screen_loading import exercise_screen_loading
-    from check_workspace_navigation import exercise_workspace_navigation
+    from check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations
 
 URL = "http://127.0.0.1:4174/primary-care-emr/"
 TIMEOUT = 120_000
@@ -404,7 +404,7 @@ def run():
         expect(page.get_by_role("heading", name="Your patient portal", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Your next appointment", exact=True)).to_be_visible()
         home_nav = page.get_by_role("navigation", name="Patient portal sections")
-        expect(home_nav.get_by_role("button")).to_have_count(8)
+        verify_home_destinations(home_nav)
         expect(page.locator(".portal-home .section-nav")).to_have_count(0)
         home_nav.get_by_role("button", name="My health", exact=True).click()
         expect(page.get_by_role("heading", name="My health summary")).to_be_visible()

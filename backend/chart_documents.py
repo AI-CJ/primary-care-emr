@@ -7,11 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.record_intake import STATUS as RECORD_STATUS
 from backend.billing import account_documents, entries_for
 from backend.vital_units import CM_PER_INCH, KG_PER_POUND, display_measurement
 from backend.models import (
     Allergy, Appointment, CareGoal, CareGoalProgress, FollowUpTask, Encounter, EncounterAddendum, FinancialDocument, ImagingReport,
-    Immunization, LabOrder, LabResult, LabVisit, Medication, OutsideRecord, Patient,
+    Immunization, LabOrder, LabResult, LabVisit, Medication, OutsideRecord, Patient, SubmittedRecord,
     PatientBackground, Problem, Referral, Vital,
 )
 from backend.patient_lifecycle import lock_active_patient
@@ -74,6 +75,10 @@ def list_documents(session: Session, patient_id: int, *, portal: bool, financial
             fields={label: str(value) for label, value in fields.items() if value is not None and value != ""}))
 
     practice = "Primary care"
+    for r in rows(SubmittedRecord):
+        add("Patient submissions", r.id, r.service_on or r.submitted_on, r.title, r.organization or "Patient supplied",
+            RECORD_STATUS[r.status], {"Submitted": r.submitted_on, "Record date": r.service_on, "File": r.filename,
+            "Size": f"{r.size:,} bytes", "Reviewed": r.reviewed_on, "Message from staff": r.review_note})
     for d in rows(OutsideRecord, *([OutsideRecord.shared_on <= date.today()] if portal else [])):
         add("Outside records", d.id, d.service_on, d.title, d.organization, "Shared" if d.shared_on else "Staff only",
             {"Document": d.kind, "Author": d.author, "Received": d.received_on, "Reason": d.reason, "Findings": d.findings, "Plan": d.plan})
