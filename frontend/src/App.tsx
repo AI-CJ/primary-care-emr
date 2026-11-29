@@ -51,6 +51,7 @@ const VitalList = lazy(() => import('./components/VitalList'))
 const loadPatientPortal = () => import('./components/PatientPortal')
 const PatientPortal = lazy(loadPatientPortal)
 const Billing = lazy(() => import('./components/Billing'))
+const RecordQueue = lazy(() => import('./components/RecordIntake'))
 const MessageCenter = lazy(() => import('./components/MessageCenter'))
 const BillingQueue = lazy(() => import('./components/BillingDesk'))
 const AuditReview = lazy(() => import('./components/AuditReview'))
@@ -311,6 +312,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         : appointmentId !== null ? 'appointments'
         : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
+        : destination === 'records' ? 'documents'
         : destination === 'billing' ? 'billing'
         : 'summary')
       setShowPortalPreview(false)
@@ -554,6 +556,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} chartError={error}
     onOpenVisit={(patientId, appointmentId) => void openPatient(patientId, appointmentId)} />
 
+  if (destination === 'records') return <RecordQueue onOpen={id => void openPatient(id)} chartError={error}/>
   if (destination === 'messages') return <MessageCenter staff admin={isAdmin}/>
 
   if (destination === 'requests') {

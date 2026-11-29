@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import { formatPortalDate } from '../portalAppointments'
+import { RecordUpload, RecordActions } from './RecordIntake'
 import { localDate } from '../date'
 
 type DocumentRow = { kind: string; id: number; title: string; source: string; status: string; day: string | null; fields: Record<string, string> }
@@ -61,6 +62,8 @@ export default function Documents({ patientId, staff = false, isAdmin = false, a
   return <section className="document-library overview-card" aria-labelledby={heading}>
     <header className="overview-card-header"><h2 id={heading}>{staff ? 'Chart documents' : 'My documents'}</h2>
       {staff && isAdmin && !archived && <button type="button" className="secondary-action-button" onClick={() => setAdding(!adding)}>{adding ? 'Close form' : 'Add financial document'}</button>}</header>
+    {!patientId && !staff && <RecordUpload onSaved={() => {setSearch('');setKind('Patient submissions');setLimit(20);
+      setMessage('Record submitted for review.');setRevision(n => n + 1)}}/>}
     {adding && <form className="document-form" onSubmit={addStatement}>
       <label className="form-field">Document title<input name="title" required maxLength={160} /></label>
       <label className="form-field">Issue date<input name="issued" type="date" required defaultValue={localDate()} max={localDate()} /></label>
@@ -80,6 +83,9 @@ export default function Documents({ patientId, staff = false, isAdmin = false, a
         <details><summary><span><strong>{row.title}</strong><small>{row.kind} · {row.source} · {row.status}</small></span>
           <time dateTime={row.day ?? undefined}>{row.day ? formatPortalDate(row.day) : 'Date not recorded'}</time></summary>
           <dl>{Object.entries(row.fields).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          {row.kind === 'Patient submissions' && <RecordActions patientId={patientId} id={row.id}
+            review={staff && !archived && row.status === 'Awaiting review'}
+            onReviewed={() => {setMessage('Review saved.');setRevision(n => n + 1)}}/>}
           {staff && !archived && (row.kind === 'Outside records' || (isAdmin && row.kind === 'Financial')) &&
             <button type="button" disabled={busy || loading} className="secondary-action-button" onClick={() => void save(
               base + '/' + (row.kind === 'Financial' ? 'financial' : 'outside') + '/' + row.id + '/sharing',

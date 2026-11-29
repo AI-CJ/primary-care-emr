@@ -12,7 +12,7 @@ const actions: { section: PortalSection; title: string; description: string; ico
   { section: 'results', title: 'Test results & referrals', description: 'See released results and referral information', icon: 'results' },
   { section: 'health', title: 'My health', description: 'Medications, conditions, allergies and vital signs', icon: 'health' },
   { section: 'messages', title: 'Messages', description: 'Write to your provider, office staff or billing', icon: 'messages' },
-  { section: 'documents', title: 'Documents', description: 'Search records, reports and statements', icon: 'history' },
+  { section: 'documents', title: 'Documents', description: 'Find documents and submit outside records', icon: 'history' },
   { section: 'immunizations', title: 'Vaccinations', description: 'Review your recorded vaccines and dates', icon: 'audit' },
   { section: 'care', title: 'Care plan', description: 'Review your health goals and progress', icon: 'heart' },
   { section: 'billing', title: 'Billing', description: 'Balance, insurance, statements and financial assistance', icon: 'billing' },
