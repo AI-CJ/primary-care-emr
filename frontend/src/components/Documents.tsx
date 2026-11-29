@@ -5,9 +5,9 @@ import { RecordUpload, RecordActions } from './RecordIntake'
 import { localDate } from '../date'
 
 type DocumentRow = { kind: string; id: number; title: string; source: string; status: string; day: string | null; fields: Record<string, string> }
-type Props = { patientId?: number; staff?: boolean; isAdmin?: boolean; archived?: boolean }
+type Props = { active?: boolean; patientId?: number; staff?: boolean; isAdmin?: boolean; archived?: boolean }
 
-export default function Documents({ patientId, staff = false, isAdmin = false, archived = false }: Props) {
+export default function Documents({ active = true, patientId, staff = false, isAdmin = false, archived = false }: Props) {
   const heading = useId()
   const [rows, setRows] = useState<DocumentRow[]>([])
   const [revision, setRevision] = useState(0)
@@ -23,6 +23,7 @@ export default function Documents({ patientId, staff = false, isAdmin = false, a
   const base = '/patients/' + patientId + '/documents'
   const path = staff ? base : patientId ? '/patients/' + patientId + '/portal-preview/documents' : '/portal/documents'
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController()
     async function read() {
       setLoading(true); setLoadError('')
@@ -37,7 +38,7 @@ export default function Documents({ patientId, staff = false, isAdmin = false, a
     }
     void read()
     return () => controller.abort()
-  }, [path, revision])
+  }, [path, revision, active])
   async function save(url: string, method: string, payload: object, notice: string) {
     setBusy(true); setError(''); setMessage('')
     try {
