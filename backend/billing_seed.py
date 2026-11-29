@@ -1,65 +1,149 @@
-"""Post sample patient accounts against dated, signed visits in the fictional practice."""
+"""Build fictional patient accounts from intake and the practice's signed encounters."""
 from collections import defaultdict
 from datetime import timedelta
 
 from sqlalchemy import insert, select
 
-from backend.models import AssistanceApplication, BillingEntry, Encounter, FinancialDocument, InsuranceCoverage, Patient
+from backend.billing import money
+from backend.models import (
+    Appointment, AssistanceApplication, BillingEntry, Encounter, FinancialDocument,
+    InsuranceCoverage, Patient, UserAccount,
+)
+
+
+DAY = timedelta(days=1)
+PLANS = ("Piedmont Choice", "Blue Ridge Health Plan", "Catawba Community Health", "Foothills Preferred")
+
+
+def register(session, patient, day, payer, has_visits):
+    if payer:
+        member = f"DEMO-{patient.id:07d}"
+        session.add(InsuranceCoverage(patient_id=patient.id, payer=payer, member_id=member,
+                    group_number=f"DEMO-PC-{patient.id % 12 + 1:02d}", relationship="self",
+                    subscriber=f"{patient.first_name} {patient.last_name}", effective_on=day, revision=1))
+        arrangement = f"Primary plan on file: {payer}. Member ID: {member}."
+    else:
+        arrangement = "Self-pay selected at registration. The practice applies its self-pay discount to office visits."
+    body = f"Billing account opened on {day}. {arrangement}"
+    if not has_visits:
+        body += " Intake is complete. No services have been billed by this practice as of this registration."
+    session.add(FinancialDocument(patient_id=patient.id, issued_on=day, shared_on=day,
+                                  title="Billing account registration", body=body))
+
+
+def visit_amounts(patient_id, reason, sequence, payer):
+    """Illustrative fee schedule and benefits, in cents."""
+    if reason == "Establish care":
+        charge, allowed = 22400, 15350
+    elif reason == "Preventive care review":
+        charge, allowed = 19500, 13775
+    elif "evaluation" in reason.lower():
+        charge, allowed = 17800, 11950
+    else:
+        charge, allowed = 14500, 10500
+    if not payer:
+        discounted = charge * 60 // 100
+        return charge, discounted, discounted
+    if reason == "Preventive care review":
+        share = 0
+    elif patient_id == 1:
+        share = 5500
+    elif (patient_id + sequence) % 5 == 0:
+        share = allowed // 4  # A plan with coinsurance on this visit.
+    else:
+        share = (1500, 2000, 2500, 3000, 3500)[patient_id % 5]
+    return charge, allowed, share
+
+
+def seed_visit(session, entries, patient_id, visit, sequence, latest, payer, reviewer, as_of):
+    encounter_id, service_date, reason, signed_at = visit
+    ready = max(service_date, signed_at.date())
+    adjudicated = ready + (5 + (patient_id + sequence) % 10) * DAY if payer else ready
+    charge, allowed, share = visit_amounts(patient_id, reason, sequence, payer)
+
+    if adjudicated > as_of:
+        session.add(FinancialDocument(patient_id=patient_id, issued_on=ready, shared_on=ready,
+                    title="Insurance review in progress",
+                    body=f"{payer} is reviewing the {service_date} visit for {reason}. "
+                         "The patient portion has not been determined. No payment is requested for this visit yet."))
+        return
+
+    def post(kind, amount, description, day, suffix=""):
+        if amount > 0 and day <= as_of:
+            entries.append(dict(patient_id=patient_id, service_on=service_date, posted_on=day,
+                                kind=kind, reference=f"demo-visit-{encounter_id}-{kind}{suffix}",
+                                description=description[:200], amount_cents=amount))
+
+    # A charge and its payer settlement enter the patient ledger together.
+    post("charge", charge, f"Office visit · {reason}", adjudicated)
+    post("adjustment", charge - allowed, "Contracted rate adjustment" if payer else "Self-pay discount", adjudicated)
+    if payer:
+        post("insurance", allowed - share, f"Health plan payment · {payer}", adjudicated)
+        session.add(FinancialDocument(patient_id=patient_id, issued_on=adjudicated, shared_on=adjudicated,
+                    title=f"Insurance benefit summary · {service_date}",
+                    body=f"{payer} · Reference DEMO-{patient_id}-{encounter_id}\nService: {reason} on {service_date}.\n"
+                         f"Billed: {money(charge)}. Allowed: {money(allowed)}. Plan paid: {money(allowed - share)}.\n"
+                         f"Patient portion before payments or assistance: {money(share)}."))
+    if not share:
+        return
+
+    if patient_id == 1 and latest:
+        post("payment", 2000, f"Visit-day payment · {reason}", service_date)
+        return
+
+    # The most recent visit can retain a balance, a partial payment, or an assistance decision.
+    if latest and patient_id % 13 == 0 and (as_of - adjudicated).days >= 15:
+        submitted = adjudicated + 6 * DAY
+        status = ("pending", "approved", "declined")[(patient_id // 13) % 3]
+        decision_day = submitted + 7 * DAY if status != "pending" else None
+        award = share - share // 3 if status == "approved" else 0
+        note = {"approved": "Partial assistance applied to this office visit.",
+                "declined": "The submitted household income exceeds the practice assistance threshold."}.get(status)
+        session.add(AssistanceApplication(patient_id=patient_id, household_size=1 + patient_id % 4,
+                    annual_income=61000 if status == "declined" else 20500 + patient_id % 9000,
+                    note="I would like help with the remaining office visit charges.",
+                    submitted_on=submitted if decision_day else max(submitted, as_of - (patient_id % 6) * DAY),
+                    status=status, decided_on=decision_day, reviewed_by=reviewer if decision_day else None,
+                    decision_note=note, award_cents=award))
+        if status == "pending":
+            session.add(FinancialDocument(patient_id=patient_id, issued_on=as_of, title="Assistance review worksheet",
+                        body=f"Staff review pending for the {service_date} visit. Reconcile the balance with the submitted application before a decision.",
+                        shared_on=None))
+        if award:
+            post("assistance", award, f"Assistance credit · {reason}", decision_day)
+        return
+
+    first_payment = adjudicated + (2 + (patient_id + sequence) % 12) * DAY
+    if latest and patient_id % 6 == 0:
+        return
+    if (patient_id + sequence) % 4 == 0:
+        installment = share // 2
+        post("payment", installment, f"First installment · {reason}", first_payment, "-1")
+        if not (latest and patient_id % 2 == 0):
+            post("payment", share - installment, f"Final installment · {reason}", first_payment + 21 * DAY, "-2")
+    else:
+        post("payment", share, f"Office visit payment · {reason}", first_payment)
 
 
 def seed_patient_accounts(session, as_of):
-    # Include a representative statement from each year of direct care, through the latest billable visit.
-    visits = session.execute(
-        select(Encounter.patient_id, Encounter.visit_date, Encounter.reason_for_visit)
-        .where(Encounter.finalized_at.is_not(None), Encounter.visit_date <= as_of - timedelta(days=3))
-        .order_by(Encounter.patient_id, Encounter.visit_date.desc(), Encounter.id.desc())
+    visits = defaultdict(list)
+    rows = session.execute(
+        select(Encounter.patient_id, Encounter.id, Encounter.visit_date, Encounter.reason_for_visit, Encounter.finalized_at)
+        .outerjoin(Appointment, Appointment.id == Encounter.appointment_id)
+        .where(Encounter.finalized_at.is_not(None), Encounter.visit_date <= as_of,
+               (Encounter.appointment_id.is_(None) | (Appointment.status == "completed")))
+        .order_by(Encounter.patient_id, Encounter.visit_date, Encounter.id)
     )
-    by_patient = defaultdict(dict)
-    for patient_id, visit_date, service in visits:
-        by_patient[patient_id].setdefault(visit_date.year, (visit_date, service))
-
-    seeded_application = False
+    for patient_id, encounter_id, day, reason, signed_at in rows:
+        if signed_at.date() <= as_of:
+            visits[patient_id].append((encounter_id, day, reason, signed_at))
+    reviewer = session.scalar(select(UserAccount.id).where(UserAccount.staff_role == "admin").order_by(UserAccount.id))
     entries = []
-    for patient_id, years in by_patient.items():
-        copay = (15, 20, 25, 30)[patient_id % 4]
-        patient = session.get(Patient, patient_id)
-        covered = patient_id % 7 != 0
-        latest, _ = next(iter(years.values()))
-        if covered:
-            session.add(InsuranceCoverage(
-                patient_id=patient_id, payer="Blue Ridge Health Plan" if patient_id % 2 else "Piedmont Choice",
-                member_id=f"DEMO-{patient_id:07d}", group_number="DEMO-PC", relationship="self",
-                subscriber=f"{patient.first_name} {patient.last_name}",
-                effective_on=min(day for day, _ in years.values()), revision=1,
-            ))
-        for service_date, reason in years.values():
-            posting_date = service_date + timedelta(days=2)
-            if service_date == latest and patient_id % 5 == 0:
-                session.add(FinancialDocument(
-                    patient_id=patient_id, issued_on=posting_date, title="Office visit statement",
-                    body=f"Service date {service_date}. Visit copay ${copay}.00. Pending account review.",
-                    shared_on=None,
-                ))
-                continue
-            patient_share = copay + (35 if patient_id == 1 and service_date == latest else 0)
-            charge = 145 if covered else patient_share
-            transactions = [("charge", f"Office visit · {reason}", charge)]
-            if covered:
-                transactions.extend([("adjustment", "Contracted rate adjustment", 40),
-                                     ("insurance", "Health plan payment", charge - 40 - patient_share)])
-            paid = service_date < latest or patient_id % 3 != 0
-            if paid:
-                transactions.append(("payment", f"Office visit payment · {reason}", copay))
-            for kind, description, amount in transactions:
-                entries.append(dict(patient_id=patient_id, service_on=service_date, posted_on=posting_date,
-                                    kind=kind, reference=f"seed-{service_date}-{kind}",
-                                    description=description[:200], amount_cents=amount * 100))
-            if service_date == latest and not seeded_application and patient_id > 3 and not paid:
-                session.add(AssistanceApplication(
-                    patient_id=patient_id, household_size=2, annual_income=27000, submitted_on=as_of,
-                    note="My work hours changed. I would like help with my visit balance.",
-                    status="pending", award_cents=0,
-                ))
-                seeded_application = True
+    for patient in session.scalars(select(Patient).order_by(Patient.id)):
+        history = visits[patient.id]
+        payer = PLANS[patient.id % len(PLANS)] if patient.id % 7 else None
+        register(session, patient, history[0][1] if history else as_of, payer, bool(history))
+        for sequence, visit in enumerate(history):
+            seed_visit(session, entries, patient.id, visit, sequence, sequence == len(history) - 1, payer, reviewer, as_of)
     if entries:
         session.execute(insert(BillingEntry), entries)

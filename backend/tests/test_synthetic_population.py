@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.icd10_catalog import CATALOG_PATH, lookup_code
 from backend.models import (
-    Base, BillingEntry, Patient, Problem, Medication, MedicationIndication,
+    Base, AssistanceApplication, BillingEntry, FinancialDocument, InsuranceCoverage, Patient, Problem, Medication, MedicationIndication,
     Appointment, AppointmentChangeRequest, AppointmentStatusChange, Encounter, EncounterProblem,
     Vital, CareGoal, FollowUpTask, EncounterMedication, EncounterVital, OutsideRecord, Referral, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
 )
@@ -63,6 +63,32 @@ class SyntheticPopulationTests(TestCase):
             for patient_id, history in years.items():
                 for year in history - {max(history)}:
                     self.assertEqual(totals[patient_id, year], 0)
+
+    def test_every_chart_has_an_account_and_each_signed_visit_is_accounted_for(self):
+        with Session(self.engine) as session:
+            patients = set(session.scalars(select(Patient.id)))
+            documents = session.scalars(select(FinancialDocument)).all()
+            registrations = [row for row in documents if row.title == "Billing account registration"]
+            self.assertEqual(len(registrations), len(patients))
+            self.assertEqual({row.patient_id for row in registrations}, patients)
+            self.assertTrue(all(row.shared_on == row.issued_on <= AS_OF for row in registrations))
+            visits = set(session.execute(select(Encounter.patient_id, Encounter.visit_date)
+                         .where(Encounter.finalized_at.is_not(None))).all())
+            charges = session.scalars(select(BillingEntry).where(BillingEntry.kind == "charge")).all()
+            billed = {(row.patient_id, row.service_on) for row in charges}
+            pending = {(row.patient_id, row.issued_on) for row in documents if row.title == "Insurance review in progress"}
+            self.assertEqual(visits, billed | pending)
+            self.assertFalse(billed & pending)
+            self.assertTrue(patients - {pid for pid, _ in visits})
+            self.assertEqual(len(charges), len(billed))
+            covered = set(session.scalars(select(InsuranceCoverage.patient_id)))
+            plan_payments = set(session.scalars(select(BillingEntry.patient_id).where(BillingEntry.kind == "insurance")))
+            self.assertTrue(plan_payments <= covered < patients)
+            applications = session.scalars(select(AssistanceApplication)).all()
+            self.assertEqual({a.status for a in applications}, {"pending", "approved", "declined"})
+            awards = dict(session.execute(select(BillingEntry.patient_id, BillingEntry.amount_cents)
+                          .where(BillingEntry.kind == "assistance")).all())
+            self.assertEqual(awards, {a.patient_id: a.award_cents for a in applications if a.status == "approved"})
 
     def test_pending_change_requests_match_distinct_upcoming_bookings(self):
         with Session(self.engine) as session:
