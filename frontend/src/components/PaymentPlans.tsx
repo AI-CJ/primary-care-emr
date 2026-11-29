@@ -42,7 +42,7 @@ export function Allocate({charges, plans, base, save, busy}: {charges: Charge[];
   }}><fieldset disabled={busy}><label>Open charge<select value={id} required onChange={e => { setId(e.target.value); setKind('payment') }}>
     <option value="">Choose a charge</option>{charges.map(c => <option key={c.id} value={c.id}>
       #{c.id} · {c.description} · {formatPortalDate(c.service_on)} · {money(c.due_cents)}</option>)}</select></label>
-    {charge && <><label>Action<select value={kind} onChange={e => setKind(e.target.value)}>
+    {charge && <><label>Payment or plan action<select aria-label="Payment or plan action" value={kind} onChange={e => setKind(e.target.value)}>
       <option value="payment">Patient payment</option><option value="insurance">Payer payment</option>
       {!hasPlan && <option value="plan">Set up monthly installments</option>}</select></label>
       {kind === 'plan' ? <><label>Number of installments<input type="number" name="months" defaultValue="2" min="2" max={Math.min(24,charge.due_cents)} required/></label>

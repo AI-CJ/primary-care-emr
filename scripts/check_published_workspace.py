@@ -108,7 +108,7 @@ def verify_installments(page, account):
     selector = account.get_by_label("Open charge")
     cid = selector.locator("option").filter(has_text=CASE_REASON).get_attribute("value")
     selector.select_option(cid)
-    account.get_by_label("Action", exact=True).select_option("plan")
+    account.get_by_role("combobox", name="Payment or plan action", exact=True).select_option("plan")
     account.get_by_role("button", name="Create installment plan").click()
     plans = account.get_by_role("region", name="Installment plans")
     expect(plans.locator("summary")).to_contain_text("$40.00 remaining")
