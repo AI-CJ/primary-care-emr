@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import { CareIllustration } from './BrandArtwork'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
@@ -18,6 +18,8 @@ import Immunizations from './Immunizations'
 import PortalCommunicationPreferences from './PortalCommunicationPreferences'
 import PortalAppointmentChangeRequests from './PortalAppointmentChangeRequests'
 import './PatientPortalPreview.css'
+
+const Billing = lazy(() => import('./Billing'))
 
 export default function PatientPortal({ section, onNavigate }: {
   section: PortalSection
@@ -75,6 +77,7 @@ export default function PatientPortal({ section, onNavigate }: {
           <PortalReferrals />
           <ImagingHistory />
         </div>}
+        {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing /></div>}
         {section === 'documents' && <Documents />}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">

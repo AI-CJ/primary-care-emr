@@ -1,6 +1,6 @@
 import type { SectionOption } from './components/SectionNavigation'
 
-export type PortalSection = 'home' | 'documents' | 'health' | 'immunizations' | 'visits' | 'results' | 'care' | 'preferences'
+export type PortalSection = 'home' | 'billing' | 'documents' | 'health' | 'immunizations' | 'visits' | 'results' | 'care' | 'preferences'
 
 export const portalSections: SectionOption<PortalSection>[] = [
   { id: 'home', label: 'Home' },
@@ -10,6 +10,7 @@ export const portalSections: SectionOption<PortalSection>[] = [
   { id: 'visits', label: 'Appointments & visits' },
   { id: 'results', label: 'Test results & referrals' },
   { id: 'care', label: 'Care plan' },
+  { id: 'billing', label: 'Billing' },
   { id: 'preferences', label: 'Settings' },
 ]
 
@@ -21,5 +22,6 @@ export const portalSectionDescriptions: Record<PortalSection, string> = {
   visits: 'Review scheduled appointments, visit summaries and appointment change requests.',
   results: 'Find test results shared by the clinic, lab requests and specialist referrals.',
   care: 'Follow your care goals and progress.',
+  billing: 'Review your balance, manage insurance and get help with visit costs.',
   preferences: 'Choose how you prefer to receive clinic updates.',
 }

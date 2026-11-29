@@ -14,6 +14,7 @@ const actions: { section: PortalSection; title: string; description: string; ico
   { section: 'documents', title: 'Documents', description: 'Search records, reports and statements', icon: 'history' },
   { section: 'immunizations', title: 'Vaccinations', description: 'Review your recorded vaccines and dates', icon: 'audit' },
   { section: 'care', title: 'Care plan', description: 'Review your health goals and progress', icon: 'heart' },
+  { section: 'billing', title: 'Billing', description: 'Balance, insurance, statements and financial assistance', icon: 'billing' },
   { section: 'preferences', title: 'Settings', description: 'Choose how you receive clinic updates', icon: 'settings' },
 ]
 
@@ -88,7 +89,7 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
     {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={() => onNavigate('results')} />}
     </div>
     <div className="portal-directory"><h2 className="portal-home-heading">Your health at a glance</h2>
-    <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || action.section !== 'preferences').map(action =>
+    <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing'].includes(action.section)).map(action =>
       <button className="portal-task" type="button" key={action.section}
         aria-labelledby={taskId + action.section + "-title"} aria-describedby={taskId + action.section + "-description"}
         onClick={() => onNavigate(action.section)}>

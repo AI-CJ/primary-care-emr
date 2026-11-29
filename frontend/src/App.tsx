@@ -50,6 +50,8 @@ const ProblemList = lazy(() => import('./components/ProblemList'))
 const VitalList = lazy(() => import('./components/VitalList'))
 const loadPatientPortal = () => import('./components/PatientPortal')
 const PatientPortal = lazy(loadPatientPortal)
+const Billing = lazy(() => import('./components/Billing'))
+const BillingQueue = lazy(() => import('./components/Billing').then(module => ({ default: module.BillingQueue })))
 const AuditReview = lazy(() => import('./components/AuditReview'))
 const OutsideRecords = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.OutsideRecords })))
 const Documents = lazy(() => import('./components/Documents'))
@@ -96,11 +98,12 @@ function patientPronouns(
 }
 
 
-type ChartSection = 'documents' | 'summary' | 'health' | 'immunizations' | 'appointments' | 'notes' | 'orders' | 'care'
+type ChartSection = 'billing' | 'documents' | 'summary' | 'health' | 'immunizations' | 'appointments' | 'notes' | 'orders' | 'care'
 const chartSections: SectionOption<ChartSection>[] = [
   { id: 'summary', label: 'Summary' },
   { id: 'health', label: 'Health record' },
   { id: 'documents', label: 'Documents' },
+  { id: 'billing', label: 'Billing' },
   { id: 'immunizations', label: 'Immunizations' },
   { id: 'appointments', label: 'Appointments' },
   { id: 'notes', label: 'Visit notes' },
@@ -307,6 +310,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         : appointmentId !== null ? 'appointments'
         : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
+        : destination === 'billing' ? 'billing'
         : 'summary')
       setShowPortalPreview(false)
       setAppointmentToReview(appointmentId)
@@ -474,7 +478,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             patientId={selectedPatient.id} onReview={() => selectChartSection('health')} />
           </aside>
           <div className="chart-activity">
-          <SectionNavigation label="Patient chart sections" options={chartSections}
+          <SectionNavigation label="Patient chart sections" options={isAdmin ? chartSections : chartSections.filter(option => option.id !== 'billing')}
             current={chartSection} onChange={selectChartSection} />
 
           <div className="chart-section-heading">
@@ -490,6 +494,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
                   setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
                 }} />
             </>}
+            {isAdmin && chartSection === 'billing' && <Billing patientId={selectedPatient.id} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'documents' && <Documents patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
@@ -649,6 +654,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
 
+  if (destination === 'billing' && isAdmin) return <BillingQueue onOpen={id => void openPatient(id)} chartError={error} />
   if (destination === 'audit' && isAdmin) return <AuditReview />
 
   return (

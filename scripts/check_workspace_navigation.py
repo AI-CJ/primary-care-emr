@@ -16,7 +16,7 @@ def exercise_workspace_navigation(page):
     return_home("Your patient portal")
     portal_nav = page.get_by_role("navigation", name="Patient portal sections")
     sections = [item.inner_text() for item in portal_nav.locator("button strong").all()]
-    assert len(sections) == 7, sections
+    assert len(sections) == 8, sections
     for label in sections:
         portal_nav.get_by_role("button", name=label, exact=True).click()
         if label == "Settings":

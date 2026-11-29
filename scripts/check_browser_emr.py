@@ -402,7 +402,7 @@ def run():
         expect(page.get_by_role("heading", name="Your patient portal", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Your next appointment", exact=True)).to_be_visible()
         home_nav = page.get_by_role("navigation", name="Patient portal sections")
-        expect(home_nav.get_by_role("button")).to_have_count(7)
+        expect(home_nav.get_by_role("button")).to_have_count(8)
         expect(page.locator(".portal-home .section-nav")).to_have_count(0)
         home_nav.get_by_role("button", name="My health", exact=True).click()
         expect(page.get_by_role("heading", name="My health summary")).to_be_visible()
