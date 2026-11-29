@@ -186,7 +186,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
   const confirmNavigation = useCallback(() => {
-    const forms = workspaceRef.current?.querySelectorAll<HTMLFormElement>('form:not(.search-form)')
+    const forms = workspaceRef.current?.querySelectorAll<HTMLFormElement>('form:not(.search-form):not([data-view-filter])')
     if (forms && Array.from(forms).some((form) => dirtyForms.current.has(form) && form.getClientRects().length > 0)) {
       return window.confirm('Leave this screen? Unsaved form changes will be discarded.')
     }
@@ -783,7 +783,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         onChangeCapture={(event) => {
           if (event.target instanceof HTMLElement) {
             const form = event.target.closest('form')
-            if (form && !form.classList.contains('search-form')) dirtyForms.current.add(form)
+            if (form && !form.matches('.search-form, [data-view-filter]')) dirtyForms.current.add(form)
           }
         }}>
         <ScreenBoundary

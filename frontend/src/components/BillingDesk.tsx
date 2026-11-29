@@ -24,7 +24,7 @@ function Accounts({ revision, onOpen }: { revision: number; onOpen: (id: number)
     setPage(1)
   }
   return <section className="billing-panel" aria-label="Patient accounts worklist"><h2>Patient accounts</h2>
-    <form className="bill-desk-filters" onSubmit={apply}>
+    <form data-view-filter className="bill-desk-filters" onSubmit={apply}>
       <label>Patient name or chart number<input name="search" type="search" maxLength={120} /></label>
       <label>Balance filter<select name="show" defaultValue="owed"><option value="owed">Amount owed</option>
         <option value="all">All accounts</option><option value="credit">Account credit</option>
@@ -58,7 +58,7 @@ function Reconciliation({ revision }: { revision: number }) {
   const [period, setPeriod] = useState({start: today.slice(0, 8) + '01', end: today})
   const {data, error} = useBillingRead<Report>('/admin/billing/reconciliation?' + new URLSearchParams(period), revision)
   return <section className="billing-panel" aria-label="Billing reconciliation"><h2>Posting reconciliation</h2>
-    <form className="bill-desk-filters" onSubmit={event => {
+    <form data-view-filter className="bill-desk-filters" onSubmit={event => {
       event.preventDefault()
       const form = new FormData(event.currentTarget)
       setPeriod({start: String(form.get('start')), end: String(form.get('end'))})
