@@ -90,6 +90,21 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
     { label: 'Morning', count: entries.filter(({ appointment }) => appointment.start_time < '12:00').length },
     { label: 'Afternoon', count: entries.filter(({ appointment }) => appointment.start_time >= '12:00').length },
   ]
+  const workQueues = (
+    <section className="queue-section" aria-labelledby="work-queues-title">
+    <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
+    {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
+    <div className="dashboard-queue-grid">
+      {visibleQueues.map(id => {
+        const queue = queues[id]
+        return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
+          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
+          <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
+          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
+        </button>
+      })}
+    </div></section>
+  )
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
@@ -97,6 +112,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
       <button type="button" className="secondary-action-button" onClick={refresh}>Refresh dashboard</button>
     </header>
     <div className="dashboard-columns">
+    {isAdmin && workQueues}
     <section className="dashboard-schedule" aria-labelledby="dashboard-schedule-title">
       <div><p className="dashboard-kicker"><WorkspaceIcon name="calendar" size={17} /> {formatPortalDate(day)}</p><h2 id="dashboard-schedule-title">Today's schedule</h2>
         {schedule.status === 'loading' && <p role="status">Loading schedule…</p>}
@@ -136,19 +152,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
         </table> : <p>{periodFilter ? 'No matching appointments for this part of the day.' : arrivalFilter === 'all' ? 'No appointments scheduled today.' : 'No patients are currently checked in.'}</p>}
       </div>}
     </section>
-    <section className="queue-section" aria-labelledby="work-queues-title">
-    <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
-    {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
-    <div className="dashboard-queue-grid">
-      {visibleQueues.map(id => {
-        const queue = queues[id]
-        return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
-          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
-          <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
-          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
-        </button>
-      })}
-    </div></section>
+    {!isAdmin && workQueues}
     </div>
   </main>
 }

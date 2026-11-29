@@ -158,7 +158,7 @@
 /* Administrative staff start with work that needs handoff, then the arrivals register. */
 @media(min-width:1050px) {
   .role-admin .dashboard-columns { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; }
-  .role-admin .queue-section { order: -1; border: 0; padding: 0; background: transparent; }
+  .role-admin .queue-section { border: 0; padding: 0; background: transparent; }
   .role-admin .queue-section .dashboard-section-title { font-size: 1rem; }
   .role-admin .dashboard-queue-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; border: 1px solid #cec2d3; background: #dcd2df; border-radius: 9px; overflow: hidden; }
   .role-admin .dashboard-queue { background: #fbf9fc; padding: .7rem .85rem; align-content: center; }

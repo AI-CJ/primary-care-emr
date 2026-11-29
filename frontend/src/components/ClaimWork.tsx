@@ -66,8 +66,8 @@ function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) 
   </div>
 }
 
-export default function ClaimWork({ data, error, initialFilter, refresh }: {
-  data: Visit[] | null; error: string; initialFilter: string; refresh: () => void
+export default function ClaimWork({ data, error, initialFilter, refresh, onOpenAccount }: {
+  data: Visit[] | null; error: string; initialFilter: string; refresh: () => void; onOpenAccount: (id: number) => void
 }) {
   const [filter, setFilter] = useState(initialFilter)
   const [search, setSearch] = useState('')
@@ -91,7 +91,8 @@ export default function ClaimWork({ data, error, initialFilter, refresh }: {
       <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
         <span><strong>{v.patient}</strong><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
         <span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></button>
-      {open === v.id && <ClaimDetail key={v.history.length} visit={v} refresh={refresh} />}</li>)}</ul>
+      {open === v.id && <><ClaimDetail key={v.history.length} visit={v} refresh={refresh} />
+        <button className="claim-account-link" onClick={() => onOpenAccount(v.patient_id)}>Open billing account for {v.patient}</button></>}</li>)}</ul>
     {rows.length > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => setPage(current - 1)}>Previous</button>
       <span>Page {current + 1} of {Math.ceil(rows.length / 8)}</span><button disabled={(current + 1) * 8 >= rows.length}
         onClick={() => setPage(current + 1)}>Next</button></nav>}

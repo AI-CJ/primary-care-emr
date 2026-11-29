@@ -125,7 +125,7 @@ export default function BillingDesk({ onOpen, chartError }: { onOpen: (id: numbe
       <button aria-pressed={view === 'claims'} onClick={() => {setClaimFilter(''); setView('claims')}}>Encounter claims</button>
       <button aria-pressed={view === 'installments'} onClick={() => setView('installments')}>Installments</button></div>
     {chartError && <p role="alert">{chartError}</p>}
-    {view === 'claims' ? <ClaimWork data={claims} error={claimError} initialFilter={claimFilter} refresh={() => setRevision(n => n + 1)} />
+    {view === 'claims' ? <ClaimWork onOpenAccount={onOpen} data={claims} error={claimError} initialFilter={claimFilter} refresh={() => setRevision(n => n + 1)} />
       : view === 'installments' ? <Installments rows={plans} error={planError} onOpen={onOpen}/>
       : view === 'report' ? <Reconciliation revision={revision} /> : <><Accounts revision={revision} onOpen={onOpen} />
       <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
