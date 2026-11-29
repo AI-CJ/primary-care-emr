@@ -111,7 +111,8 @@ def write_seed_reference():
     # The full catalogs stay out of the initial browser archive. The small
     # reviewed subset reconciles only explicitly named fictional ingredients.
     names = {"amlodipine", "atorvastatin", "metformin", "levothyroxine", "budesonide",
-             "cetirizine", "omeprazole", "sertraline", "lisinopril", "famotidine", "escitalopram"}
+             "cetirizine", "omeprazole", "sertraline", "lisinopril", "famotidine", "escitalopram", "ferrous sulfate", "cholecalciferol",
+             "losartan", "rosuvastatin", "pantoprazole", "albuterol"}
     codes = {"88", "115", "187", "216", "45", "208", "207"}
     makers = {"PFR", "MOD"}
     snapshot = {}

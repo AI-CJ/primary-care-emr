@@ -10,7 +10,7 @@ from random import Random
 from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
-from backend.models import Encounter, ImagingReport, Medication, Patient, PatientBackground, Problem
+from backend.models import Encounter, ImagingReport, Medication, OutsideRecord, Patient, PatientBackground, Problem
 
 CONTEXT_SEED = 842016
 
@@ -115,6 +115,19 @@ PRIOR_EVENTS = (
      None),
 )
 
+ACUTE_COURSES = {
+    "Wrist radiographs": ("Focal distal radial tenderness after a fall onto an outstretched hand. Fingers warm with intact sensation.",
+                         "Wrist immobilized. Orthopedic follow-up arranged; written splint precautions provided."),
+    "Ankle radiographs": ("Able to bear weight with a limp after twisting the ankle. Tender laterally; distal pulses present.",
+                         "Discharged with ankle support. Reassessment requested if weight bearing did not improve."),
+    "Chest radiographs": ("Productive cough and focal right basal crackles. Able to take fluids and maintain oxygenation on room air.",
+                         "Outpatient treatment started. Return precautions discussed for dyspnea or inability to maintain oral intake."),
+    "Noncontrast CT abdomen and pelvis": ("Colicky flank pain improved during observation. Afebrile and tolerating oral fluids on repeat exam.",
+                         "Urine strainer provided. Return for fever or recurrent uncontrolled pain; arrange outpatient follow-up."),
+    "Right upper quadrant ultrasound": ("Pain subsided by repeat examination. Abdomen soft with mild residual right upper quadrant tenderness.",
+                         "Discharged with return precautions for fever or persistent pain and outpatient surgical follow-up."),
+}
+
 KNEE_REPORTS = (
     ("Weight-bearing right knee radiographs",
      "Persistent right knee pain with stairs and prolonged walking.",
@@ -179,6 +192,9 @@ def seed_chart_backgrounds(session: Session, *, as_of: date) -> None:
     for row in session.scalars(select(Encounter).order_by(Encounter.visit_date, Encounter.id)):
         visits[row.patient_id].append(row)
 
+    transfer_dates = dict(session.execute(select(OutsideRecord.patient_id, OutsideRecord.received_on)
+                            .where(OutsideRecord.kind == "Primary care transfer")).all())
+    outside = []
     backgrounds = []
     reports = []
     for patient in session.scalars(select(Patient).order_by(Patient.id)):
@@ -188,12 +204,17 @@ def seed_chart_backgrounds(session: Session, *, as_of: date) -> None:
         resolved = [p for p in problems[patient.id] if p.status == "resolved"]
         codes = {p.icd10_code: p for p in active}
         latest_visit = visits[patient.id][-1] if visits[patient.id] else None
-        reviewed = latest_visit.visit_date if latest_visit else as_of - timedelta(days=7)
+        reviewed = latest_visit.visit_date if latest_visit else as_of
         employment, barrier = rng.choice(RETIRED_CONTEXTS if age >= 67 else WORK_CONTEXTS)
-        living = rng.choice(LIVING)
+        # Employment and living arrangements must describe the same household.
+        housing = LIVING
+        if "shares a household with family" in employment:
+            housing = ("Lives with family members.",)
+        living = rng.choice(housing)
         tobacco = rng.choices(TOBACCO, weights=[59, 25, 11, 5])[0]
         alcohol = rng.choices(ALCOHOL, weights=[28, 42, 25, 5])[0]
-        social = " ".join((employment, living, tobacco, alcohol, rng.choice(ACTIVITY)))
+        activities = [item for item in ACTIVITY if "work demands" not in item or employment.startswith("Works")]
+        social = " ".join((employment, living, tobacco, alcohol, rng.choice(activities)))
         current = [m for m in medications[patient.id] if m.status == "active"]
         medical = ("Ongoing documented conditions: " + ", ".join(p.name for p in active) + "."
                    if active else "No active chronic condition documented at the last chart review.")
@@ -214,7 +235,16 @@ def seed_chart_backgrounds(session: Session, *, as_of: date) -> None:
             # Keep the remote event after birth and before the reviewed encounter.
             performed = reviewed - timedelta(days=rng.randint(210, min(2200, max(210, (age - 15) * 365))))
             medical += " " + event + " Prior episode dated approximately " + str(performed.year) + "."
-            surgical = surgery + " History obtained at the primary care review."
+            surgical = surgery + " Documented in the available history."
+            if imaging and patient.id in transfer_dates:
+                course = ACUTE_COURSES.get(imaging[1])
+                if course:
+                    exam, disposition = course
+                    outside.append(dict(patient_id=patient.id, service_on=performed,
+                        received_on=max(transfer_dates[patient.id], performed + timedelta(days=3)),
+                        organization="Mill Creek Community Hospital", author="Sam Reed, DO",
+                        title="Emergency visit · " + imaging[1], kind="Emergency department summary",
+                        reason=imaging[2], findings=exam + " " + imaging[4], plan=disposition))
             if imaging:
                 reports.append(_report(patient.id, performed, reviewed, *imaging, rng,
                                        force_shared=reference_jordan))
@@ -266,5 +296,7 @@ def seed_chart_backgrounds(session: Session, *, as_of: date) -> None:
     # Bulk insert the small read-only history records, rather than introducing
     # one database round trip per chart.
     session.execute(insert(PatientBackground), backgrounds)
+    if outside:
+        session.execute(insert(OutsideRecord), outside)
     if reports:
         session.execute(insert(ImagingReport), reports)

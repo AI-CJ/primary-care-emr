@@ -7,14 +7,20 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from random import Random
 
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from backend.chart_context_seed import daily_context, seed_chart_backgrounds
+from backend.longitudinal_seed import (
+    DAY, ClinicCalendar, Course, FUNCTION, WELL_VISITS, transfer_documents, visit_slots,
+)
+from backend.diagnosis_indications import diagnosis_snapshot
+from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
+from backend.encounter_vitals import SNAPSHOT_FIELDS as VITAL_FIELDS
 from backend.vaccine_seed import seed_vaccination_history
 from backend.models import (
     Allergy, Appointment, AppointmentStatusChange, CareGoal, CareGoalProgress,
-    Encounter, EncounterProblem, FollowUpTask, LabOrder, LabOrderIndication,
+    Encounter, EncounterMedication, EncounterProblem, EncounterVital, FollowUpTask, ImagingReport, OutsideRecord, LabOrder, LabOrderIndication,
     LabResult, Medication, MedicationIndication, Patient, Problem, Referral, Vital,
 )
 
@@ -50,7 +56,7 @@ class Condition:
     concern: str
     goal: str
     medication: tuple[str, str, str, str] | None = None
-    lab: tuple[str, str, str] | None = None
+    lab: tuple[str, str] | None = None
     referral: tuple[str, str] | None = None
 
 
@@ -62,22 +68,22 @@ CONDITIONS = (
               "Home blood pressure readings were brought to the visit.",
               "Review the home blood pressure log",
               ("Amlodipine", "5 mg", "oral", "Daily"),
-              ("Basic metabolic panel", "Creatinine {value:.2f} mg/dL; potassium 4.2 mmol/L.", "Review renal function in hypertension")),
+              ("Basic metabolic panel", "Review renal function in hypertension")),
     Condition("E78.5", "Hyperlipidemia, unspecified", "Hyperlipidemia", 30,
               "Discussed previous cholesterol results and interval activity.",
               "Review lipid results at follow-up",
               ("Atorvastatin", "20 mg", "oral", "Nightly"),
-              ("Lipid panel", "LDL {value:.0f} mg/dL; HDL 49 mg/dL.", "Lipid monitoring")),
+              ("Lipid panel", "Lipid monitoring")),
     Condition("E11.9", "Type 2 diabetes mellitus without complications", "Type 2 diabetes", 35,
               "Reviewed glucose readings and barriers to routine meals.",
               "Bring the glucose log to the next review",
               ("Metformin", "500 mg", "oral", "Twice daily"),
-              ("Hemoglobin A1c", "Hemoglobin A1c {value:.1f}%.", "Glycemic monitoring")),
+              ("Hemoglobin A1c", "Glycemic monitoring")),
     Condition("E03.9", "Hypothyroidism, unspecified", "Hypothyroidism", 18,
               "Discussed energy level and medication-taking routine.",
               "Review thyroid laboratory results",
               ("Levothyroxine", "50 mcg", "oral", "Daily"),
-              ("TSH", "TSH {value:.2f} mIU/L.", "Thyroid monitoring")),
+              ("TSH", "Thyroid monitoring")),
     Condition("J45.909", "Unspecified asthma, uncomplicated", "Asthma", 18,
               "Reviewed intermittent respiratory symptoms and inhaler use.",
               "Review symptom frequency and inhaler technique",
@@ -113,11 +119,13 @@ CONDITIONS = (
     Condition("D50.9", "Iron deficiency anemia, unspecified", "Iron deficiency anemia", 18,
               "Discussed fatigue, previous laboratory findings and follow-up.",
               "Review repeat blood counts",
-              lab=("Complete blood count", "Hemoglobin {value:.1f} g/dL; MCV 78 fL.", "Anemia follow-up")),
+              medication=("Ferrous sulfate", "325 mg", "oral", "Every other day"),
+              lab=("Complete blood count", "Anemia follow-up")),
     Condition("E55.9", "Vitamin D deficiency, unspecified", "Vitamin D deficiency", 18,
               "Reviewed prior vitamin D results and supplement history.",
               "Review vitamin D results",
-              lab=("25-hydroxy vitamin D", "25-hydroxy vitamin D {value:.0f} ng/mL.", "Vitamin D monitoring")),
+              medication=("Cholecalciferol", "1,000 IU", "oral", "Daily"),
+              lab=("25-hydroxy vitamin D", "Vitamin D monitoring")),
     Condition("J06.9", "Acute upper respiratory infection, unspecified", "Upper respiratory infection", 18,
               "Previous respiratory symptoms have resolved.",
               "Review only if symptoms recur"),
@@ -130,7 +138,7 @@ ADDITIONAL_CONDITIONS = (
     Condition("R73.03", "Prediabetes", "Prediabetes", 30,
               "Discussed prior borderline glucose measurements and meal routines.",
               "Review interval glucose measurements",
-              lab=("Hemoglobin A1c", "Hemoglobin A1c {value:.1f}%.", "Prediabetes follow-up")),
+              lab=("Hemoglobin A1c", "Prediabetes follow-up")),
     Condition("E66.9", "Obesity, unspecified", "Obesity", 18,
               "Discussed weight history and patient-defined functional goals.",
               "Review agreed health and activity goals"),
@@ -155,7 +163,16 @@ ADDITIONAL_CONDITIONS = (
               "Review symptom diary and functional impact"),
 )
 
+ALTERNATE_REGIMENS = {
+    "I10": ("Losartan", "50 mg", "oral", "Daily"),
+    "E78.5": ("Rosuvastatin", "10 mg", "oral", "Nightly"),
+    "E03.9": ("Levothyroxine", "75 mcg", "oral", "Daily"),
+    "K21.9": ("Pantoprazole", "20 mg", "oral", "Daily"),
+}
+
 HISTORICAL_MEDICATIONS = {
+    "E11.9": ("Metformin", "500 mg", "oral", "Daily with supper", "Increased to twice daily after the evening dose was tolerated."),
+    "E03.9": ("Levothyroxine", "25 mcg", "oral", "Daily", "Lower dose replaced after thyroid laboratory review."),
     "I10": ("Lisinopril", "10 mg", "oral", "Daily", "Previous medication stopped after persistent cough."),
     "E78.5": ("Atorvastatin", "10 mg", "oral", "Nightly", "Previous strength replaced at medication review."),
     "K21.9": ("Famotidine", "20 mg", "oral", "Daily as needed", "Previous regimen changed after symptom review."),
@@ -221,6 +238,8 @@ class Chart:
     weight: float
     visits: list[Appointment] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)
+    medications: list[Medication] = field(default_factory=list)
+    documents: list[OutsideRecord] = field(default_factory=list)
 
 
 def _age(rng: Random) -> int:
@@ -270,23 +289,93 @@ def _timestamp(day: date, hour: int = 16) -> datetime:
     return datetime.combine(day, time(hour), tzinfo=timezone.utc)
 
 
-def _snapshot(problem: Problem) -> dict:
-    return dict(problem_id=problem.id, problem_name=problem.name,
-                icd10_code=problem.icd10_code, icd10_release=problem.icd10_release)
+def _medication_courses(chart, rng, as_of):
+    dates = [a.scheduled_date for a in chart.visits]
+    for c, p in zip(chart.conditions, chart.problems):
+        if not c.medication or (rng.random() > .88 and chart.patient.id != 2):
+            continue
+        # A drug may have been continued from the prior office, started at
+        # intake, or changed at a later visit. Its indication must already exist.
+        available = [day for day in dates if day >= p.onset_date]
+        started = min(dates[-1] if dates else as_of - 7 * DAY, p.onset_date + rng.randint(0, 20) * DAY)
+        if available and rng.random() < .55:
+            started = rng.choice(available[:max(1, len(available) // 2)])
+        regimen = c.medication
+        if c.code in ALTERNATE_REGIMENS and rng.random() < .4:
+            regimen = ALTERNATE_REGIMENS[c.code]
+        name, dose, route, frequency = regimen
+        base = dict(patient_id=chart.patient.id, route=route)
+        if chart.patient.id == 2 and c.code == "I10" and available:
+            started = available[0]
+        if chart.patient.id == 2 and c.code == "E11.9" and len(available) > 1:
+            started = available[1]
+        if (c.code in HISTORICAL_MEDICATIONS and started - p.onset_date >= 30 * DAY
+                and (rng.random() < .58 or (chart.patient.id == 2 and c.code == "E11.9"))):
+            old, strength, old_route, freq, why = HISTORICAL_MEDICATIONS[c.code]
+            if c.code == "E78.5" and old != name:
+                why = "Previous statin replaced at the formulary review."
+            chart.medications.append(Medication(patient_id=chart.patient.id, name=old, dose=strength,
+                strength=strength, route=old_route, frequency=freq, status="discontinued",
+                start_date=p.onset_date, end_date=started - DAY, instructions=why,
+                indications=[MedicationIndication(**diagnosis_snapshot(p))]))
+        chart.medications.append(Medication(**base, name=name, dose=dose, strength=dose,
+            frequency=frequency, status="active", start_date=started,
+            indications=[MedicationIndication(**diagnosis_snapshot(p))]))
+        if c.code == "J45.909":
+            chart.medications.append(Medication(patient_id=chart.patient.id, name="Albuterol",
+                strength="90 mcg/actuation", dose="2 puffs", route="inhalation",
+                frequency="Every 4 to 6 hours as needed for wheezing", status="active",
+                start_date=started, indications=[MedicationIndication(**diagnosis_snapshot(p))]))
 
 
-def _result(code: str, template: str, rng: Random) -> str:
-    bounds = {
-        "I10": (.65, 1.25), "E78.5": (78, 172), "E11.9": (6.1, 8.6),
-        "E03.9": (.8, 5.8), "D50.9": (10.2, 12.4), "E55.9": (14, 29),
-        "R73.03": (5.7, 6.4),
-    }
-    return template.format(value=rng.uniform(*bounds[code]))
+def _medication_note(chart, day, previous):
+    changes = []
+    replaced = set()
+    for old in chart.medications:
+        if old.end_date is None or not previous or not previous <= old.end_date < day:
+            continue
+        for new in chart.medications:
+            if new.name == old.name and new.start_date == old.end_date + DAY:
+                changes.append(f"{new.name} changed from {old.dose} {old.frequency.lower()} "
+                               f"to {new.dose} {new.frequency.lower()} on {new.start_date}. {old.instructions}")
+                replaced.update((old, new))
+    for m in chart.medications:
+        if m in replaced:
+            continue
+        if m.end_date and previous and previous <= m.end_date < day:
+            changes.append(f"{m.name} {m.dose} stopped. {m.instructions}")
+        if previous and previous < m.start_date <= day:
+            changes.append(f"Started {m.name} {m.dose} {m.frequency.lower()} on {m.start_date}.")
+    if changes:
+        return " ".join(changes)
+    current = [m for m in chart.medications if m.start_date <= day and (m.end_date is None or m.end_date >= day)]
+    return ("Medication reconciliation: " + ", ".join(f"{m.name} {m.dose} {m.frequency.lower()}" for m in current) + "."
+            if current else "No standing prescription on the reconciled list today.")
+
+
+def _reference_documents(session, patient_id, as_of):
+    # Jordan's browser workflows have a hand-authored set of prescriptions,
+    # results and dates. Use the wrist report actually filed in this chart.
+    service = as_of - 42 * DAY
+    session.add(OutsideRecord(patient_id=patient_id, service_on=service, received_on=as_of - 32 * DAY,
+        organization="Willow Bend Family Medicine", author="Avery Sloan, DO", kind="Primary care transfer",
+        title="Hypertension follow-up and transfer summary", reason="Moving primary care closer to home.",
+        findings="Home systolic readings usually in the 140s. Clinic BP 146/90 mmHg. Patient keeps a paper log. No exertional chest pain reported.",
+        plan="Bring the log and medication bottles to establish care. Confirm the antihypertensive dose against the current pharmacy label."))
+    report = session.scalar(select(ImagingReport).where(ImagingReport.patient_id == patient_id, ImagingReport.study == "Wrist radiographs"))
+    if report:
+        day = report.reported_on + 42 * DAY
+        session.add(OutsideRecord(patient_id=patient_id, service_on=day, received_on=max(day + DAY, as_of - 32 * DAY),
+            organization="Fern Ridge Orthopedics", author="Morgan Dale, PA-C", kind="Specialist consultation",
+            title="Distal radius fracture follow-up", reason="Recheck after closed treatment of a nondisplaced wrist fracture.",
+            findings="Cast removed. No focal tenderness over the distal radius. Mild stiffness with wrist extension; sensation intact in all digits.",
+            plan="Begin gentle range of motion. Contact orthopedics if pain recurs or hand use fails to improve."))
 
 
 def add_clinic_population(session: Session, *, as_of: date,
                           total: int = POPULATION_SIZE,
-                          reference_patients: tuple[Patient, ...] = ()) -> None:
+                          reference_patients: tuple[Patient, ...] = (),
+                          browser_index_patient: Patient | None = None) -> None:
     """Add charts to a fresh seed transaction; caller owns commit/rollback.
 
     Reference patients are already inserted. Optional sparse reference charts
@@ -342,174 +431,229 @@ def add_clinic_population(session: Session, *, as_of: date,
     for chart in charts:
         _add_complexity(chart, complexity)
 
-    # Batch by dependency layer instead of flushing on every record.
-    for i, chart in enumerate(charts):
-        patient_id = chart.patient.id
-        visit_count = rng.choices([1, 2, 3, 4], [22, 44, 26, 8])[0]
-        # Eight non-overlapping slots per historical clinic day; separate
-        # 180-day bands prevent overlapping historical visits.
-        latest = as_of - timedelta(days=35 + i // 8)
-        slot = time(8 + i % 8)
-        for j in range(visit_count - 1, -1, -1):
-            day = latest - timedelta(days=180 * j)
-            active = [c for c in chart.conditions if c.code != "J06.9"]
-            reason = (active[0].name + " follow-up" if active and j == 0
-                      else "Routine primary care review" if j else "Preventive visit")
-            chart.visits.append(Appointment(patient_id=patient_id, scheduled_date=day,
-                                            start_time=slot, duration_minutes=30,
-                                            reason_for_visit=reason, status="completed"))
-        for condition in chart.conditions:
+    calendar = ClinicCalendar(session.execute(select(Appointment.scheduled_date, Appointment.start_time, Appointment.duration_minutes)))
+    courses = {}
+    for chart in charts:
+        pid = chart.patient.id
+        rng = Random(SEED + pid * 37)
+        if pid == 2:
+            chart.conditions = [CONDITIONS[i] for i in (2, 0, 9)]
+        if pid == 3:
+            chart.conditions = [CONDITIONS[5]]
+        chronic = [c for c in chart.conditions if c.code != "J06.9"]
+        slots = visit_slots(chart.patient, as_of, len(chronic), calendar, rng)
+        first = slots[0][0] if slots else as_of
+        latest = slots[-1][0] if slots else as_of
+        courses[pid] = Course(pid, first, as_of, any(c.code == "I10" for c in chronic), chart.weight)
+        for day, slot in slots:
+            chart.visits.append(Appointment(patient_id=pid, scheduled_date=day, start_time=slot,
+                duration_minutes=30, reason_for_visit="Establish care", status="completed"))
+        for index, condition in enumerate(chart.conditions):
             resolved = condition.code == "J06.9"
-            onset = (latest - timedelta(days=12) if resolved else
-                     chart.visits[0].scheduled_date - timedelta(days=rng.randint(45, 700)))
-            chart.problems.append(Problem(patient_id=patient_id, name=condition.name,
-                                          icd10_code=condition.code, icd10_title=condition.title,
-                                          icd10_release=CODE_RELEASE,
-                                          status="resolved" if resolved else "active",
-                                          onset_date=onset,
-                                          resolved_date=latest - timedelta(days=3) if resolved else None))
+            onset = first - rng.randint(120, 800) * DAY
+            if resolved:
+                onset = latest - rng.randint(20, 90) * DAY
+                if len(slots) >= 3:
+                    onset = rng.choice(slots[1:-1])[0] - 2 * DAY
+            elif index and condition.code != "I10" and len(slots) > 2 and rng.random() < .58:
+                onset = rng.choice(slots[1:])[0]
+            chart.problems.append(Problem(patient_id=pid, name=condition.name,
+                icd10_code=condition.code, icd10_title=condition.title, icd10_release=CODE_RELEASE,
+                status="resolved" if resolved else "active", onset_date=onset,
+                resolved_date=onset + 8 * DAY if resolved else None))
         session.add_all(chart.visits + chart.problems)
-        if rng.random() < .19:
+        if rng.random() < .19 and pid != 2:
             allergen, reaction, severity = rng.choice([
                 ("Penicillin", "Rash", "moderate"), ("Latex", "Hives", "moderate"),
                 ("Adhesive tape", "Local skin irritation", "mild"),
                 ("Shellfish", "Hives", "moderate"), ("Nickel", "Contact rash", "mild"),
             ])
-            # Do not duplicate the fixed Maria allergy.
-            if chart.patient.first_name != "Maria":
-                session.add(Allergy(patient_id=patient_id, allergen=allergen, reaction=reaction,
-                                    severity=severity, status="active",
-                                    onset_date=latest - timedelta(days=30)))
+            session.add(Allergy(patient_id=pid, allergen=allergen, reaction=reaction,
+                                severity=severity, status="active", onset_date=first - 130 * DAY))
 
     session.flush()
     encounters = []
     goals = []
     upcoming = []
     for i, chart in enumerate(charts):
-        patient_id = chart.patient.id
+        pid = chart.patient.id
+        rng = Random(SEED + pid * 43)
+        course = courses[pid]
         active = [(c, p) for c, p in zip(chart.conditions, chart.problems) if p.status == "active"]
-        hypertensive = any(c.code == "I10" for c, _ in active)
-        history_rng = Random(SEED + chart.patient.id * 31)
+        _medication_courses(chart, rng, as_of)
+        session.add_all(chart.medications)
+        course.set_regimens(chart.medications)
+        docs = transfer_documents(chart, course, course.first, as_of, rng)
+        chart.documents = docs
+        session.add_all(docs)
+        prior_results = {}
+        for doc in docs:
+            if doc.kind == "Outside laboratory report":
+                prior_results[doc.title] = [(doc.service_on, doc.findings)]
         employment, barrier = daily_context(chart.patient, as_of)
-        for c, problem in active:
-            if c.medication and rng.random() < .82:
-                name, dose, route, frequency = c.medication
-                session.add(Medication(patient_id=patient_id, name=name, strength=dose,
-                                       dose=dose, route=route, frequency=frequency, status="active",
-                                       start_date=chart.visits[0].scheduled_date,
-                                       indications=[MedicationIndication(**_snapshot(problem))]))
-                if c.code in HISTORICAL_MEDICATIONS and history_rng.random() < .35:
-                    name, dose, route, frequency, reason = HISTORICAL_MEDICATIONS[c.code]
-                    end = chart.visits[0].scheduled_date - timedelta(days=1)
-                    start_date = max(problem.onset_date, end - timedelta(days=60))
-                    session.add(Medication(patient_id=patient_id, name=name, strength=dose,
-                                           dose=dose, route=route, frequency=frequency,
-                                           status="discontinued", start_date=start_date, end_date=end,
-                                           instructions=reason,
-                                           indications=[MedicationIndication(**_snapshot(problem))]))
+        previous = None
+        previous_bp = None
         for j, appointment in enumerate(chart.visits):
             day = appointment.scheduled_date
-            # Relative event times preserve ordering around the clinic-local
-            # appointment; synthetic UTC offset is fixed for this dataset.
             start = datetime.combine(day, appointment.start_time, tzinfo=timezone.utc) + timedelta(hours=5)
             stamp = start + timedelta(minutes=30)
             for prior, status, at in (
-                (None, "scheduled", start - timedelta(days=14)),
+                (None, "scheduled", start - timedelta(days=rng.randint(3, 22))),
                 ("scheduled", "checked_in", start - timedelta(minutes=5)),
                 ("checked_in", "completed", stamp),
             ):
                 session.add(AppointmentStatusChange(appointment_id=appointment.id,
                             previous_status=prior, new_status=status, changed_at=at))
-            sbp = rng.randint(128, 154) if hypertensive else rng.randint(104, 132)
-            dbp = rng.randint(76, 94) if hypertensive else rng.randint(60, 82)
-            weight = round(max(43, chart.weight + rng.uniform(-2, 2)), 1)
-            pulse = rng.randint(59, 91)
-            session.add(Vital(patient_id=patient_id, recorded_on=day, systolic_bp=sbp,
-                              diastolic_bp=dbp, heart_rate=pulse, respiratory_rate=rng.randint(12, 18),
-                              temperature_c=round(rng.uniform(36.3, 37.2), 1),
-                              oxygen_saturation=rng.randint(95, 100), height_cm=chart.height,
-                              weight_kg=weight))
-            primary = active[j % len(active)][0] if active else None
-            concerns = (primary.concern if primary else rng.choice([
-                "Reviewed interval health history and current concerns.",
-                "Discussed activity, sleep and routine preventive care.",
-                "Reviewed home routines and questions about the health record.",
-                "Reports no new concerns at this visit; reviewed interval history.",
-            ]))
-            if primary and primary.code in VISIT_DETAILS:
-                concerns += " " + history_rng.choice(VISIT_DETAILS[primary.code])
-            if j == 0:
-                concerns += " " + employment
+            sbp, dbp, pulse = (round(course.value(k, day)) for k in ("sbp", "dbp", "pulse"))
+            weight = round(course.value("weight", day), 1)
+            vital = Vital(patient_id=pid, recorded_on=day, systolic_bp=sbp, diastolic_bp=dbp,
+                          heart_rate=pulse, respiratory_rate=rng.randint(12, 18),
+                          temperature_c=round(rng.uniform(36.3, 37.2), 1),
+                          oxygen_saturation=rng.randint(95, 100), height_cm=chart.height, weight_kg=weight)
+            session.add(vital)
+            present = [(c, p) for c, p in active if p.onset_date <= day]
+            new = [c for c, p in present if p.onset_date == day]
+            preventive = not present or (j > 0 and j % 4 == 0 and not new)
+            primary = None if preventive else (new[0] if new else present[j % len(present)][0])
+            if primary:
+                reason = primary.name + (" evaluation" if new else " follow-up")
+                concern = rng.choice(VISIT_DETAILS.get(primary.code, (primary.concern,)))
+                assessment = primary.name + "."
+                plan = primary.goal + "."
+                if primary.code in FUNCTION:
+                    first_report, follow_report, plan = FUNCTION[primary.code]
+                    concern += " " + (first_report if j < 2 else follow_report) + "."
+                if primary.code == "I10" and previous_bp:
+                    assessment += f" Office BP today {sbp}/{dbp}, previously {previous_bp}. Reviewed the home record."
+                if primary.lab and primary.lab[0] in prior_results:
+                    history = prior_results[primary.lab[0]]
+                    when, value = history[-1]
+                    assessment += f" Last available result ({when}): {value}"
+                    if len(history) >= 2:
+                        earlier, baseline = history[-2]
+                        assessment += f" Previous measurement ({earlier}): {baseline}"
             else:
-                concerns += " Compared with the previous recorded visit and reviewed interval questions."
+                reason, concern, assessment, plan = WELL_VISITS[(pid + j) % len(WELL_VISITS)]
+            respiratory = next((p for p in chart.problems if p.icd10_code == "J06.9"), None)
+            if respiratory and respiratory.onset_date <= day < respiratory.resolved_date:
+                reason = "Cough and nasal congestion"
+                concern = "Two days of congestion, scratchy throat and a dry cough. Drinking normally. No shortness of breath at rest."
+                assessment = "Upper respiratory infection. Speaking comfortably and maintaining oral intake."
+                plan = "Reviewed supportive care and when to call for persistent fever, breathing difficulty or worsening symptoms."
+            elif respiratory and previous and previous < respiratory.resolved_date <= day:
+                assessment += " Cough and congestion have resolved since the prior illness."
+            if j == 0:
+                reason = "Establish care"
+                concern = f"Transferring from {docs[0].organization}. " + concern
+                plan += " Reviewed the transfer summary."
             if j == len(chart.visits) - 1:
-                concerns += " " + barrier
-            assessment = ("Reviewed " + ", ".join(c.name.lower() for c, _ in active) + "."
-                          if active else "Routine preventive assessment; no active problem documented.")
-            if any(p.status == "resolved" and p.resolved_date <= day for p in chart.problems):
-                assessment += " Prior respiratory illness resolved."
-            goal_text = primary.goal if primary else "Review preventive care needs at the next visit"
-            note = Encounter(patient_id=patient_id, appointment_id=appointment.id,
-                             visit_date=day, reason_for_visit=appointment.reason_for_visit,
-                             subjective=concerns,
-                             objective=f"BP {sbp}/{dbp} mmHg, pulse {pulse} bpm, weight {weight} kg.",
-                             assessment=assessment,
-                             plan=goal_text + ". Reviewed follow-up and questions.",
-                             patient_instructions=goal_text + ". Bring any questions to your next appointment.",
-                             finalized_at=stamp)
+                concern += " " + employment + " " + barrier
+            for doc in docs:
+                if doc.kind == "Specialist consultation" and doc.received_on <= day and (previous is None or previous < doc.received_on):
+                    assessment += f" Reviewed {doc.organization} letter dated {doc.service_on}. {doc.findings}"
+                    plan += " " + doc.plan
+            assessment += " " + _medication_note(chart, day, previous)
+            appointment.reason_for_visit = reason
+            objective = f"BP {sbp}/{dbp} mmHg, pulse {pulse} bpm, weight {weight:.1f} kg."
+            if previous_bp and not primary:
+                objective += f" Prior office BP {previous_bp} mmHg."
+            instructions = plan if reason == "Cough and nasal congestion" else (primary.goal + "." if primary else WELL_VISITS[(pid + j) % len(WELL_VISITS)][3])
+            tests = []
+            latest = j == len(chart.visits) - 1
+            for c, problem in present:
+                if not c.lab:
+                    continue
+                if c != primary and rng.random() > (.76 if latest else .30):
+                    continue
+                pending = latest and day <= as_of - 35 * DAY and rng.random() < .12
+                result = None if pending else course.lab(c.code, day)
+                tests.append((c, problem, result))
+                plan += f" Requested {c.lab[0]}."
+                if result:
+                    prior_results.setdefault(c.lab[0], []).append((day, result))
+            note = Encounter(patient_id=pid, appointment_id=appointment.id,
+                visit_date=day, reason_for_visit=reason, subjective=concern, objective=objective,
+                assessment=assessment, plan=plan, patient_instructions=(
+                    instructions +
+                    (" Watch for the office message with your results." if tests else "")), finalized_at=stamp)
             session.add(note)
-            encounters.append((chart, note, j == len(chart.visits) - 1))
-        if active and rng.random() < .25:
-            goal = CareGoal(patient_id=patient_id, title=active[0][0].goal,
-                            target_date=as_of + timedelta(days=rng.randint(14, 90)),
-                            status="active", created_at=_timestamp(chart.visits[-1].scheduled_date))
-            session.add(goal)
-            goals.append((chart, goal))
-        # A modest current clinic schedule plus upcoming follow-ups. Slots are
-        # disjoint from the three fixed demonstration appointments.
-        if i < 6 or i % 4 == 0:
-            day = as_of if i < 6 else as_of + timedelta(days=1 + i // 24)
-            start = time(11 + i // 2, 30 * (i % 2)) if i < 6 else time(8 + (i // 4) % 6)
-            reason = active[0][0].name + " follow-up" if active else "Routine visit"
-            appointment = Appointment(patient_id=patient_id, scheduled_date=day,
-                                      start_time=start, duration_minutes=30,
-                                      reason_for_visit=reason, status="scheduled")
+            encounters.append((chart, note, vital, tests))
+            if latest and present and rng.random() < .28:
+                goal = CareGoal(patient_id=pid, title=present[0][0].goal,
+                                target_date=as_of + rng.randint(14, 90) * DAY,
+                                status="active", created_at=stamp)
+                session.add(goal)
+                goals.append((chart, goal))
+            previous = day
+            previous_bp = f"{sbp}/{dbp}"
+
+        if not chart.visits or i < 6 or i % 4 == 0:
+            # The two reference charts used for archive smoke checks have no
+            # outstanding appointments in the original local seed.
+            if pid in (1, 3) and chart.visits:
+                continue
+            if i < 6:
+                day, slot = as_of, time(11 + i // 2, 30 * (i % 2))
+            else:
+                day, slot = calendar.reserve(as_of + rng.randint(1, 28) * DAY, rng)
+            reason = "Establish care" if not chart.visits else (active[0][0].name + " follow-up" if active else "Routine visit")
+            appointment = Appointment(patient_id=pid, scheduled_date=day, start_time=slot,
+                                      duration_minutes=30, reason_for_visit=reason, status="scheduled")
             session.add(appointment)
             upcoming.append(appointment)
 
     session.flush()
     orders = []
-    for chart, note, latest in encounters:
-        for problem in chart.problems:
-            if problem.onset_date <= note.visit_date and (
-                    problem.status == "active" or problem.resolved_date <= note.visit_date):
-                session.add(EncounterProblem(encounter_id=note.id, problem_id=problem.id,
-                            problem_name_at_link=problem.name, icd10_code_at_link=problem.icd10_code,
-                            icd10_release_at_link=problem.icd10_release,
-                            problem_status_at_link=problem.status,
-                            linked_at=note.finalized_at - timedelta(minutes=10)))
+    vital_links = []
+    problem_links = []
+    rng = Random(SEED + 189)
+    for chart, note, vital, tests in encounters:
+        linked = note.finalized_at - timedelta(minutes=10)
+        vital_links.append(dict(encounter_id=note.id, vital_id=vital.id, linked_at=linked,
+            **{field + "_at_link": getattr(vital, field) for field in VITAL_FIELDS}))
         for condition, problem in zip(chart.conditions, chart.problems):
-            # Earlier monitoring provides a trajectory, not just a single result.
-            # Historical tests have results; some most recent orders remain pending.
-            if condition.lab and problem.onset_date <= note.visit_date and rng.random() < (.8 if latest else .4):
-                name, template, reason = condition.lab
-                status = rng.choices(["resulted", "ordered"], [92, 8])[0] if latest else "resulted"
-                order = LabOrder(encounter_id=note.id, test_name=name, priority="routine",
-                                 clinical_reason=reason, status=status,
-                                 ordered_at=note.finalized_at - timedelta(minutes=10),
-                                 indications=[LabOrderIndication(**_snapshot(problem))])
-                session.add(order)
-                if status == "resulted":
-                    orders.append((order, note.visit_date, _result(condition.code, template, rng)))
-            if latest and condition.referral and rng.random() < .18:
+            if problem.onset_date > note.visit_date:
+                continue
+            resolved = problem.resolved_date is not None and problem.resolved_date <= note.visit_date
+            problem_links.append(dict(encounter_id=note.id, problem_id=problem.id, problem_name_at_link=problem.name,
+                icd10_code_at_link=problem.icd10_code, icd10_release_at_link=problem.icd10_release,
+                problem_status_at_link="resolved" if resolved else "active", linked_at=linked))
+            if note.visit_date == chart.visits[-1].scheduled_date and condition.referral and rng.random() < .22:
                 specialty, reason = condition.referral
                 session.add(Referral(encounter_id=note.id, specialty=specialty, reason=reason,
-                                     priority="routine", status="requested",
-                                     requested_at=note.finalized_at - timedelta(minutes=10)))
+                    priority="routine", status="requested", requested_at=linked))
+        for c, problem, result in tests:
+            name, reason = c.lab
+            order = LabOrder(encounter_id=note.id, test_name=name, priority="routine",
+                             clinical_reason=reason, status="resulted" if result else "ordered",
+                             ordered_at=linked, indications=[LabOrderIndication(**diagnosis_snapshot(problem))])
+            session.add(order)
+            if result:
+                orders.append((order, note.visit_date, result))
+    notes_by_patient = {}
+    for chart, note, _, _ in encounters:
+        notes_by_patient.setdefault(chart.patient.id, []).append(note)
+    for chart in charts:
+        for doc in chart.documents:
+            if doc.kind != "Specialist consultation":
+                continue
+            referring = [n for n in notes_by_patient.get(chart.patient.id, ())
+                         if 7 <= (doc.service_on - n.visit_date).days <= 270]
+            if referring:
+                visit = referring[-1]
+                specialty = doc.title.removesuffix(" consultation")
+                visit.plan += f" Refer to {specialty.lower()} for {doc.reason[0].lower() + doc.reason[1:]}"
+                session.add(Referral(encounter_id=visit.id, specialty=specialty, reason=doc.reason,
+                    priority="routine", status="completed", requested_at=visit.finalized_at - timedelta(minutes=5),
+                    seen_on=doc.service_on, completed_at=_timestamp(doc.received_on), follow_up_summary=doc.plan))
+    if vital_links:
+        session.execute(insert(EncounterVital), vital_links)
+    if problem_links:
+        session.execute(insert(EncounterProblem), problem_links)
     for chart, goal in goals:
         day = chart.visits[-1].scheduled_date
         session.add(CareGoalProgress(goal_id=goal.id, note="Discussed goal and planned follow-up.",
-                                     recorded_at=_timestamp(day)))
+                                     recorded_at=goal.created_at + timedelta(minutes=1)))
         if rng.random() < .55:
             session.add(FollowUpTask(patient_id=chart.patient.id, care_goal_id=goal.id,
                                      title=goal.title, due_date=goal.target_date, status="open",
@@ -522,9 +666,40 @@ def add_clinic_population(session: Session, *, as_of: date,
         reported = _timestamp(day + timedelta(days=1))
         session.add(LabResult(lab_order_id=order.id, collected_on=day, result_text=result,
                               reported_at=reported,
-                              released_at=reported + timedelta(hours=1) if rng.random() < .9 else None))
+                              released_at=reported + timedelta(hours=1) if (as_of - day).days > 90 or rng.random() < .85 else None))
     seed_chart_backgrounds(session, as_of=as_of)
+    if browser_index_patient is not None:
+        _reference_documents(session, browser_index_patient.id, as_of)
     seed_vaccination_history(session, as_of=as_of)
+    # The reference enrichments above also attach terminology codes to the
+    # regimens. Sign a snapshot of the list as it appeared on the visit date.
+    signed_lists = [(note, chart.medications) for chart, note, _, _ in encounters]
+    if browser_index_patient is not None:
+        pid = browser_index_patient.id
+        jordan_note = session.scalars(select(Encounter).where(Encounter.patient_id == pid)).one()
+        jordan_vital = session.scalars(select(Vital).where(Vital.patient_id == pid, Vital.recorded_on == jordan_note.visit_date)).one()
+        linked = jordan_note.finalized_at - timedelta(minutes=5)
+        session.add(EncounterVital(encounter_id=jordan_note.id, vital_id=jordan_vital.id, linked_at=linked,
+                    **{field + "_at_link": getattr(jordan_vital, field) for field in VITAL_FIELDS}))
+        for problem in session.scalars(select(Problem).where(Problem.patient_id == pid)):
+            session.add(EncounterProblem(encounter_id=jordan_note.id, problem_id=problem.id, linked_at=linked,
+                        problem_name_at_link=problem.name, icd10_code_at_link=problem.icd10_code,
+                        icd10_release_at_link=problem.icd10_release, problem_status_at_link=problem.status))
+        signed_lists.append((jordan_note, session.scalars(select(Medication).where(Medication.patient_id == pid)).all()))
+    medication_links = []
+    for note, medications in signed_lists:
+        for med in medications:
+            if med.start_date > note.visit_date or (med.end_date and med.end_date < note.visit_date):
+                continue
+            snapshot = {field + "_at_link": getattr(med, field) for field in MEDICATION_FIELDS}
+            snapshot.update(status_at_link="active", end_date_at_link=None,
+                            instructions_at_link=None if med.end_date else med.instructions)
+            indications = [dict(problem_id=x.problem_id, problem_name=x.problem_name, icd10_code=x.icd10_code,
+                                icd10_release=x.icd10_release) for x in med.indications]
+            medication_links.append(dict(encounter_id=note.id, medication_id=med.id,
+                linked_at=note.finalized_at - timedelta(minutes=10), indications_at_link=indications, **snapshot))
+    if medication_links:
+        session.execute(insert(EncounterMedication), medication_links)
 
 
 def extend_browser_population() -> None:
@@ -540,7 +715,8 @@ def extend_browser_population() -> None:
             ("Jordan", "Lee"), ("Maria", "Thompson"), ("Devin", "Brooks")
         ]:
             raise RuntimeError("Expected the original three reference charts")
-        add_clinic_population(session, as_of=date.today(), reference_patients=tuple(patients[1:]))
+        add_clinic_population(session, as_of=date.today(), reference_patients=tuple(patients[1:]),
+                              browser_index_patient=patients[0])
         if session.scalar(select(func.count()).select_from(Patient)) != POPULATION_SIZE:
             raise RuntimeError("Synthetic patient population did not initialize")
         session.commit()
