@@ -1,4 +1,5 @@
 """Invariants for the generated fictional clinic population."""
+from collections import defaultdict
 from datetime import date
 from unittest import TestCase, skipUnless
 
@@ -9,7 +10,7 @@ from backend.icd10_catalog import CATALOG_PATH, lookup_code
 from backend.models import (
     Base, Patient, Problem, Medication, MedicationIndication,
     Appointment, AppointmentStatusChange, Encounter, EncounterProblem,
-    Vital, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
+    Vital, EncounterMedication, EncounterVital, OutsideRecord, Referral, LabOrder, LabOrderIndication, LabResult, PatientBackground, ImagingReport, Immunization,
 )
 from backend.synthetic_population import ADDITIONAL_CONDITIONS, CONDITIONS, POPULATION_SIZE, add_clinic_population
 from backend.clinical_reference import reference_code
@@ -48,8 +49,12 @@ class SyntheticPopulationTests(TestCase):
             ids = {p.id for p in patients}
             self.assertEqual(len(patients), POPULATION_SIZE)
             self.assertEqual(len({(p.first_name, p.last_name) for p in patients}), POPULATION_SIZE)
-            self.assertEqual({p.patient_id for p in session.scalars(select(Vital))}, ids)
-            self.assertEqual({p.patient_id for p in session.scalars(select(Encounter))}, ids)
+            seen = {p.patient_id for p in session.scalars(select(Encounter))}
+            self.assertEqual({p.patient_id for p in session.scalars(select(Vital))}, seen)
+            scheduled_intakes = {a.patient_id for a in session.scalars(select(Appointment).where(
+                Appointment.status == "scheduled", Appointment.reason_for_visit == "Establish care"))}
+            self.assertEqual(ids - seen, scheduled_intakes)
+            self.assertGreater(len(scheduled_intakes), 10)
             ages = [AS_OF.year - p.date_of_birth.year -
                     ((AS_OF.month, AS_OF.day) < (p.date_of_birth.month, p.date_of_birth.day))
                     for p in patients]
@@ -62,6 +67,67 @@ class SyntheticPopulationTests(TestCase):
             self.assertGreater(len(ids - active_ids), 40)
             self.assertGreaterEqual(len({p.icd10_code for p in problems}), 12)
             self.assertTrue(any(p.status == "resolved" for p in problems))
+
+    def test_direct_history_and_dated_imports(self):
+        with Session(self.engine) as session:
+            patients = {p.id: p for p in session.scalars(select(Patient))}
+            visits = defaultdict(list)
+            for note in session.scalars(select(Encounter).order_by(Encounter.visit_date)):
+                visits[note.patient_id].append(note)
+                patient = patients[note.patient_id]
+                self.assertGreaterEqual(note.visit_date, patient.date_of_birth.replace(year=patient.date_of_birth.year + 18))
+                self.assertGreaterEqual(note.visit_date, AS_OF.replace(year=AS_OF.year - 7))
+            self.assertEqual(visits[2][0].visit_date, AS_OF.replace(year=AS_OF.year - 7))
+            self.assertGreater(len(visits[2]), 7)
+            self.assertEqual(len(visits[3]), 1)
+            documents = session.scalars(select(OutsideRecord)).all()
+            handoffs = {d.patient_id: d for d in documents if d.kind == "Primary care transfer"}
+            self.assertEqual(set(handoffs), set(patients))
+            for row in documents:
+                self.assertLessEqual(patients[row.patient_id].date_of_birth, row.service_on)
+                self.assertLessEqual(row.service_on, row.received_on)
+                self.assertLessEqual(row.received_on, AS_OF)
+                self.assertTrue(row.organization and row.author and row.findings and row.plan)
+            for pid, history in visits.items():
+                self.assertLessEqual(handoffs[pid].received_on, history[0].visit_date)
+            self.assertTrue({"Primary care transfer", "Specialist consultation", "Emergency department summary",
+                             "Outside laboratory report"} <= {d.kind for d in documents})
+            linked = session.execute(select(Referral, Encounter).join(Encounter, Referral.encounter_id == Encounter.id)
+                                     .where(Referral.status == "completed")).all()
+            self.assertGreater(len(linked), 10)
+            for referral, encounter in linked:
+                self.assertLess(encounter.visit_date, referral.seen_on)
+                self.assertTrue(any(d.patient_id == encounter.patient_id and d.service_on == referral.seen_on
+                                    and d.plan == referral.follow_up_summary for d in documents))
+
+    def test_historical_notes_match_vitals_and_regimens_on_that_day(self):
+        with Session(self.engine) as session:
+            notes = {n.id: n for n in session.scalars(select(Encounter))}
+            vitals = {v.id: v for v in session.scalars(select(Vital))}
+            meds = {m.id: m for m in session.scalars(select(Medication))}
+            historical = False
+            for link in session.scalars(select(EncounterMedication)):
+                note, med = notes[link.encounter_id], meds[link.medication_id]
+                self.assertEqual(note.patient_id, med.patient_id)
+                self.assertLessEqual(med.start_date, note.visit_date)
+                if med.end_date:
+                    historical = True
+                    self.assertLessEqual(note.visit_date, med.end_date)
+                    self.assertIsNone(link.instructions_at_link)
+                self.assertIsNone(link.end_date_at_link)
+                self.assertEqual(link.status_at_link, "active")
+                self.assertEqual(link.rxnorm_cui_at_link, med.rxnorm_cui)
+            self.assertTrue(historical)
+            for link in session.scalars(select(EncounterVital)):
+                note, vital = notes[link.encounter_id], vitals[link.vital_id]
+                self.assertEqual(note.patient_id, vital.patient_id)
+                self.assertEqual(vital.recorded_on, note.visit_date)
+                self.assertIn(f"{vital.systolic_bp}/{vital.diastolic_bp}", note.objective)
+            # The old diabetes regimen appears in the signed intake and the
+            # change is documented at a subsequent visit.
+            notes_maria = [n for n in notes.values() if n.patient_id == 2]
+            self.assertTrue(any("Metformin changed from" in n.assessment for n in notes_maria))
+            self.assertTrue(any("Previous measurement" in n.assessment for n in notes_maria))
 
     def test_associations_are_same_patient_and_use_recorded_codes(self):
         with Session(self.engine) as session:
