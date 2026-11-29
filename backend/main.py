@@ -264,7 +264,7 @@ _PATIENT_GET_PATHS = {
     "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
-    ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"),
+    ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"), ("POST", "/portal/billing/assistance/reply"),
     ("PUT", "/portal/communication-preferences"),
     ("POST", "/portal/appointment-change-requests"),
 }
@@ -1148,6 +1148,20 @@ def apply_for_assistance(data: billing.AssistanceForm, account=Depends(_current_
     with Session(engine) as session, session.begin():
         billing.apply(session, account.patient_id, data)
     return {"status": "pending"}
+
+
+@app.post("/portal/billing/assistance/reply", status_code=204)
+def assistance_reply(data: billing.AssistanceNote, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        billing.send_assistance_note(session, account.patient_id, data, account.id, False)
+    return Response(status_code=204)
+
+
+@app.post("/patients/{patient_id}/billing/assistance/follow-up", status_code=204)
+def request_assistance_detail(patient_id: int, data: billing.AssistanceNote, account=Depends(billing_administrator)):
+    with Session(engine) as session, session.begin():
+        billing.send_assistance_note(session, patient_id, data, account.id, True)
+    return Response(status_code=204)
 
 
 @app.get("/admin/billing/claims")

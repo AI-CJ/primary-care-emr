@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.models import AssistanceApplication, BillingEntry, FinancialDocument, InsuranceCoverage, InstallmentPlan, Patient, UserAccount
+from backend.models import AssistanceApplication, AssistanceMessage, BillingEntry, FinancialDocument, InsuranceCoverage, InstallmentPlan, Patient, UserAccount
 from backend.receivables import open_charges
 from backend.patient_lifecycle import lock_active_patient
 
@@ -159,11 +159,18 @@ def account(session: Session, pid: int, *, staff=False):
                         and entry.id not in reversed_ids and entry.reversal_of is None)
         extra["charges"] = [dict(id=cid, description=e.description, service_on=e.service_on, due_cents=due)
                             for cid, (e, due) in charges.items()]
+    messages = defaultdict(list)
+    correspondence = select(AssistanceMessage, UserAccount.username).join(UserAccount, UserAccount.id == AssistanceMessage.operator_id).join(
+        AssistanceApplication, AssistanceApplication.id == AssistanceMessage.application_id).where(
+        AssistanceApplication.patient_id == pid).order_by(AssistanceMessage.sequence)
+    for message, username in session.execute(correspondence):
+        messages[message.application_id].append({"from_staff": message.from_staff, "body": message.body,
+            "sent_on": message.sent_on, "due_on": message.due_on, **({"operator": username} if staff else {})})
     return {**extra, "plans": plan_rows, "patient_name": f"{patient.first_name} {patient.last_name}", "patient_id": pid,
             "balance_cents": activity[0]["balance_cents"] if activity else None, "activity": activity,
             "insurance": CoverageForm.model_validate(coverage, from_attributes=True) if coverage else None,
             "documents": sorted(docs, key=lambda d: (d["day"], d["id"]), reverse=True),
-            "applications": [application_data(row) for row in applications]}
+            "applications": [{**application_data(row), "messages": messages[row.id]} for row in applications]}
 
 
 def save_coverage(session, pid, data):
@@ -193,7 +200,13 @@ def pending(session):
     rows = session.execute(select(AssistanceApplication, Patient).join(Patient, Patient.id == AssistanceApplication.patient_id)
                            .where(AssistanceApplication.status == "pending", Patient.archived_at.is_(None))
                            .order_by(AssistanceApplication.submitted_on, AssistanceApplication.id))
-    return [{"id": a.id, "patient_id": p.id, "patient_name": f"{p.first_name} {p.last_name}",
+    latest = {}
+    for message in session.scalars(select(AssistanceMessage).join(AssistanceApplication)
+                                .where(AssistanceApplication.status == "pending").order_by(AssistanceMessage.sequence)):
+        latest[message.application_id] = message
+    return [{"id": a.id, "follow_up": ("Awaiting patient reply" if latest[a.id].from_staff else "Patient replied")
+                if a.id in latest else "New application",
+             "due_on": latest[a.id].due_on if a.id in latest else None, "patient_id": p.id, "patient_name": f"{p.first_name} {p.last_name}",
              "submitted_on": a.submitted_on} for a, p in rows]
 
 
@@ -209,7 +222,7 @@ def decide(session, pid, application_id, data, actor):
     if data.status == "approved":
         if not 0 < data.award_cents <= balance:
             raise HTTPException(422, "Enter an award greater than zero and no more than the current balance.")
-        session.add(BillingEntry(patient_id=pid, kind="assistance", description="Financial assistance award",
+        session.add(BillingEntry(patient_id=pid, kind="assistance", description="Financial assistance award", posted_by=actor,
                                  service_on=date.today(), posted_on=date.today(), amount_cents=data.award_cents,
                                  reference=f"assistance-{row.id}"))
     elif data.award_cents:
@@ -301,3 +314,36 @@ def schedule(plan, outstanding):
         covered -= applied
         parts.append(dict(due_on=date(year, month, day), amount_cents=amount, remaining_cents=amount-applied))
     return dict(charge_id=plan.charge_id, principal_cents=plan.principal_cents, remaining_cents=remaining, installments=parts)
+
+
+class AssistanceNote(Form):
+    application_id: int = Field(gt=0)
+    revision: int = Field(ge=0)
+    body: str = Field(min_length=1, max_length=500)
+    due_on: date | None = None
+    reference: UUID
+
+
+def send_assistance_note(session, pid, data, actor, from_staff):
+    lock_active_patient(session, pid)
+    application = session.get(AssistanceApplication, data.application_id)
+    if not application or application.patient_id != pid:
+        raise HTTPException(404, "Application not found.")
+    history = list(session.scalars(select(AssistanceMessage).where(
+        AssistanceMessage.application_id == application.id).order_by(AssistanceMessage.sequence)))
+    for item in history:
+        if item.reference == str(data.reference):
+            if (item.sequence == data.revision + 1 and item.operator_id == actor and item.body == data.body
+                    and item.due_on == data.due_on and item.from_staff == from_staff):
+                return
+            raise HTTPException(409, "This follow-up reference was already used.")
+    if application.status != "pending" or data.revision != len(history):
+        raise HTTPException(409, "Refresh the application to review its current status.")
+    if from_staff:
+        if data.due_on is None or data.due_on < date.today():
+            raise HTTPException(422, "Select today or later for the reply date.")
+    elif data.due_on or not history or not history[-1].from_staff:
+        raise HTTPException(409, "There is no open information request.")
+    session.add(AssistanceMessage(application_id=application.id, sequence=len(history)+1,
+        reference=str(data.reference), operator_id=actor, from_staff=from_staff, body=data.body,
+        sent_on=date.today(), due_on=data.due_on))

@@ -851,3 +851,18 @@ class ClaimEvent(Base):
     request: Mapped[dict] = mapped_column(JSON)
     actor_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AssistanceMessage(Base):
+    __tablename__ = "assistance_messages"
+    __table_args__ = (UniqueConstraint("application_id", "sequence", name="uq_assistance_sequence"),
+                      UniqueConstraint("application_id", "reference", name="uq_assistance_message"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("assistance_applications.id"))
+    sequence: Mapped[int]
+    operator_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    from_staff: Mapped[bool]
+    body: Mapped[str] = mapped_column(String(500))
+    due_on: Mapped[date | None]
+    sent_on: Mapped[date]
+    reference: Mapped[str] = mapped_column(String(36))

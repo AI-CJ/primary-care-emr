@@ -4,11 +4,11 @@ import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
 import { money, useBillingRead } from '../billingData'
-import { Allocate, PaymentPlans, Reverse, type Charge, type Plan, type Save } from './PaymentPlans'
+import { Allocate, PaymentPlans, Reverse, usePostingReference, type Charge, type Plan, type Save } from './PaymentPlans'
 import './Billing.css'
 
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }
-type Application = { id: number; submitted_on: string; household_size: number; annual_income: number; note: string; status: string; decision_note: string | null; award_cents: number }
+type Application = { messages: { body: string; from_staff: boolean; due_on: string | null; sent_on: string; operator?: string }[]; id: number; submitted_on: string; household_size: number; annual_income: number; note: string; status: string; decision_note: string | null; award_cents: number }
 type Document = { kind: string; id: number; day: string; title: string; fields: Record<string,string> }
 type Posting = { operator?: string; can_reverse?: boolean; target_charge_id?: number | null; id: number; type: string; description: string; posted_on: string; service_on: string; change_cents: number; balance_cents: number }
 type Account = { plans: Plan[]; charges?: Charge[]; activity: Posting[]; patient_id: number; patient_name: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
@@ -123,6 +123,23 @@ function Coverage({ insurance, name, save, editable, busy }: { insurance: Insura
   </section>
 }
 
+function Correspondence({application, base, staff, editable, save, busy}: {application: Application; base: string; staff: boolean; editable: boolean; save: Save; busy: boolean}) {
+  const reference = usePostingReference()
+  const last = application.messages.at(-1)
+  return <><ul className="assistance-thread">{application.messages.map((m, i) => <li key={i}>
+    <strong>{m.from_staff ? 'Patient accounts' : 'Patient'}</strong> · {formatPortalDate(m.sent_on)}{m.operator && ' · ' + m.operator}
+    <p>{m.body}</p>{m.due_on && <small>Reply requested by {formatPortalDate(m.due_on)}</small>}</li>)}</ul>
+    {editable && application.status === 'pending' && (staff || last?.from_staff) &&
+      <details key={application.messages.length}><summary>{staff ? 'Request information' : 'Reply to patient accounts'}</summary><form onSubmit={async e => {
+        e.preventDefault()
+        const form = new FormData(e.currentTarget)
+        const body = {application_id: application.id, revision: application.messages.length, body: form.get('message'), due_on: form.get('due')}
+        await save(base + (staff ? '/assistance/follow-up' : '/assistance/reply'), 'POST', {...body, reference: reference(body)}, 'Message sent.')
+      }}><fieldset disabled={busy}><label>Message<textarea name="message" required maxLength={500}/></label>
+        {staff && <label>Reply requested by<input type="date" name="due" defaultValue={localDate()} min={localDate()} required/></label>}
+        <button>Send message</button></fieldset></form></details>}</>
+}
+
 function Assistance({ account, staff, busy, archived, save, base }: { account: Account; staff: boolean; archived: boolean; busy: boolean; save: Save; base: string }) {
   const [applying, setApplying] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -147,6 +164,7 @@ function Assistance({ account, staff, busy, archived, save, base }: { account: A
       <p>{a.status === 'pending' ? 'Awaiting review' : a.status === 'approved' ? 'Approved · ' + money(a.award_cents) + ' credited' : 'Declined'}</p>
       {staff && <p>Household of {a.household_size} · Annual income {money(a.annual_income * 100)}</p>}
       {a.note && <p>{a.note}</p>}{a.decision_note && <p>{a.decision_note}</p>}
+      <Correspondence application={a} base={base} staff={staff} editable={!archived} busy={busy} save={save}/>
       {staff && !archived && a.status === 'pending' && <DecisionForm path={base + '/applications/' + a.id + '/decision'} balance={account.balance_cents ?? 0} busy={busy} save={save}/>}
     </article>)}
     {staff && !account.applications.length && <p>No applications on this account.</p>}

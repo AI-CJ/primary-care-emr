@@ -11,7 +11,7 @@ type AccountRow = { patient_id: number; patient_name: string; archived: boolean;
 type Worklist = { items: AccountRow[]; count: number; page: number; pages: number; as_of: string }
 type Report = { start: string; end: string; opening_cents: number; closing_cents: number; receivable_cents: number; credit_cents: number;
   lines: { kind: string; label: string; count: number; amount_cents: number }[] }
-type Application = { id: number; patient_id: number; patient_name: string; submitted_on: string }
+type Application = { follow_up: string; due_on: string | null; id: number; patient_id: number; patient_name: string; submitted_on: string }
 
 function Accounts({ revision, onOpen }: { revision: number; onOpen: (id: number) => void }) {
   const [filter, setFilter] = useState({ search: '', show: 'owed', as_of: localDate() })
@@ -104,7 +104,8 @@ export default function BillingDesk({ onOpen, chartError }: { onOpen: (id: numbe
         {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
         {data?.length === 0 && <p>No applications awaiting review.</p>}
         {data?.map(a => <div className="bill-queue-row" key={a.id}><button onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
-          <span>Submitted {formatPortalDate(a.submitted_on)}</span></div>)}
+          <span>{a.follow_up} · Submitted {formatPortalDate(a.submitted_on)}
+            {a.due_on && ' · Reply due ' + formatPortalDate(a.due_on)}</span></div>)}
       </section></>}
   </section></main>
 }
