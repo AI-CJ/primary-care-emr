@@ -125,10 +125,11 @@ def run(dist: Path):
                             if message.text.startswith("EMR startup ") else None)
                     start = monotonic()
                     page.goto(url, wait_until="domcontentloaded")
-                    expect(page.get_by_role("heading", name="Staff sign in")).to_be_visible()
+                    expect(page.get_by_role("heading", name="Patient sign in")).to_be_visible()
                     shell = monotonic() - start
                     expect(page.get_by_text("Workspace ready.", exact=True)).to_be_visible(timeout=TIMEOUT)
                     ready = monotonic() - start
+                    page.get_by_role("button", name="Switch to staff sign-in").click()
                     login, dashboard, queues = sign_in(page)
                     page.close()
                     payload = origin.body_bytes - before
@@ -154,6 +155,7 @@ def run(dist: Path):
                 page.once("dialog", lambda dialog: dialog.accept())
                 page.get_by_role("button", name="Demo reset").click()
                 expect(page.get_by_text("Workspace ready.", exact=True)).to_be_visible(timeout=TIMEOUT)
+                page.get_by_role("button", name="Switch to staff sign-in").click()
                 page.get_by_label("Username").fill("clinician")
                 page.get_by_label("Password").fill("incorrect-password")
                 page.get_by_role("button", name="Sign in", exact=True).click()

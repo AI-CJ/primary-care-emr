@@ -796,7 +796,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
 function App() {
   const [account, setAccount] = useState<SignedInAccount | null>(null)
   const signOutGuard = useRef<(() => boolean) | null>(null)
-  const [signInMode, setSignInMode] = useState<'staff' | 'patient'>('staff')
+  const [signInMode, setSignInMode] = useState<'staff' | 'patient'>('patient')
   const focusAfterTransition = useRef(false)
   const [signingOut, setSigningOut] = useState(false)
   const [homeRevision, setHomeRevision] = useState(0)
