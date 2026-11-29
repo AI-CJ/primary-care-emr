@@ -10,6 +10,7 @@ from random import Random
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
+from backend.vital_units import KG_PER_POUND, display_measurement
 from backend.chart_context_seed import daily_context, seed_chart_backgrounds
 from backend.longitudinal_seed import (
     DAY, ClinicCalendar, Course, CONSULTS, FUNCTION, WELL_VISITS, transfer_documents, visit_slots,
@@ -583,7 +584,7 @@ def add_clinic_population(session: Session, *, as_of: date,
                     plan += " " + doc.plan
             assessment += " " + _medication_note(chart, day, previous)
             appointment.reason_for_visit = reason
-            objective = f"BP {sbp}/{dbp} mmHg, pulse {pulse} bpm, weight {weight:.1f} kg."
+            objective = f"BP {sbp}/{dbp} mmHg, pulse {pulse} bpm, weight {display_measurement(weight, KG_PER_POUND)} lb."
             if previous_bp and not primary:
                 objective += f" Prior office BP {previous_bp} mmHg."
             instructions = plan if reason == "Cough and nasal congestion" else (primary.goal + "." if primary else WELL_VISITS[(pid + j) % len(WELL_VISITS)][3])

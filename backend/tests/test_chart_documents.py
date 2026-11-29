@@ -30,6 +30,16 @@ class ChartDocumentsTests(TestCase):
         response = self.client.post("/auth/login", json={"username": username, "password": BROWSER_PASSWORD})
         return {"Authorization": "Bearer " + response.json()["access_token"]}
 
+    def test_vital_documents_use_patient_facing_units(self):
+        staff, patient = self.login("clinician"), self.login("jordan.lee")
+        reading = {"height_cm": 177.8, "weight_kg": 45.359237, "recorded_on": date.today().isoformat()}
+        saved = self.client.post("/patients/1/vitals", headers=staff, json=reading)
+        self.assertEqual(saved.status_code, 201, saved.text)
+        for path, headers in (("/patients/1/documents", staff), ("/portal/documents", patient)):
+            docs = self.client.get(path, headers=headers).json()
+            self.assertTrue(any(d["fields"].get("Height (in)") == "70" and
+                                d["fields"].get("Weight (lb)") == "100" for d in docs))
+
     def test_release_rules_and_patient_scoping(self):
         provider = self.login("clinician")
         jordan = self.login("jordan.lee")
