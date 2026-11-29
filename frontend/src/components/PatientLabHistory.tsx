@@ -11,7 +11,7 @@ type PatientLabHistoryProps = {
 }
 
 const statusLabels: Record<PatientLabOrder['status'], string> = {
-  ordered: 'Pending',
+  ordered: 'Awaiting collection',
   resulted: 'Resulted',
   cancelled: 'Cancelled',
 }
@@ -110,10 +110,12 @@ function PatientLabHistory({ patientId, archived = false }: PatientLabHistoryPro
             <li className="patient-lab-row" key={order.id}>
               <div className="patient-lab-row-header">
                 <strong>{order.test_name}</strong>
-                <span className="patient-lab-status">{statusLabels[order.status]}</span>
+                <span className="patient-lab-status">{order.status === 'ordered' && order.specimen_collected_on ? 'Collected · Awaiting result' : statusLabels[order.status]}</span>
               </div>
               <p className="encounter-meta">
-                Collection due {order.due_on ? <time dateTime={order.due_on}>{order.due_on}</time> : 'date not recorded'}
+                {order.specimen_collected_on
+                  ? <>Collected in office <time dateTime={order.specimen_collected_on}>{order.specimen_collected_on}</time></>
+                  : <>Collection due {order.due_on ? <time dateTime={order.due_on}>{order.due_on}</time> : 'date not recorded'}</>}
                 {' · '}
                 {order.priority === 'urgent' ? 'Urgent' : 'Routine'}
                 {' · '}
@@ -149,7 +151,7 @@ function PatientLabHistory({ patientId, archived = false }: PatientLabHistoryPro
                   <p className="encounter-meta">
                     {order.result.released_at ? (
                       <>
-                        Released to portal preview{' '}
+                        Released to patient portal{' '}
                         <time dateTime={order.result.released_at}>
                           {new Date(order.result.released_at).toLocaleString()}
                         </time>

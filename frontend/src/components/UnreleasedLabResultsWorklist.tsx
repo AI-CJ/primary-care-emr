@@ -131,7 +131,7 @@ function UnreleasedLabResultsWorklist({
     ) return
 
     if (!window.confirm(
-      'Release this lab result to the patient portal preview? This cannot be undone.',
+      'Release this lab result to the patient portal? This cannot be undone.',
     )) return
 
     setIsReleasing(true)
@@ -156,7 +156,7 @@ function UnreleasedLabResultsWorklist({
       setResults((current) => current?.filter((item) => item.order_id !== order.order_id) ?? null)
       setReviewOrderId(null)
       setReviewResult(null)
-      setReleaseMessage(order.test_name + ' released to the portal preview for ' + order.patient_name + '.')
+      setReleaseMessage(order.test_name + ' released to the patient portal for ' + order.patient_name + '.')
     } catch (requestError) {
       setReleaseError(requestError instanceof Error
         ? requestError.message
@@ -174,10 +174,9 @@ function UnreleasedLabResultsWorklist({
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="unreleased-labs-heading">Lab Results to Release</h1>
+            <h1 id="unreleased-labs-heading">Lab results to review</h1>
             <p className="pending-lab-intro">
-              Recorded results from finalized visits awaiting staff release, with urgent requests first.
-              Review the result before releasing it to the portal preview. Open the patient chart for clinical context.
+              Review returned results from signed visits and release them to the patient portal. Results from urgent orders appear first.
             </p>
           </div>
           <button
@@ -293,7 +292,7 @@ function UnreleasedLabResultsWorklist({
                                     />
                                     <span>
                                       I reviewed this result and confirmed it is appropriate
-                                      to share in the patient portal preview.
+                                      to share in the patient portal.
                                     </span>
                                   </label>
                                   <button
@@ -302,7 +301,7 @@ function UnreleasedLabResultsWorklist({
                                     disabled={!releaseConfirmed || isReleasing}
                                     onClick={() => void handleRelease(result)}
                                   >
-                                    {isReleasing ? 'Releasing...' : 'Release to Portal Preview'}
+                                    {isReleasing ? 'Releasing...' : 'Release to patient portal'}
                                   </button>
                                 </>
                               )}

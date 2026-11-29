@@ -94,7 +94,7 @@ def sign_in(page):
     expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_visible(timeout=TIMEOUT)
     login = monotonic() - start
     expect(page.locator(".dashboard-queue strong")).to_have_text(
-        [re.compile(r"^[0-9]+\+?$")] * 6, timeout=TIMEOUT)
+        [re.compile(r"^[0-9]+\+?$")] * 5, timeout=TIMEOUT)
     dashboard = monotonic() - start
     queues = page.evaluate("window.__emrWorkQueueProfile")
     return login, dashboard, queues

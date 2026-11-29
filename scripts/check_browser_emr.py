@@ -97,6 +97,10 @@ def verify_lab_and_documents(page):
     sign_in(page, "Administrator")
     search(page, "Jordan")
     page.get_by_role("button", name="Lee, Jordan", exact=False).click()
+    chart_section(page, "Labs & referrals")
+    draw_history = page.locator(".patient-lab-row").filter(has_text="Basic metabolic panel")
+    expect(draw_history).to_contain_text("Collected · Awaiting result")
+    expect(draw_history.get_by_text("Collected in office", exact=False)).to_be_visible()
     chart_section(page, "Documents")
     docs = page.get_by_role("region", name="Chart documents")
     docs.get_by_role("button", name="Add financial document").click()
@@ -157,7 +161,7 @@ def run():
         # Each dashboard tile opens its real worklist.
         destinations = (
             ("Appointment requests", "Appointment change requests"),
-            ("Results to release", "Lab Results to Release"),
+            ("Lab results to review", "Lab results to review"),
             ("Open follow-ups", "Open Follow-ups"),
             ("Lab order tracking", "Lab order tracking"),
             ("Pending referrals", "Pending Referrals"),
@@ -433,7 +437,7 @@ def run():
         expect(note.get_by_role("button", name="Edit visit note", exact=False)).to_have_count(0)
         chart_section(page, "Labs & referrals")
         order = page.locator(".patient-lab-row").filter(has_text="Example screening panel")
-        expect(order).to_contain_text("Pending")
+        expect(order).to_contain_text("Awaiting collection")
         order.get_by_role("button", name="Record result", exact=True).click()
         order.get_by_label("Collection date *").fill("2026-01-15")
         order.get_by_label("Result details *").fill("Example result received for review.")
@@ -450,7 +454,7 @@ def run():
         page.get_by_role("searchbox", name="Find a request").fill("Example screening panel")
         expect(page.get_by_text("No pending requests match your filters.")).to_be_visible()
         staff_section(page, "Dashboard")
-        page.locator(".dashboard-queue").filter(has_text="Results to release").click()
+        page.locator(".dashboard-queue").filter(has_text="Lab results to review").click()
         expect(page.get_by_text("Example screening panel", exact=True)).to_be_visible()
         sign_out(page)
         patient_mode(page)
