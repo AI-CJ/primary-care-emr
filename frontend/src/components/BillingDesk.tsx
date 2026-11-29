@@ -37,8 +37,10 @@ function Accounts({ revision, onOpen }: { revision: number; onOpen: (id: number)
       <ul className="bill-account-list">{data.items.map(row => <li key={row.patient_id}>
         <div><button type="button" aria-label={'Open billing for ' + row.patient_name} onClick={() => onOpen(row.patient_id)}>{row.patient_name}</button>
           <small>Chart #{row.patient_id}{row.archived ? ' · Archived' : ''}</small></div>
-        <div><strong>{row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'}</strong>
+        <div className="billing-aging"><strong>{row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'}</strong>
           {row.oldest_posted_on && <small>Oldest open charge · {formatPortalDate(row.oldest_posted_on)}</small>}
+          {row.balance_cents > 0 && <div className="aging-strip" aria-hidden="true">{ages.map(age => row.buckets[age] > 0 &&
+            <i key={age} style={{flexGrow: row.buckets[age]}} data-age={age}/>)}</div>}
           {row.balance_cents > 0 && <small>{ages.filter(age => row.buckets[age] > 0).map(age => age + ' days: ' + money(row.buckets[age])).join(' · ')}</small>}</div>
       </li>)}</ul>
       {data.pages > 1 && <nav aria-label="Billing accounts pages" className="bill-actions">
@@ -78,16 +80,24 @@ function Reconciliation({ revision }: { revision: number }) {
 export default function BillingDesk({ onOpen, chartError }: { onOpen: (id: number) => void; chartError: string | null }) {
   const [revision, setRevision] = useState(0)
   const [report, setReport] = useState(false)
+  const today = localDate()
+  const {data: totals, error: totalsError} = useBillingRead<Report>(
+    '/admin/billing/reconciliation?' + new URLSearchParams({start: today, end: today}), revision,
+  )
   const {data, error} = useBillingRead<Application[]>('/admin/billing/applications', revision)
-  return <main className="search-page"><section className="search-panel billing"><header className="search-panel-header">
-    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1></div>
+  return <main className="search-page"><section className="search-panel billing"><header className="billing-desk-masthead">
+    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1><time dateTime={today}>{formatPortalDate(today)}</time></div>
+    {totals && <dl className="billing-desk-totals"><div><dt>Patient receivables</dt><dd>{money(totals.receivable_cents)}</dd></div>
+      <div><dt>Account credits</dt><dd>{money(totals.credit_cents)}</dd></div></dl>}
+    {totalsError && <p role="alert">{totalsError}</p>}
     <button onClick={() => setRevision(n => n + 1)}>Refresh</button></header>
     <div className="bill-actions" role="group" aria-label="Billing views">
       <button aria-pressed={!report} onClick={() => setReport(false)}>Account worklist</button>
-      <button aria-pressed={report} onClick={() => setReport(true)}>Reconciliation</button></div>
+      <button aria-pressed={report} onClick={() => setReport(true)}>Reconciliation</button>
+      {!report && data && <a className="billing-assistance-link" href="#assistance-review-title">Assistance to review ({data.length})</a>}</div>
     {chartError && <p role="alert">{chartError}</p>}
     {report ? <Reconciliation revision={revision} /> : <><Accounts revision={revision} onOpen={onOpen} />
-      <section className="billing-panel" aria-label="Assistance review"><h2>Assistance applications</h2>
+      <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
         {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
         {data?.length === 0 && <p>No applications awaiting review.</p>}
         {data?.map(a => <div className="bill-queue-row" key={a.id}><button onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>

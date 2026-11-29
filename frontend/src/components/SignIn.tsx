@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { API_BASE_URL, BROWSER_MODE, apiFetch, getApiErrorMessage, setAccessToken } from '../api'
 import './StaffSignIn.css'
+import clinicWelcome from '../assets/practice-welcome.webp'
 import { BrandMark, CareIllustration } from './BrandArtwork'
 import { WorkspaceIcon } from './WorkspaceIcon'
 
@@ -93,15 +94,21 @@ export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) 
       <div className="sign-in-layout">
       <div className="sign-in-intro">
         <div className="sign-in-brand"><BrandMark /> Primary Care EMR</div>
-        <p className="sign-in-kicker">{mode === 'staff' ? 'Clinical workspace' : 'Your patient portal'}</p>
-        <p className="sign-in-headline">{mode === 'staff' ? <>Connected care.<br />Clearer workflows.</> : <>Your health.<br />All in one place.</>}</p>
-        <p>{mode === 'staff' ? 'Patient records, clinical documentation, and care coordination in one workspace.' : 'Find your appointments, health records and care instructions whenever you need them.'}</p>
-        <CareIllustration patient={mode === 'patient'} />
-        <div className="sign-in-intro-rule" />
-        <p className="sign-in-intro-detail">{mode === 'staff' ? 'Clinical access is based on your account role.' : 'Sign in to see your own health information.'}</p>
+        <div className="sign-in-intro-copy">
+          <p className="sign-in-headline">{mode === 'patient' ? 'Your patient portal' : 'Clinical workspace'}</p>
+          <p>{mode === 'patient' ? 'Your appointments, health records and billing in one place.' : 'Patient records, clinical documentation and practice operations.'}</p>
+        </div>
+        {mode === 'patient' ? <img className="clinic-photo" src={clinicWelcome} alt="" fetchPriority="high" /> : <CareIllustration patient={false} />}
       </div>
       <section className="sign-in-panel" aria-labelledby="sign-in-title">
-        <p className="sign-in-eyebrow">{mode === 'patient' ? 'Patient portal' : 'Clinical workspace'}</p>
+        <div className="workspace-switch" role="group" aria-label="Sign-in workspace">
+          {(['patient', 'staff'] as const).map(option => <button key={option} type="button" disabled={busy}
+            aria-pressed={mode === option} aria-label={mode === option ? (option === 'patient' ? 'Patient sign-in selected' : 'Staff sign-in selected') : 'Switch to ' + option + ' sign-in'}
+            onClick={() => { if (option !== mode) onModeChange(option) }}>
+            <WorkspaceIcon name={option === 'patient' ? 'person' : 'clinician'} size={16} />
+            {option === 'patient' ? 'Patient' : 'Staff'}
+          </button>)}
+        </div>
         <h1 id="sign-in-title">{mode === 'patient' ? 'Patient sign in' : 'Staff sign in'}</h1>
         <p className="sign-in-description">{BROWSER_MODE ? 'Choose an account to open your workspace.' : 'Enter your account credentials to continue.'}</p>
         {BROWSER_MODE && (
@@ -153,14 +160,7 @@ export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) 
               : preparation === 'ready' ? 'Workspace ready.'
                 : 'Workspace preparation did not complete. If sign-in fails, use Demo reset.' : ''}
         </p>
-        <button
-          type="button"
-          className="sign-in-switch"
-          disabled={busy}
-          onClick={() => onModeChange(mode === 'staff' ? 'patient' : 'staff')}
-        >
-          {mode === 'staff' ? 'Switch to patient sign-in' : 'Switch to staff sign-in'}
-        </button>
+
       </section>
       </div>
     </main>

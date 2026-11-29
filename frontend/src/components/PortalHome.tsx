@@ -79,7 +79,10 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
   return <div className="portal-home">
     <div className="portal-feed">
     <section className="portal-next-visit" aria-labelledby="portal-next-visit-title">
-      <div><p className="portal-next-label"><WorkspaceIcon name="calendar" size={24} /> Upcoming care</p><h2 id="portal-next-visit-title">Your next appointment</h2>
+      <div>{next && <div className="visit-date-tile" aria-hidden="true">
+          <span>{new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(next.scheduled_date + 'T12:00:00Z'))}</span>
+          <strong>{Number(next.scheduled_date.slice(-2))}</strong></div>}
+        <p className="portal-next-label"><WorkspaceIcon name="calendar" size={24} /> Upcoming care</p><h2 id="portal-next-visit-title">Your next appointment</h2>
         {result.status === 'loading' && <p role="status">Loading appointments…</p>}
         {result.status === 'error' && <><p role="alert">We couldn't load your appointments.</p><button type="button" onClick={() => setRefresh(n => n + 1)}>Try again</button></>}
         {result.status === 'ready' && (next ? <><p className="next-visit-date"><time dateTime={next.scheduled_date + 'T' + next.start_time}>{dateLabel}</time></p><p>{next.reason_for_visit}{next.status === 'checked_in' ? ' · Checked in' : ''}</p></> : <p>No upcoming appointments are listed.</p>)}

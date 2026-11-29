@@ -71,3 +71,32 @@
 .bill-account-list small { color: #436157; }
 .billing .bill-actions { align-items: center; }
 .billing .bill-actions [aria-pressed=true] { background: #225e4f; color: white; }
+
+.role-admin .billing { --bill-ink: #553765; --bill-wash: #f3edf5; }
+.role-admin .billing-panel { border-color: #d8ccdd; border-radius: 10px; }
+.role-admin .billing .bill-balance { color: #42284c; background: #f3edf5; border-color: #c9b7cf; }
+.role-admin .billing .bill-balance small { color: #684c70; }
+.role-admin .billing .bill-actions [aria-pressed=true] { background: var(--bill-ink); border-color: var(--bill-ink); color: white; }
+.role-admin .bill-account-list li { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 1rem; }
+.role-admin .billing .bill-account-list button { color: var(--bill-ink); border-color: #b0a1b6; }
+.aging-strip { display: flex; gap: 2px; height: 5px; margin: .4rem 0; max-width: 13rem; overflow: hidden; border-radius: 3px; }
+.aging-strip i { background: #50796b; }
+.aging-strip i[data-age="31-60"] { background: #7b6989; }
+.aging-strip i[data-age="61-90"] { background: #aa754a; }
+.aging-strip i[data-age="91+"] { background: #9a5368; }
+@media (max-width:540px) { .role-admin .bill-account-list li { grid-template-columns: minmax(0,1fr); gap: .2rem; } }
+
+.billing-desk-masthead { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 2rem; padding: clamp(1rem,2vw,1.75rem); margin-bottom: 1.1rem; color: #faf5fa; background: #3e334b; border-radius: 11px; }
+.billing-desk-masthead h1 { display: inline-block; color: white; margin: .25rem 0; line-height: 1.1; letter-spacing: -.045em; }
+.billing-desk-masthead .workspace-eyebrow { color: #e2cee5; margin: 0; }
+.billing-desk-masthead time { display: block; color: #f1e8f0; font-size: .86rem; }
+.billing .billing-desk-totals { display: flex; flex-wrap: wrap; gap: .85rem 2rem; margin: 0 0 0 auto; }
+.billing .billing-desk-totals > div { display: block; border: 0; padding: 0 0 0 .9rem; border-left: 2px solid #ad8fb7; }
+.billing-desk-totals dt { color: #e8ddea; font-size: .8rem; }
+.billing-desk-totals dd { color: #fff; font-size: clamp(1.2rem,2vw,1.75rem); font-weight: 650; font-variant-numeric: tabular-nums; }
+.billing .billing-desk-masthead button { background: #55485e; color: white; border-color: #bbabbe; }
+.billing .billing-assistance-link { display: inline-flex; align-items: center; min-height: 44px; padding: .35rem .4rem; color: #553765; }
+@media (max-width:700px) {
+  .billing-desk-masthead { align-items: flex-start; justify-content: space-between; gap: .8rem; }
+  .billing .billing-desk-totals { flex-basis: 100%; order: 1; margin: 0; }
+}

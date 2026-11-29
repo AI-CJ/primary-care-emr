@@ -83,6 +83,10 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
   const checkedIn = entries.filter(entry => entry.appointment.status === 'checked_in').length
   const [arrivalFilter, setArrivalFilter] = useState<'all' | 'checked_in'>('all')
   const roster = arrivalFilter === 'all' ? entries : entries.filter(entry => entry.appointment.status === 'checked_in')
+  const dayLoad = [
+    { label: 'Morning', count: entries.filter(({ appointment }) => appointment.start_time < '12:00').length },
+    { label: 'Afternoon', count: entries.filter(({ appointment }) => appointment.start_time >= '12:00').length },
+  ]
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
@@ -103,6 +107,11 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
       <div className="dashboard-actions"><button type="button" onClick={() => onNavigate('schedule')}>Open clinic schedule <span aria-hidden="true">→</span></button>
         {isAdmin && <button type="button" onClick={() => onNavigate('desk')}>Lab check-in and collection <span aria-hidden="true">→</span></button>}
         <button type="button" onClick={() => onNavigate('patients')}>Find a patient <span aria-hidden="true">→</span></button></div>
+      {schedule.status === 'ready' && entries.length > 0 && <div className="clinic-day-load" aria-label="Appointments by time of day" role="group">
+        {dayLoad.map(period => <div key={period.label}>
+          <span>{period.label}</span><meter min={0} max={entries.length} value={period.count} aria-label={period.label + ' appointments'} /><strong>{period.count}</strong>
+        </div>)}
+      </div>}
       {chartError && <p role="alert">{chartError}</p>}
       {schedule.status === 'ready' && <div className="roster">
         <div className="roster-filter" role="group" aria-label="Appointment status">
