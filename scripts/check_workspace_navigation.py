@@ -2,6 +2,16 @@
 from playwright.sync_api import expect
 
 
+PATIENT_HOME_SECTIONS = ("Appointments & visits", "Test results & referrals", "My health", "Messages",
+                         "Documents", "Vaccinations", "Care plan", "Billing", "Settings")
+
+
+def verify_home_destinations(nav):
+    expect(nav.get_by_role("button")).to_have_count(len(PATIENT_HOME_SECTIONS))
+    for name in PATIENT_HOME_SECTIONS:
+        expect(nav.get_by_role("button", name=name, exact=True)).to_be_visible()
+
+
 def exercise_workspace_navigation(page):
     home = page.get_by_role("button", name="Workspace home", exact=True)
 
@@ -15,9 +25,8 @@ def exercise_workspace_navigation(page):
     page.set_viewport_size({"width": 320, "height": 800})
     return_home("Your patient portal")
     portal_nav = page.get_by_role("navigation", name="Patient portal sections")
-    sections = [item.inner_text() for item in portal_nav.locator("button strong").all()]
-    assert len(sections) == 8, sections
-    for label in sections:
+    verify_home_destinations(portal_nav)
+    for label in PATIENT_HOME_SECTIONS:
         portal_nav.get_by_role("button", name=label, exact=True).click()
         if label == "Settings":
             page.get_by_label("Preferred contact method").select_option("email")
