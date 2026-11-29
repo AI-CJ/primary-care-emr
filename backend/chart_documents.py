@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.billing import account_documents, entries_for
 from backend.vital_units import CM_PER_INCH, KG_PER_POUND, display_measurement
 from backend.models import (
     Allergy, Appointment, CareGoal, CareGoalProgress, FollowUpTask, Encounter, EncounterAddendum, FinancialDocument, ImagingReport,
@@ -147,6 +148,8 @@ def list_documents(session: Session, patient_id: int, *, portal: bool, financial
         add("Lab visits", v.id, v.checked_in_at.date(), "Phlebotomy visit", "Lab desk", "Checked out" if v.checked_out_at else "Checked in",
             {"Arrived": v.checked_in_at, "Departed": v.checked_out_at})
     if financial:
+        for d in account_documents(entries_for(session, patient_id)):
+            add(d["kind"], d["id"], d["day"], d["title"], "Patient accounts", "Shared", d["fields"])
         for b in rows(FinancialDocument, *([FinancialDocument.shared_on <= date.today()] if portal else [])):
             add("Financial", b.id, b.issued_on, b.title, "Patient accounts", "Shared" if b.shared_on else "Staff only", {"Statement": b.body})
     return sorted(records, key=lambda d: (d.day or date.min, d.kind, d.id), reverse=True)

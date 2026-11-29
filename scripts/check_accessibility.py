@@ -365,6 +365,9 @@ def run():
         skip = page.get_by_role("link", name="Skip to main content", exact=True)
         expect(skip).to_be_focused()
         page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name="Patient sign in", exact=True)).to_be_focused()
+        assert_exposed(page, "button", "Sign in as Jordan Lee")
+        keyboard_click(page, page.get_by_role("button", name="Switch to staff sign-in"))
         expect(page.get_by_role("heading", name="Staff sign in", exact=True)).to_be_focused()
         inspect_screen(page, "Staff sign-in")
         assert_exposed(page, "group", "Available accounts")
@@ -420,7 +423,7 @@ def run():
         assert_solid_contrast(page.get_by_role("navigation", name="Patient portal sections")
                               .get_by_role("button", name="My health", exact=True))
         nav = page.get_by_role("navigation", name="Patient portal sections")
-        expect(nav.get_by_role("button")).to_have_count(7)
+        expect(nav.get_by_role("button")).to_have_count(8)
         health = assert_exposed(page, "button", "My health")[0]
         assert "Medications, conditions" in ax_value(health, "description")
         keyboard_click(page, nav.get_by_role("button", name="Documents", exact=True))

@@ -10,6 +10,7 @@ from random import Random
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
+from backend.billing_seed import seed_patient_accounts
 from backend.vital_units import KG_PER_POUND, display_measurement
 from backend.chart_context_seed import daily_context, seed_chart_backgrounds
 from backend.longitudinal_seed import (
@@ -20,7 +21,7 @@ from backend.encounter_medications import SNAPSHOT_FIELDS as MEDICATION_FIELDS
 from backend.encounter_vitals import SNAPSHOT_FIELDS as VITAL_FIELDS
 from backend.vaccine_seed import seed_vaccination_history
 from backend.models import (
-    FinancialDocument, Allergy, Appointment, AppointmentChangeRequest, AppointmentStatusChange, CareGoal, CareGoalProgress,
+    Allergy, Appointment, AppointmentChangeRequest, AppointmentStatusChange, CareGoal, CareGoalProgress,
     Encounter, EncounterMedication, EncounterProblem, EncounterVital, FollowUpTask, ImagingReport, OutsideRecord, LabOrder, LabOrderIndication,
     LabResult, Medication, MedicationIndication, Patient, Problem, Referral, Vital,
 )
@@ -713,16 +714,7 @@ def add_clinic_population(session: Session, *, as_of: date,
     for doc in session.scalars(select(OutsideRecord)):
         if doc.kind == "Outside laboratory report" or (doc.kind == "Specialist consultation" and doc.patient_id % 3 == 1):
             doc.shared_on = doc.received_on
-    latest_visits = session.execute(select(Encounter.patient_id, func.max(Encounter.visit_date)).group_by(Encounter.patient_id))
-    for pid, last_visit in latest_visits:
-        if last_visit > as_of - 3 * DAY:
-            continue
-        issued = last_visit + 2 * DAY
-        amount = (15, 20, 25, 30)[pid % 4]
-        paid = pid % 3 != 0
-        session.add(FinancialDocument(patient_id=pid, issued_on=issued, title="Office visit statement",
-            body=f"Service date {last_visit}. Visit copay ${amount}.00. Payment received ${amount if paid else 0}.00. "
-                 f"Balance ${0 if paid else amount}.00.", shared_on=issued if pid % 5 else None))
+    seed_patient_accounts(session, as_of)
     seed_vaccination_history(session, as_of=as_of)
     # The reference enrichments above also attach terminology codes to the
     # regimens. Sign a snapshot of the list as it appeared on the visit date.

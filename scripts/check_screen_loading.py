@@ -13,6 +13,7 @@ def exercise_screen_loading(browser, url):
         for deferred in ("EncounterList-", "PatientPortal-"):
             assert not any(deferred in request for request in requested), deferred
 
+        page.get_by_role("button", name="Switch to staff sign-in").click()
         page.get_by_role("button", name="Sign in as Clinician", exact=True).click()
         expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_focused()
         assert not any("EncounterList-" in request for request in requested)
