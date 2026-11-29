@@ -34,6 +34,10 @@ class PatientAccountsTests(TestCase):
         self.post_entry("payment", 2000)
         result = self.get_account()
         self.assertEqual(result["balance_cents"], 4000)
+        self.assertEqual([(row["type"], row["change_cents"], row["balance_cents"]) for row in result["activity"]],
+                         [("Patient payment", -2000, 4000), ("Insurance payment", -9000, 6000),
+                          ("Charge", 15000, 15000)])
+        self.assertEqual(self.client.get("/portal/billing", headers=self.other).json()["activity"], [])
         docs = {d["kind"]: d for d in result["documents"]}
         self.assertEqual(docs["Annual payment summary"]["fields"]["Total patient payments"], "$20.00")
         self.assertEqual(docs["Billing statement"]["fields"]["Closing balance"], "$40.00")

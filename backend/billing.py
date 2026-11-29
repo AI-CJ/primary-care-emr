@@ -74,6 +74,22 @@ def money(cents):
     return f"{'-' if cents < 0 else ''}${abs(cents) // 100:,}.{abs(cents) % 100:02}"
 
 
+ENTRY_LABELS = {"charge": "Charge", "payment": "Patient payment", "insurance": "Insurance payment",
+                "adjustment": "Adjustment", "assistance": "Financial assistance"}
+
+
+def account_activity(entries):
+    balance = 0
+    activity = []
+    for entry in entries:
+        change = signed(entry)
+        balance += change
+        activity.append({"id": entry.id, "type": ENTRY_LABELS[entry.kind], "description": entry.description,
+                         "posted_on": entry.posted_on, "service_on": entry.service_on,
+                         "change_cents": change, "balance_cents": balance})
+    return activity[::-1]
+
+
 def account_documents(entries):
     months, payments = defaultdict(list), defaultdict(list)
     docs = []
@@ -88,8 +104,7 @@ def account_documents(entries):
     for month, rows in months.items():
         fields = {"Opening balance": money(balance)}
         for e in rows:
-            label = {"insurance": "Insurance payment", "adjustment": "Plan adjustment", "payment": "Patient payment",
-                     "assistance": "Financial assistance", "charge": "Charge"}[e.kind]
+            label = ENTRY_LABELS[e.kind]
             fields[f"{e.posted_on} · {label} #{e.id}"] = f"{e.description} (service {e.service_on}) · {money(signed(e))}"
             balance += signed(e)
         fields["Closing balance"] = money(balance)
@@ -114,6 +129,7 @@ def account(session: Session, pid: int):
         raise HTTPException(404, "Patient not found.")
     entries = entries_for(session, pid)
     coverage = session.get(InsuranceCoverage, pid)
+    activity = account_activity(entries)
     docs = account_documents(entries)
     for d in session.scalars(select(FinancialDocument).where(FinancialDocument.patient_id == pid,
                                                              FinancialDocument.shared_on <= date.today())):
@@ -121,7 +137,7 @@ def account(session: Session, pid: int):
     applications = session.scalars(select(AssistanceApplication).where(AssistanceApplication.patient_id == pid)
                                   .order_by(AssistanceApplication.id.desc()))
     return {"patient_name": f"{patient.first_name} {patient.last_name}", "patient_id": pid,
-            "balance_cents": sum(map(signed, entries)) if entries else None,
+            "balance_cents": activity[0]["balance_cents"] if activity else None, "activity": activity,
             "insurance": CoverageForm.model_validate(coverage, from_attributes=True) if coverage else None,
             "documents": sorted(docs, key=lambda d: (d["day"], d["id"]), reverse=True),
             "applications": [application_data(row) for row in applications]}

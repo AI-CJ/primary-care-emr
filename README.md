@@ -46,6 +46,8 @@ The patient experience uses a lighter visual treatment and plain-language naviga
 
 Open **Billing** from patient home to see the posted balance, update insurance or apply for financial assistance. Monthly statements show charges, plan adjustments and payments. Itemized receipts show the service and amount paid. Annual summaries group the patient's payments by calendar year for tax records. Each document can be printed, saved as a PDF through the print dialog or downloaded as text.
 
+Every demo chart has a billing registration. Patients who have received care can browse dated charges, coverage decisions, payments and assistance credits in **Account activity**, with a running balance. Select a posting year or document year to review an earlier period. Maria Thompson is a multiyear example. A new patient awaiting a first visit can see their account registration before there are any visit charges.
+
 Administrators can review assistance applications under **Administration → Billing**, or open **Billing** inside a patient's chart to post transactions. Approving assistance posts a credit and makes the decision visible to the patient. The public demo uses fictional accounts and resets on reload.
 
 ### Reference terminology

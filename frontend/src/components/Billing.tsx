@@ -8,7 +8,8 @@ import './Billing.css'
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }
 type Application = { id: number; submitted_on: string; household_size: number; annual_income: number; note: string; status: string; decision_note: string | null; award_cents: number }
 type Document = { kind: string; id: number; day: string; title: string; fields: Record<string,string> }
-type Account = { patient_id: number; patient_name: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
+type Posting = { id: number; type: string; description: string; posted_on: string; service_on: string; change_cents: number; balance_cents: number }
+type Account = { activity: Posting[]; patient_id: number; patient_name: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
 type QueueItem = { id: number; patient_id: number; patient_name: string; submitted_on: string }
 type Save = (url: string, method: string, payload: object, notice: string) => Promise<boolean>
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
@@ -49,8 +50,40 @@ function download(doc: Document, account: Account) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+const rowsPerPage = 6
+
+function YearFilter({ label, dates, value, onChange }: {
+  label: string; dates: string[]; value: string; onChange: (year: string) => void
+}) {
+  const years = [...new Set(dates.map(day => day.slice(0, 4)))].sort().reverse()
+  if (years.length < 2) return null
+  return <label>{label}<select value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">All years</option>{years.map(year => <option key={year}>{year}</option>)}
+  </select></label>
+}
+
+function AccountActivity({ activity }: { activity: Posting[] }) {
+  const [year, setYear] = useState('')
+  const [limit, setLimit] = useState(rowsPerPage)
+  const filtered = activity.filter(row => row.posted_on.startsWith(year))
+  return <section className="billing-panel" aria-label="Account activity">
+    <header><h3>Account activity</h3><YearFilter label="Posting year" dates={activity.map(row => row.posted_on)}
+      value={year} onChange={next => { setYear(next); setLimit(rowsPerPage) }} /></header>
+    {filtered.length === 0 ? <p>No transactions have posted.</p> :
+      <ul className="bill-postings">{filtered.slice(0, limit).map(row => <li key={row.id}>
+        <div><strong>{row.type}</strong><span>{money(row.change_cents)}</span></div>
+        <p>{row.description}</p>
+        <small>Posted {formatPortalDate(row.posted_on)}{row.service_on !== row.posted_on && <> · Service {formatPortalDate(row.service_on)}</>}</small>
+        <small>{row.balance_cents < 0 ? 'Credit after posting' : 'Balance after posting'} {money(Math.abs(row.balance_cents))}</small>
+      </li>)}</ul>}
+    {filtered.length > limit && <button type="button" onClick={() => setLimit(limit + rowsPerPage)}>Show older transactions</button>}
+  </section>
+}
+
 function BillingDocuments({ account }: { account: Account }) {
   const [filter, setFilter] = useState('')
+  const [year, setYear] = useState('')
+  const [limit, setLimit] = useState(rowsPerPage)
   const [printDocument, setPrintDocument] = useState<Document | null>(null)
   useEffect(() => {
     if (!printDocument) return
@@ -59,17 +92,20 @@ function BillingDocuments({ account }: { account: Account }) {
     window.print()
     return () => window.removeEventListener('afterprint', finish)
   }, [printDocument])
-  const visible = account.documents.filter(d => !filter || d.kind === filter)
+  const visible = account.documents.filter(d => (!filter || d.kind === filter) && d.day.startsWith(year))
   return <section className="billing-panel"><header><h3>Statements, receipts and tax records</h3>
-    <label>Document type<select value={filter} onChange={e => setFilter(e.target.value)}>
+    <div className="bill-document-filters"><YearFilter label="Document year" dates={account.documents.map(doc => doc.day)}
+      value={year} onChange={next => { setYear(next); setLimit(rowsPerPage) }} />
+    <label>Document type<select value={filter} onChange={e => { setFilter(e.target.value); setLimit(rowsPerPage) }}>
       <option value="">All documents</option>{['Billing statement','Itemized receipt','Annual payment summary','Shared document'].map(t => <option key={t} value={t}>{t === 'Annual payment summary' ? 'Annual tax records' : t}</option>)}
-    </select></label></header>
+    </select></label></div></header>
     {visible.length === 0 && <p>No documents in this category.</p>}
-    {visible.map(d => <details key={d.kind + d.id} className="bill-document"><summary><strong>{d.title}</strong><small>{formatPortalDate(d.day)}</small></summary>
+    {visible.slice(0, limit).map(d => <details key={d.kind + d.id} className="bill-document"><summary><strong>{d.title}</strong><small>{formatPortalDate(d.day)}</small></summary>
       <dl>{Object.entries(d.fields).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="bill-actions"><button type="button" onClick={() => setPrintDocument(d)}>Print or save PDF</button>
         <button type="button" onClick={() => download(d, account)}>Download text copy</button></div>
     </details>)}
+    {visible.length > limit && <button type="button" onClick={() => setLimit(limit + rowsPerPage)}>Show more documents</button>}
     {printDocument && createPortal(<article className="billing-printout">
       <p>Primary Care EMR · Patient accounts</p><h1>{printDocument.title}</h1>
       <p>{account.patient_name} · Chart #{account.patient_id}<br/>{formatPortalDate(printDocument.day)}</p>
@@ -195,7 +231,7 @@ export default function Billing({ patientId, archived = false, active = true }: 
     {notice && <p role="status">{notice}</p>}{actionError && <p role="alert">{actionError} <button type="button" onClick={() => { setActionError(''); setRevision(n => n + 1) }}>Refresh billing</button></p>}
     {account && <><div className="bill-balance"><div><small>Patient accounts</small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
       <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
-      <div className="bill-columns"><div><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
+      <div className="bill-columns"><div><AccountActivity activity={account.activity}/><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
         <Coverage insurance={account.insurance} name={account.patient_name} editable={patientId === undefined} busy={busy} save={save}/>
         <Assistance account={account} staff={patientId !== undefined} archived={archived} busy={busy} base={base} save={save}/>
       </div></div></>}
