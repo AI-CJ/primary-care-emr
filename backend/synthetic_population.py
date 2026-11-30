@@ -747,7 +747,7 @@ def add_clinic_population(session: Session, *, as_of: date,
         session.execute(insert(EncounterMedication), medication_links)
 
 
-def extend_browser_population() -> None:
+def extend_browser_population(demo_hashes_json: str) -> None:
     """Extend only the fixed, freshly created tab-local demonstration dataset."""
     import sys
     from backend.database import engine
@@ -755,6 +755,10 @@ def extend_browser_population() -> None:
 
     if sys.platform != "emscripten" or engine.dialect.name != "sqlite" or engine.url.database not in (None, "", ":memory:"):
         raise RuntimeError("Population extension is restricted to the browser demo")
+    from backend.browser_demo import _validated_demo_hashes, seed_patient_logins
+    hashes = _validated_demo_hashes(demo_hashes_json)
+    if hashes is None:
+        raise RuntimeError("Secure browser password initialization unavailable")
     with Session(engine) as session:
         patients = session.scalars(select(Patient).order_by(Patient.id)).all()
         if [(p.first_name, p.last_name) for p in patients] != [
@@ -763,6 +767,7 @@ def extend_browser_population() -> None:
             raise RuntimeError("Expected the original three reference charts")
         add_clinic_population(session, as_of=date.today(), reference_patients=tuple(patients[1:]),
                               browser_index_patient=patients[0])
+        seed_patient_logins(session, hashes, reference_charts=False)
         seed_lab_checkouts(session, reference_ids=[p.id for p in patients])
         if session.scalar(select(func.count()).select_from(Patient)) != POPULATION_SIZE:
             raise RuntimeError("Synthetic patient population did not initialize")

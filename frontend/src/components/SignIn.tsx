@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { API_BASE_URL, BROWSER_MODE, apiFetch, getApiErrorMessage, setAccessToken } from '../api'
+import demoPatients from '../../../backend/data/demo-patients.json'
 import './StaffSignIn.css'
 import clinicWelcome from '../assets/practice-welcome.webp'
 import { BrandMark, CareIllustration } from './BrandArtwork'
@@ -20,6 +21,12 @@ type SignInProps = {
   onModeChange: (mode: 'staff' | 'patient') => void
   onSignedIn: (account: SignedInAccount) => void
 }
+
+const patientChoices = demoPatients.map(patient => ({ ...patient, description: 'Chart #' + patient.chart }))
+const staffChoices = [
+  { username: 'admin', name: 'Administrator', description: 'Scheduling, patient accounts, blood draws and lab checkout' },
+  { username: 'clinician', name: 'Clinician', description: 'Patient care and clinic work queues' },
+]
 
 export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) {
   const [username, setUsername] = useState('')
@@ -114,14 +121,11 @@ export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) 
         <h1 id="sign-in-title">{mode === 'patient' ? 'Patient sign in' : 'Staff sign in'}</h1>
         <p className="sign-in-description">{BROWSER_MODE ? 'Choose an account to open your workspace.' : 'Enter your account credentials to continue.'}</p>
         {BROWSER_MODE && (
-          <div className="account-choices" role="group" aria-label="Available accounts">
-            {(mode === 'staff'
-              ? [{ username: 'admin', name: 'Administrator', description: 'Scheduling, patient accounts, blood draws and lab checkout' }, { username: 'clinician', name: 'Clinician', description: 'Patient care and clinic work queues' }]
-              : [{ username: 'jordan.lee', name: 'Jordan Lee', description: 'Health record and appointments' }, { username: 'maria.thompson', name: 'Maria Thompson', description: 'Health record and appointments' }]
-            ).map((choice) => (
+          <div className={'account-choices' + (mode === 'patient' ? ' patient-account-choices' : '')} role="group" aria-label="Available accounts">
+            {(mode === 'staff' ? staffChoices : patientChoices).map((choice) => (
               <button key={choice.username} type="button" disabled={busy} aria-label={'Sign in as ' + choice.name} aria-describedby={'account-description-' + choice.username}
                 onClick={() => void signIn(choice.username, 'Welcome-EMR-2026')}>
-                <span className="account-choice-icon"><WorkspaceIcon name={mode === 'patient' ? 'person' : choice.username === 'admin' ? 'audit' : 'clinician'} size={24} /></span>
+                {mode === 'staff' && <span className="account-choice-icon"><WorkspaceIcon name={choice.username === 'admin' ? 'audit' : 'clinician'} size={24} /></span>}
                 <span className="account-choice-copy"><strong>{choice.name}</strong><small id={'account-description-' + choice.username}>{choice.description}</small></span>
                 <WorkspaceIcon name="arrow" size={18} />
               </button>

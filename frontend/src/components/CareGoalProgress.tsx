@@ -61,6 +61,7 @@ function CareGoalProgress({ goalId, goalTitle, isActive }: CareGoalProgressProps
 
   async function saveProgress(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     const trimmedNote = note.trim()
     if (!trimmedNote) {
       setSaveError('Enter a progress note before saving.')
@@ -77,6 +78,7 @@ function CareGoalProgress({ goalId, goalTitle, isActive }: CareGoalProgressProps
       })
       if (!response.ok) throw new Error(await getApiErrorMessage(response))
 
+      form.reset()
       setNote('')
       setRefreshCount((count) => count + 1)
     } catch (requestError) {
@@ -143,6 +145,7 @@ function CareGoalProgress({ goalId, goalTitle, isActive }: CareGoalProgressProps
                 <span>New progress note *</span>
                 <textarea
                   required
+                  disabled={isSaving}
                   maxLength={2000}
                   rows={3}
                   value={note}

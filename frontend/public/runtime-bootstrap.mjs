@@ -11,11 +11,11 @@ export async function derivePassword(raw, salt, provider = globalThis.crypto) {
 
 // Only the deliberately public demo identities use this seed path.
 // Fresh independent salts for each worker.
-export async function prepareDemoHashes(provider = globalThis.crypto) {
+export async function prepareDemoHashes(patients, provider = globalThis.crypto) {
   if (!provider?.subtle || typeof provider.getRandomValues !== 'function') return null
   try {
     const password = new TextEncoder().encode('Welcome-EMR-2026')
-    const identities = ['admin', 'clinician', 'jordan.lee', 'maria.thompson']
+    const identities = ['admin', 'clinician', ...patients.map(patient => patient.username)]
     const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_')
     const entries = await Promise.all(identities.map(async username => {
       const salt = provider.getRandomValues(new Uint8Array(16))
@@ -32,7 +32,7 @@ export async function prepareDemoHashes(provider = globalThis.crypto) {
 // The backend archive is independent of the Python runtime download and setup.
 // Keep all execution and clinical state inside the dedicated worker.
 export async function initializeRuntime({ loadPyodide, runtimeURL, fetchAsset = fetch,
-  now = () => performance.now(), report = () => {}, prepareHashes = prepareDemoHashes }) {
+  now = () => performance.now(), report = () => {}, prepareHashes }) {
   const started = now()
   const timings = {}
 
@@ -67,10 +67,11 @@ export async function initializeRuntime({ loadPyodide, runtimeURL, fetchAsset = 
   await measure('pythonImportMs', () => pyodide.runPythonAsync(
     'from backend.browser_demo import initialize_browser, browser_request'))
   if (hashes === null) throw new Error('Secure browser password initialization unavailable')
-  const seedSource = 'initialize_browser(' + JSON.stringify(JSON.stringify(hashes)) + ')'
+  const seedInput = JSON.stringify(JSON.stringify(hashes))
+  const seedSource = 'initialize_browser(' + seedInput + ')'
   await measure('databaseSeedMs', () => pyodide.runPythonAsync(seedSource))
   await measure('populationSeedMs', () => pyodide.runPythonAsync(
-    'from backend.synthetic_population import extend_browser_population; extend_browser_population()'))
+    'from backend.synthetic_population import extend_browser_population; extend_browser_population(' + seedInput + ')'))
   await measure('apiImportMs', () => pyodide.runPythonAsync('from backend.main import app'))
   timings.totalMs = Math.round(now() - started)
   report(timings)

@@ -8,11 +8,11 @@ from playwright.sync_api import expect, sync_playwright
 if __package__:
     from .check_worklist_usability import exercise_worklist_usability
     from .check_screen_loading import exercise_screen_loading
-    from .check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations
+    from .check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations, open_staff_destination, open_portal_destination
 else:
     from check_worklist_usability import exercise_worklist_usability
     from check_screen_loading import exercise_screen_loading
-    from check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations
+    from check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations, open_staff_destination, open_portal_destination
 
 URL = "http://127.0.0.1:4174/primary-care-emr/"
 TIMEOUT = 120_000
@@ -38,17 +38,17 @@ def chart_section(page, name):
 
 
 def portal_section(page, name):
-    nav = page.get_by_role("navigation", name="Patient portal sections")
-    button = nav.get_by_role("button", name=name, exact=True)
-    button.click()
-    expect(button).to_have_attribute("aria-current", "page")
+    open_portal_destination(page, name)
+    expect(page.locator(".portal-section-heading h2")).to_have_text(name)
 
 
 def staff_section(page, name):
-    nav = page.get_by_role("navigation", name="Staff workspace")
-    button = nav.get_by_role("button", name=name, exact=True)
-    button.click()
-    expect(button).to_have_attribute("aria-current", "page")
+    open_staff_destination(page, name)
+    active = page.get_by_role("combobox", name="Staff workspace")
+    if active.is_visible():
+        expect(active.locator("option:checked")).to_have_text(name)
+    else:
+        expect(page.get_by_role("navigation", name="Staff workspace").get_by_role("button", name=name, exact=True)).to_have_attribute("aria-current", "page")
 
 
 def patient_mode(page):
@@ -126,23 +126,24 @@ def verify_lab_and_documents(page):
     expect(docs.get_by_role("button", name="Add financial document")).to_have_count(0)
 
 
-def run():
+def run(url=URL, *, phone=None):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        original_viewport = phone or {"width": 1280, "height": 900}
+        page = browser.new_page(viewport=original_viewport, has_touch=bool(phone), is_mobile=bool(phone))
         page.set_default_timeout(30_000)
         # All runtime assets are served from the same origin. Block unexpected
         # HTTP traffic, including any attempt to send clinical records elsewhere.
         page.route("**/*", lambda route: route.continue_()
-                   if route.request.url.startswith("http://127.0.0.1:4174/")
+                   if route.request.url.startswith(url)
                    else route.abort())
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("console", lambda message: print(message.text)
                 if message.type == "error" or message.text.startswith("EMR startup ") else None)
         start = monotonic()
-        page.goto(URL + "?utm_source=external&view=home")
-        expect(page).to_have_url(URL + "?view=home")
+        page.goto(url + "?utm_source=external&view=home")
+        expect(page).to_have_url(url + "?view=home")
         assert_notice(page)
         # Preparation starts without submitting credentials or creating a session.
         expect(page.get_by_text("Workspace ready.", exact=True)).to_be_visible(timeout=TIMEOUT)
@@ -464,7 +465,7 @@ def run():
         sign_in(page, "Administrator")
         search(page, "Avery")
         expect(page.get_by_role("button", name="Reed, Avery", exact=False)).to_be_visible()
-        page.get_by_role("button", name="Audit activity", exact=True).click()
+        staff_section(page, "Audit activity")
         expect(page.get_by_role("heading", name="Audit activity")).to_be_visible()
         page.get_by_label("Event type").select_option("clinical_write")
         expect(page.get_by_role("cell", name="POST /patients", exact=True)).to_be_visible()
@@ -476,10 +477,10 @@ def run():
         expect(page.get_by_role("button", name="Reed, Avery", exact=False)).to_be_visible()
 
         # Another browser context starts from the original records.
-        other = browser.new_page(viewport={"width": 360, "height": 800})
+        other = browser.new_page(viewport={"width": 360, "height": 800}, has_touch=True, is_mobile=True)
         other.set_default_timeout(30_000)
         cold_start = monotonic()
-        other.goto(URL)
+        other.goto(url)
         assert_notice(other)
         other.get_by_role("button", name="Switch to staff sign-in").click()
         sign_in(other, "Clinician")
@@ -531,7 +532,7 @@ def run():
         assert appointment["y"] < navigation["y"], "Upcoming care should precede navigation on mobile home"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         capture_reference(page, "06-patient-home-mobile")
-        page.set_viewport_size({"width": 1280, "height": 900})
+        page.set_viewport_size(original_viewport)
         portal_section(page, "My health")
         expect(page.get_by_text("Essential hypertension", exact=True).first).to_be_visible()
         expect(page.get_by_text("Seasonal allergies", exact=True)).to_have_count(0)
@@ -542,9 +543,9 @@ def run():
         expect(page.get_by_text("Awaiting staff review", exact=True)).to_have_count(1)
         expect(page.get_by_text("Rescheduling request - Blood pressure follow-up", exact=True)).to_be_visible()
         verify_lab_and_documents(page)
-        exercise_workspace_navigation(page)
+        exercise_workspace_navigation(page, phone=phone)
         assert not errors, errors
-        exercise_screen_loading(browser, URL)
+        exercise_screen_loading(browser, url, phone=phone)
         browser.close()
     print("Interactive browser EMR smoke passed: edits, account roles, requests, tab isolation and reset.")
 

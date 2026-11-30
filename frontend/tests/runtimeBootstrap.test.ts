@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import patients from '../../backend/data/demo-patients.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { pbkdf2Sync, webcrypto } from 'node:crypto'
 import { initializeRuntime, prepareDemoHashes, derivePassword } from '../public/runtime-bootstrap.mjs'
@@ -50,7 +51,7 @@ test('fetch the independent archive before Python core is ready, then initialize
   assert.deepEqual(events, ['core', 'archive', 'packages', 'crypto', 'unpack',
     'from backend.browser_demo import initialize_browser, browser_request',
     'initialize_browser(' + JSON.stringify(JSON.stringify({ admin: 'test-hash' })) + ')',
-    'from backend.synthetic_population import extend_browser_population; extend_browser_population()',
+    'from backend.synthetic_population import extend_browser_population; extend_browser_population(' + JSON.stringify(JSON.stringify({ admin: 'test-hash' })) + ')',
     'from backend.main import app'])
   assert.ok(report)
   assert.deepEqual(Object.keys(report).sort(), ['apiImportMs', 'archiveDownloadMs', 'coreMs',
@@ -78,9 +79,9 @@ test('a failed application archive prevents database initialization', async () =
 })
 
 test('native seed derives the exact Python password format with fresh per-account salts', async () => {
-  const hashes = await prepareDemoHashes(webcrypto)
+  const hashes = await prepareDemoHashes(patients, webcrypto)
   assert.ok(hashes)
-  assert.deepEqual(Object.keys(hashes).sort(), ['admin', 'clinician', 'jordan.lee', 'maria.thompson'])
+  assert.deepEqual(Object.keys(hashes).sort(), ['admin', 'clinician', ...patients.map(p => p.username)].sort())
   const salts = new Set<string>()
   for (const encoded of Object.values(hashes)) {
     const [scheme, rounds, salt, digest] = (encoded as string).split('$')
@@ -92,8 +93,8 @@ test('native seed derives the exact Python password format with fresh per-accoun
       pbkdf2Sync('Welcome-EMR-2026', saltBytes, 600000, 32, 'sha256'))
     salts.add(salt)
   }
-  assert.equal(salts.size, 4)
-  assert.equal(await prepareDemoHashes({}), null)
+  assert.equal(salts.size, 8)
+  assert.equal(await prepareDemoHashes(patients, {}), null)
 })
 
 test('native seed input is passed once to the browser initializer', async () => {

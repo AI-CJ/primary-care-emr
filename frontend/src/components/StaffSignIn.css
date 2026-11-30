@@ -100,3 +100,8 @@
   .sign-in-patient .sign-in-intro .clinic-photo { position: absolute; inset: 0; z-index: -2; height: 100%; width: 100%; object-position: 41% 55%; }
   .sign-in-patient .sign-in-intro::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg,#122c26b8,transparent 28%,#15392fb0 56%,#0b2c25fa 88%); }
 }
+
+
+.patient-account-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 8px; }
+.sign-in-panel .patient-account-choices button { grid-template-columns: minmax(0, 1fr) auto; min-height: 58px; padding: 8px 12px; }
+.sign-in-panel .patient-account-choices small { margin-top: 2px; font-size: .85rem; }

@@ -6,13 +6,32 @@ PATIENT_HOME_SECTIONS = ("Appointments & visits", "Test results & referrals", "M
                          "Documents", "Vaccinations", "Care plan", "Billing", "Settings")
 
 
+def open_staff_destination(page, label):
+    expect(page.locator(".workspace-sidebar")).to_be_visible(timeout=120_000)
+    menu = page.get_by_role("combobox", name="Staff workspace")
+    if menu.is_visible():
+        menu.select_option(label=label)
+    else:
+        page.get_by_role("navigation", name="Staff workspace").get_by_role("button", name=label, exact=True).click()
+
+
+def open_portal_destination(page, label):
+    nav = page.get_by_role("navigation", name="Patient portal sections")
+    expect(nav).to_be_visible(timeout=120_000)
+    menu = nav.get_by_label("Portal section")
+    if menu.is_visible():
+        menu.select_option(label=label)
+    else:
+        nav.get_by_role("button", name=label, exact=True).click()
+
+
 def verify_home_destinations(nav):
     expect(nav.get_by_role("button")).to_have_count(len(PATIENT_HOME_SECTIONS))
     for name in PATIENT_HOME_SECTIONS:
         expect(nav.get_by_role("button", name=name, exact=True)).to_be_visible()
 
 
-def exercise_workspace_navigation(page):
+def exercise_workspace_navigation(page, *, phone=None):
     home = page.get_by_role("button", name="Workspace home", exact=True)
 
     def return_home(heading):
@@ -69,10 +88,10 @@ def exercise_workspace_navigation(page):
     page.get_by_role("button", name="Sign out", exact=True).click()
 
     # All role destinations, including the mobile select and each deferred worklist.
-    for role, width in (("Administrator", 1280), ("Clinician", 320)):
+    for role, width in (("Administrator", phone["width"] if phone else 1280), ("Clinician", 320)):
         page.set_viewport_size({"width": width, "height": 850})
         page.get_by_role("button", name="Sign in as " + role, exact=True).click()
-        if width == 320:
+        if width < 600:
             menu = page.get_by_role("combobox", name="Staff workspace")
             options = menu.locator("option").evaluate_all("options => options.map(o => o.value)")
         else:
@@ -81,7 +100,7 @@ def exercise_workspace_navigation(page):
         for option in options:
             if option.lower() == "dashboard":
                 continue
-            if width == 320:
+            if width < 600:
                 menu.select_option(option)
             else:
                 menu.get_by_role("button", name=option, exact=True).click()
@@ -89,8 +108,8 @@ def exercise_workspace_navigation(page):
             expect(page.locator("main h1")).to_be_focused()
             return_home("Dashboard")
 
-        if width != 320:
-            menu.get_by_role("button", name="Patients", exact=True).click()
+        if role == "Administrator":
+            open_staff_destination(page, "Patients")
             page.get_by_role("button", name="+ Add Patient", exact=True).click()
             field = page.get_by_label("First name *", exact=True)
             field.fill("Draft")
@@ -101,7 +120,7 @@ def exercise_workspace_navigation(page):
             return_home("Dashboard")
 
             for chart_view in ("Edit Patient", "Preview Patient Portal", "Documents"):
-                menu.get_by_role("button", name="Patients", exact=True).click()
+                open_staff_destination(page, "Patients")
                 page.get_by_role("searchbox", name="Search patients").fill("Jordan")
                 page.get_by_role("button", name="Search", exact=True).click()
                 page.get_by_role("button", name="Lee, Jordan", exact=False).click()

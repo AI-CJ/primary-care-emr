@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 import json
 import base64
 import sys
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from sqlalchemy import create_engine, event
@@ -23,6 +24,8 @@ from backend.models import (
     Medication, MedicationIndication, LabOrderIndication, Patient, Problem, Referral, Vital,
 )
 
+DEMO_PATIENTS = json.loads((Path(__file__).parent / "data/demo-patients.json").read_text())
+DEMO_USERNAMES = {"admin", "clinician", *(choice["username"] for choice in DEMO_PATIENTS)}
 BROWSER_PASSWORD = "Welcome-EMR-2026"
 
 
@@ -48,7 +51,7 @@ def _validated_demo_hashes(raw: str | None) -> dict[str, str] | None:
         raise RuntimeError("Native demo seed hashes are browser-only")
     try:
         entries = json.loads(raw)
-        if not isinstance(entries, dict) or set(entries) != {"admin", "clinician", "jordan.lee", "maria.thompson"}:
+        if not isinstance(entries, dict) or set(entries) != DEMO_USERNAMES:
             return None
         salts = set()
         for value in entries.values():
@@ -65,6 +68,22 @@ def _validated_demo_hashes(raw: str | None) -> dict[str, str] | None:
         return entries if len(salts) == len(entries) else None
     except (ValueError, TypeError):
         return None
+
+
+def _seed_account(session, username, hashes, **identity):
+    if hashes is None:
+        return create_user_account(session, username=username, password=BROWSER_PASSWORD, **identity)
+    return _create_user_account_with_hash(session, username=username, password_hash=hashes[username], **identity)
+
+
+def seed_patient_logins(session, hashes, *, reference_charts):
+    for choice in DEMO_PATIENTS:
+        if (choice["chart"] <= 3) != reference_charts:
+            continue
+        patient = session.get(Patient, choice["chart"])
+        if patient is None or f"{patient.first_name} {patient.last_name}" != choice["name"]:
+            raise ValueError(f"Demo login does not match chart #{choice['chart']}")
+        _seed_account(session, choice["username"], hashes, account_type="patient", patient_id=patient.id)
 
 
 def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None) -> None:
@@ -89,17 +108,9 @@ def seed_browser_database(engine: Engine, *, demo_hashes_json: str | None = None
                         date_of_birth=date(2001, 11, 5), sex_at_birth="unknown")
         session.add_all([jordan, maria, devin])
         session.flush()
-        def seed_account(username, **identity):
-            if demo_hashes is None:
-                return create_user_account(session, username=username, password=BROWSER_PASSWORD, **identity)
-            return _create_user_account_with_hash(
-                session, username=username, password_hash=demo_hashes[username], **identity,
-            )
-
-        for username, role in (("admin", "admin"), ("clinician", "clinician")):
-            seed_account(username, account_type="staff", staff_role=role)
-        for username, patient in (("jordan.lee", jordan), ("maria.thompson", maria)):
-            seed_account(username, account_type="patient", patient_id=patient.id)
+        for role in ("admin", "clinician"):
+            _seed_account(session, role, demo_hashes, account_type="staff", staff_role=role)
+        seed_patient_logins(session, demo_hashes, reference_charts=True)
 
         hypertension = Problem(patient_id=jordan.id, name="Essential hypertension", status="active",
                                onset_date=today - timedelta(days=180), icd10_code="I10",
