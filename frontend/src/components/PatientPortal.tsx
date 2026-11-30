@@ -54,8 +54,7 @@ export default function PatientPortal({ section, onNavigate, displayName }: {
       <div className={section === 'home' ? 'portal-shell' : 'portal-shell portal-reading-room'}>
         <header className={section === 'home' ? 'portal-header portal-welcome' : 'portal-header'}>
           <div><p className="portal-eyebrow">{displayName || 'Primary care'}</p>
-          <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1>
-          {section === 'home' && <p>Check your next visit, read a note from your care team or find your latest results.</p>}</div>
+          <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1></div>
           {section === 'home' && <img className="portal-welcome-photo" src={clinicWelcome} alt="" />}
         </header>
         {section !== 'home' && navigation}

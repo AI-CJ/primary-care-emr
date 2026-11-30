@@ -77,7 +77,14 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
   const next = upcoming[0]
   const first = todayOpen[0] ?? next
 
-  return <div className="portal-home">
+  return <>
+    {patientId === undefined && <nav className="portal-shortcuts" aria-label="Patient shortcuts">
+      {actions.filter(action => ['messages', 'documents', 'billing'].includes(action.section)).map(action =>
+        <button key={action.section} type="button" aria-label={'Open ' + action.title} onClick={() => onNavigate(action.section)}>
+          <WorkspaceIcon name={action.icon} size={21} />{action.title}
+        </button>)}
+    </nav>}
+    <div className="portal-home">
     <div className="portal-feed">
     <section className="portal-next-visit" aria-labelledby="portal-next-visit-title">
       <div>{first && <div className="visit-date-tile" aria-hidden="true">
@@ -108,5 +115,6 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
         <span className="portal-task-icon"><WorkspaceIcon name={action.icon} size={26} /></span>
         <span><strong id={taskId + action.section + "-title"}>{action.title}</strong><small id={taskId + action.section + "-description"}>{action.description}</small></span><span className="portal-task-arrow" aria-hidden="true">›</span>
       </button>)}</nav></div>
-  </div>
+    </div>
+  </>
 }
