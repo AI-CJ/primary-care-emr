@@ -6,16 +6,34 @@ import ClaimWork, { type Visit, type ClaimLocation } from './ClaimWork'
 import './Billing.css'
 
 const ages = ['0-30', '31-60', '61-90', '91+'] as const
-type AccountRow = { patient_id: number; patient_name: string; archived: boolean; has_activity: boolean;
+type AccountRow = { patient_id: number; patient_name: string; filing_name: string; archived: boolean; has_activity: boolean;
   oldest_posted_on: string | null; balance_cents: number; buckets: Record<typeof ages[number], number> }
-type Worklist = { items: AccountRow[]; count: number; page: number; pages: number; as_of: string }
+type SortField = 'name' | 'oldest' | 'balance' | typeof ages[number]
+type Direction = 'asc' | 'desc'
+type AccountOrder = { sort: SortField; direction: Direction }
+const alphabetical: AccountOrder = { sort: 'name', direction: 'asc' }
+const sortFields: { field: SortField; label: string; short: string }[] = [
+  { field: 'name', label: 'Patient last name', short: 'Patient' },
+  { field: 'oldest', label: 'Oldest open charge', short: 'Oldest open charge' },
+  ...ages.map(age => ({ field: age, label: age + ' days', short: age + ' days' })),
+  { field: 'balance', label: 'Balance', short: 'Balance' },
+]
+
+function orderLabel({ sort, direction }: AccountOrder) {
+  if (sort === 'name') return direction === 'asc' ? 'A to Z' : 'Z to A'
+  if (sort === 'oldest') return direction === 'asc' ? 'Oldest first' : 'Newest first'
+  return direction === 'asc' ? 'Lowest first' : 'Highest first'
+}
+
+type Worklist = AccountOrder & { items: AccountRow[]; count: number; page: number; pages: number; as_of: string }
 type Report = { start: string; end: string; opening_cents: number; closing_cents: number; receivable_cents: number; credit_cents: number;
   lines: { kind: string; label: string; count: number; amount_cents: number }[] }
 type Application = { follow_up: string; due_on: string | null; id: number; patient_id: number; patient_name: string; submitted_on: string }
 
 type Installment = { patient_id: number; patient: string; charge_id: number; due_on: string; due_cents: number; remaining_cents: number; past_due_cents: number }
 
-type AccountsLocation = { view: 'accounts'; filter?: { search: string; show: string; as_of: string }; page?: number }
+const defaultFilters = () => ({ search: '', show: 'owed', age: 'all', charts: 'all', as_of: localDate() })
+type AccountsLocation = { view: 'accounts'; filter?: ReturnType<typeof defaultFilters>; order?: AccountOrder; page?: number }
 type InstallmentsLocation = { view: 'installments'; all?: boolean; limit?: number }
 export type BillingDeskLocation = AccountsLocation | InstallmentsLocation | ClaimLocation | { view: 'report' }
 
@@ -40,12 +58,21 @@ function Installments({ rows, error, location, onNavigate, onOpen }: {
 
 const accountDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
-function AgingTable({ rows, onOpen }: { rows: AccountRow[]; onOpen: (id: number) => void }) {
+function AgingTable({ rows, order, onSort, onOpen }: {
+  rows: AccountRow[]; order: AccountOrder; onSort: (field: SortField) => void; onOpen: (id: number) => void
+}) {
   if (!rows.length) return <p>No accounts match these filters.</p>
   return <table className="account-aging" aria-label="Patient account aging">
-    <thead><tr><th scope="col">Patient</th><th scope="col">Oldest open charge</th>
-      {ages.map(age => <th className="aging-bucket" scope="col" key={age}>{age} days</th>)}
-      <th scope="col">Balance</th></tr></thead>
+    <thead><tr>{sortFields.map(({ field, label, short }) => {
+      const active = field === order.sort
+      const direction = order.direction === 'asc' ? 'ascending' : 'descending'
+      return <th scope="col" key={field} aria-sort={active ? direction : undefined}
+        className={ages.some(age => age === field) ? 'aging-bucket' : undefined}>
+        <button type="button" aria-label={'Sort by ' + label.toLowerCase()} onClick={() => onSort(field)}>
+          {short} <span aria-hidden="true">{active ? (order.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
+        </button>
+      </th>
+    })}</tr></thead>
     <tbody>{rows.map(row => {
       const open = row.balance_cents > 0
       const oldestBucket = ages.filter(age => row.buckets[age] > 0).at(-1)
@@ -53,7 +80,7 @@ function AgingTable({ rows, onOpen }: { rows: AccountRow[]; onOpen: (id: number)
       const balance = row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'
       return <tr key={row.patient_id}>
         <th scope="row"><button type="button" aria-label={'Open billing for ' + row.patient_name}
-          onClick={() => onOpen(row.patient_id)}>{row.patient_name}</button>
+          onClick={() => onOpen(row.patient_id)}>{row.filing_name}</button>
           <small>Chart #{row.patient_id}{row.archived && ' · Archived'}</small></th>
         <td className="oldest-charge">{posted ? <time dateTime={posted}>{accountDate.format(new Date(posted))}</time> : 'No open charge'}</td>
         {ages.map(age => <td key={age} className="aging-bucket" data-outstanding={row.buckets[age] > 0}>
@@ -71,28 +98,52 @@ function AgingTable({ rows, onOpen }: { rows: AccountRow[]; onOpen: (id: number)
 function Accounts({ revision, location, onNavigate, onOpen }: {
   revision: number; location: AccountsLocation; onNavigate: (next: AccountsLocation) => void; onOpen: (id: number) => void
 }) {
-  const { filter = { search: '', show: 'owed', as_of: localDate() }, page = 1 } = location
-  const {data, error} = useBillingRead<Worklist>('/admin/billing/accounts?' + new URLSearchParams({...filter, page: String(page)}), revision)
+  const { filter = defaultFilters(), order = alphabetical, page = 1 } = location
+  const [draft, setDraft] = useState(filter)
+  const query = new URLSearchParams({ ...filter, ...order, page: String(page) })
+  const {data, error} = useBillingRead<Worklist>('/admin/billing/accounts?' + query, revision)
+
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    onNavigate({ view: 'accounts', page: 1, filter: {
-      search: String(form.get('search')).trim(), show: String(form.get('show')), as_of: String(form.get('as_of')),
-    } })
+    onNavigate({ view: 'accounts', page: 1, filter: { ...draft, search: draft.search.trim() }, order })
+  }
+  function sortBy(field: SortField) {
+    const direction = order.sort === field ? (order.direction === 'asc' ? 'desc' : 'asc')
+      : (field === 'name' || field === 'oldest' ? 'asc' : 'desc')
+    onNavigate({ ...location, order: { sort: field, direction }, page: 1 })
+  }
+  function reset() {
+    setDraft(defaultFilters())
+    onNavigate({ view: 'accounts' })
   }
   return <section className="billing-panel" aria-label="Patient accounts worklist"><h2>Patient accounts</h2>
-    <form data-view-filter className="bill-desk-filters" onSubmit={apply}>
-      <label>Patient name or chart number<input name="search" type="search" defaultValue={filter.search} maxLength={120} /></label>
-      <label>Balance filter<select name="show" defaultValue={filter.show}><option value="owed">Amount owed</option>
-        <option value="all">All accounts</option><option value="credit">Account credit</option>
-        {ages.map(age => <option key={age} value={age}>{age} days</option>)}</select></label>
-      <label>Aging date<input type="date" name="as_of" required defaultValue={filter.as_of} max={localDate()} /></label>
-      <button type="submit">Find accounts</button>
+    <form data-view-filter className="account-filters" onSubmit={apply}>
+      <label className="account-search">Patient name or chart number<input name="search" type="search" value={draft.search}
+        maxLength={120} onChange={e => setDraft({ ...draft, search: e.target.value })}/></label>
+      <label>Balance filter<select name="show" value={draft.show} onChange={e => setDraft({ ...draft, show: e.target.value })}>
+        <option value="owed">Amount owed</option><option value="all">All accounts</option>
+        <option value="credit">Account credit</option><option value="settled">Zero balance</option>
+        <option value="unposted">No posted activity</option></select></label>
+      <label>Aging bucket<select name="age" value={draft.age} onChange={e => setDraft({ ...draft, age: e.target.value })}>
+        <option value="all">Any age</option>{ages.map(age => <option key={age} value={age}>{age} days</option>)}</select></label>
+      <label>Chart status<select name="charts" value={draft.charts} onChange={e => setDraft({ ...draft, charts: e.target.value })}>
+        <option value="all">All charts</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
+      <label>Aging date<input type="date" name="as_of" required value={draft.as_of} max={localDate()}
+        onChange={e => setDraft({ ...draft, as_of: e.target.value })}/></label>
+      <div className="account-filter-actions"><button type="submit">Find accounts</button>
+        <button type="button" onClick={reset}>Reset view</button></div>
     </form>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading accounts…</p>}
-    {data && <><p role="status">{data.count} matching {data.count === 1 ? 'account' : 'accounts'} · As of {formatPortalDate(data.as_of)}</p>
-      <AgingTable rows={data.items} onOpen={onOpen} />
+    {data && <><p role="status">{data.count} matching {data.count === 1 ? 'account' : 'accounts'} · As of {formatPortalDate(data.as_of, true)}
+      <span className="account-order-status"> · {sortFields.find(item => item.field === data.sort)?.label}, {orderLabel(data)}</span></p>
+      <div className="account-mobile-sort">
+        <label>Sort accounts by<select value={order.sort} onChange={e => sortBy(e.target.value as SortField)}>
+          {sortFields.map(({ field, label }) => <option key={field} value={field}>{label}</option>)}</select></label>
+        <button type="button" aria-label={'Reverse sort order, currently ' + orderLabel(order)}
+          onClick={() => sortBy(order.sort)}>{orderLabel(order)} <span aria-hidden="true">⇅</span></button>
+      </div>
+      <AgingTable rows={data.items} order={data} onSort={sortBy} onOpen={onOpen} />
       {data.pages > 1 && <nav aria-label="Billing accounts pages" className="bill-actions">
         <button disabled={data.page === 1} onClick={() => onNavigate({ ...location, page: data.page - 1 })}>Previous</button>
         <span>Page {data.page} of {data.pages}</span>
