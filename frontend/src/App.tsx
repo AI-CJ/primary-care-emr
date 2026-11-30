@@ -126,6 +126,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   const [focusRequest, setFocusRequest] = useState<{ target: 'page' | 'section'; revision: number }>({ target: 'page', revision: 0 })
   const openRequest = useRef(0)
   const searchRequest = useRef(0)
+  const directoryQuery = useRef('')
 
   const [scheduleDay, setScheduleDay] =
     useState(localDate)
@@ -237,15 +238,17 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     setSelectedPatient(null)
     setShowPortalPreview(false)
     setIsEditingPatient(false)
-    if (destination === 'patients') void searchPatients()
+    if (destination === 'patients') {
+      setSearch(directoryQuery.current)
+      void searchPatients(directoryQuery.current, directoryPage)
+    }
     requestFocus()
   }
 
 
-  async function searchPatients(query = search) {
+  async function searchPatients(query = search, page = 0) {
     setError(null)
     setIsSearching(true)
-    setDirectoryPage(0)
     const request = ++searchRequest.current
 
     try {
@@ -265,7 +268,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       const data: Patient[] =
         await response.json()
 
-      if (request === searchRequest.current) setPatients(data)
+      if (request === searchRequest.current) {
+        directoryQuery.current = query
+        setDirectoryPage(Math.min(page, Math.max(0, Math.ceil(data.length / directoryPageSize) - 1)))
+        setPatients(data)
+      }
     } catch (requestError) {
       if (request !== searchRequest.current) return
       console.error(requestError)
@@ -690,6 +697,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             className="search-input"
             type="search"
             aria-label="Search patients"
+            maxLength={256}
             value={search}
             onChange={(event) =>
               setSearch(event.target.value)

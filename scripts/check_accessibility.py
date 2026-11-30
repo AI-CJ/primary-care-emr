@@ -461,8 +461,19 @@ def run():
         for width in (768, 360, 320):
             page.set_viewport_size({"width": width, "height": 800})
             for section in ("Home", "Appointments & visits", "Vaccinations", "Test results & referrals",
-                            "My health", "Documents", "Care plan", "Settings"):
-                keyboard_click(page, nav.get_by_role("button", name=section, exact=True))
+                            "My health", "Documents", "Messages", "Billing", "Care plan", "Settings"):
+                picker = nav.get_by_role("combobox", name="Portal section")
+                if picker.is_visible():
+                    assert picker.bounding_box()["height"] >= 44
+                    assert nav.bounding_box()["height"] < 90
+                    picker.focus()
+                    if section == "Home":
+                        picker.press("Home")
+                    else:
+                        picker.select_option(label=section)
+                else:
+                    keyboard_click(page, nav.get_by_role("button", name=section, exact=True))
+                expect(page.locator("main h1" if section == "Home" else ".portal-section-heading h2")).to_be_focused()
                 inspect_screen(page, f"Patient {section} at {width}px")
                 for button in nav.get_by_role("button").all():
                     assert button.bounding_box()["height"] >= 44, "Navigation target below 44 CSS px"

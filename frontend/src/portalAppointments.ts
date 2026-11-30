@@ -7,7 +7,8 @@ export function groupPortalAppointments(records: readonly PortalAppointmentSumma
   const chronological = (a: PortalAppointmentSummary, b: PortalAppointmentSummary) =>
     a.scheduled_date.localeCompare(b.scheduled_date) || a.start_time.localeCompare(b.start_time) || a.id - b.id
   return {
-    upcoming: records.filter(item => isOpen(item) && item.scheduled_date >= today).sort(chronological),
+    todayOpen: records.filter(item => isOpen(item) && item.scheduled_date === today).sort(chronological),
+    upcoming: records.filter(item => isOpen(item) && item.scheduled_date > today).sort(chronological),
     earlierOpen: records.filter(item => isOpen(item) && item.scheduled_date < today).sort((a,b) => chronological(b,a)),
     history: records.filter(item => !isOpen(item)).sort((a,b) => chronological(b,a)),
   }

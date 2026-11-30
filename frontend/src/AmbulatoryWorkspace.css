@@ -90,6 +90,9 @@
 .role-patient .portal-shell .portal-next-visit :is(h2, p, time) { color: #fff; }
 .role-patient .portal-shell .portal-next-visit .portal-next-label { color: #ccede0; }
 .role-patient .portal-shell .next-visit-action { color: #164d43; background: #fffefa; border-color: #ccded3; }
+.portal-next-visit .home-visit-group { clear: both; padding-block-start: .7rem; }
+.portal-next-visit .home-visit-group + .home-visit-group { margin-top: .65rem; border-top: 1px solid #699386; }
+.portal-next-visit .home-visit-group h3 { margin: 0; color: #cfebdd; font: 600 .88rem/1.4 system-ui, sans-serif; }
 .visit-date-tile { float: right; display: grid; min-width: 55px; margin: 0 0 .65rem .75rem; overflow: hidden; text-align: center; color: #173f35; background: #fffdf6; border-radius: 9px; }
 .visit-date-tile span { font: 700 .7rem/1.8 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: #6f3628; background: #f3d6c5; }
 .visit-date-tile strong { font: 600 1.65rem/1.4 Georgia, serif; }
@@ -173,4 +176,13 @@
   .role-admin .dashboard-schedule .dashboard-actions { flex-direction: column; align-items: stretch; }
   .role-admin .dashboard-schedule .dashboard-actions button { justify-content: space-between; text-align: left; }
   .role-admin .dashboard-schedule .clinic-day-load { grid-template-columns: minmax(0,1fr); }
+}
+
+.section-picker { display: none; }
+@media (max-width: 600px) {
+  .role-patient .portal-reading-room > .section-nav { display: block; padding: 0; border: 0; background: transparent; }
+  .role-patient .portal-reading-room > .section-nav > button { display: none; }
+  .portal-reading-room .section-picker { display: flex; align-items: center; gap: .7rem; color: #234d40; font-weight: 600; }
+  .section-picker select { flex: 1; min-width: 0; min-height: 44px; padding: .45rem .55rem; border: 1px solid #799186; border-radius: .45rem; background: white; color: #173f35; font: inherit; }
+  .section-picker select:focus-visible { outline: 3px solid #167289; outline-offset: 2px; }
 }
