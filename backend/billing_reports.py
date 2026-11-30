@@ -11,7 +11,11 @@ from backend.models import BillingEntry, Patient
 from backend.receivables import open_charges
 
 
-AgeFilter = Literal["owed", "all", "credit", "0-30", "31-60", "61-90", "91+"]
+AccountFilter = Literal["owed", "all", "credit", "settled", "unposted", "0-30", "31-60", "61-90", "91+"]
+AgingWindow = Literal["all", "0-30", "31-60", "61-90", "91+"]
+AccountSort = Literal["name", "balance", "oldest", "0-30", "31-60", "61-90", "91+"]
+SortDirection = Literal["asc", "desc"]
+ChartFilter = Literal["all", "active", "archived"]
 BUCKETS = ("0-30", "31-60", "61-90", "91+")
 
 
@@ -37,10 +41,14 @@ def posting_query():
                   BillingEntry.kind, BillingEntry.amount_cents, BillingEntry.reversal_of, BillingEntry.target_charge_id)
 
 
-def account_worklist(session, search, show, page, through):
+def account_worklist(session, search, show, page, through, *, age="all", charts="all", sort="name", direction="asc"):
     if through > date.today():
         raise HTTPException(422, "Choose today or an earlier aging date.")
     patients = select(Patient.id, Patient.first_name, Patient.last_name, Patient.archived_at)
+    if charts == "active":
+        patients = patients.where(Patient.archived_at.is_(None))
+    elif charts == "archived":
+        patients = patients.where(Patient.archived_at.is_not(None))
     search = search.strip()
     if search:
         if search.isascii() and search.isdecimal():
@@ -51,29 +59,46 @@ def account_worklist(session, search, show, page, through):
                 patients = patients.where(or_(func.lower(Patient.first_name).contains(term, autoescape=True),
                                               func.lower(Patient.last_name).contains(term, autoescape=True)))
     postings = posting_query().where(BillingEntry.posted_on <= through)
-    if search:
+    if search or charts != "all":
         postings = postings.where(BillingEntry.patient_id.in_(patients.with_only_columns(Patient.id)))
     by_patient = defaultdict(list)
     for row in session.execute(postings.order_by(BillingEntry.patient_id, BillingEntry.posted_on, BillingEntry.id)):
         by_patient[row.patient_id].append(row)
     accounts = []
-    for patient in session.execute(patients):
+    # This is also the stable tie order for all financial columns.
+    last, first = func.lower(Patient.last_name), func.lower(Patient.first_name)
+    if sort == "name" and direction == "desc":
+        last, first = last.desc(), first.desc()
+    for patient in session.execute(patients.order_by(last, first, Patient.id)):
         entries = by_patient.get(patient.id, [])
         aging = age_balance(entries, through)
         balance = aging["balance_cents"]
-        if show == "owed" and balance <= 0 or show == "credit" and balance >= 0:
+        if (show == "owed" and balance <= 0) or (show == "credit" and balance >= 0):
+            continue
+        if (show == "settled" and (not entries or balance != 0)) or (show == "unposted" and entries):
+            continue
+        if age != "all" and not aging["buckets"][age]:
             continue
         if show in BUCKETS and not aging["buckets"][show]:
             continue
         accounts.append({**aging, "patient_id": patient.id, "patient_name": f"{patient.first_name} {patient.last_name}",
+                         "filing_name": f"{patient.last_name}, {patient.first_name}",
                          "archived": patient.archived_at is not None, "has_activity": bool(entries)})
-    accounts.sort(key=lambda item: (item["oldest_posted_on"] or date.max,
-                                    -item["balance_cents"], item["patient_name"], item["patient_id"]))
+    sign = 1 if direction == "asc" else -1
+    if sort == "oldest":
+        def charge_date_key(row):
+            posted = row["oldest_posted_on"]
+            return (posted is None, sign * posted.toordinal() if posted else 0)
+        accounts.sort(key=charge_date_key)
+    elif sort == "balance":
+        accounts.sort(key=lambda row: (not row["has_activity"], sign * row["balance_cents"]))
+    elif sort in BUCKETS:
+        accounts.sort(key=lambda row: (not row["has_activity"], sign * row["buckets"][sort]))
     size = 10
     pages = max(1, (len(accounts) + size - 1) // size)
     page = min(page, pages)
     return {"items": accounts[(page - 1) * size:page * size], "count": len(accounts),
-            "page": page, "pages": pages, "as_of": through}
+            "page": page, "pages": pages, "as_of": through, "sort": sort, "direction": direction}
 
 
 def reconcile(session, start, end):

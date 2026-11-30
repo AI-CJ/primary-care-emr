@@ -1271,10 +1271,13 @@ def update_claim(encounter_id: int, data: claim_work.ClaimAction, account=Depend
 
 
 @app.get("/admin/billing/accounts")
-def billing_accounts(search: str = Query("", max_length=120), show: billing_reports.AgeFilter = "owed",
+def billing_accounts(search: str = Query("", max_length=120), show: billing_reports.AccountFilter = "owed",
+                     age: billing_reports.AgingWindow = "all", charts: billing_reports.ChartFilter = "all",
+                     sort: billing_reports.AccountSort = "name", direction: billing_reports.SortDirection = "asc",
                      page: int = Query(1, ge=1), as_of: date | None = None, account=Depends(billing_administrator)):
     with Session(engine) as session:
-        return billing_reports.account_worklist(session, search, show, page, as_of or date.today())
+        return billing_reports.account_worklist(session, search, show, page, as_of or date.today(),
+                                               age=age, charts=charts, sort=sort, direction=direction)
 
 
 @app.get("/admin/billing/reconciliation")
