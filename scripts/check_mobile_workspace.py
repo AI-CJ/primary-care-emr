@@ -7,7 +7,8 @@ from datetime import date, timedelta
 
 from playwright.sync_api import expect, sync_playwright
 
-from scripts.check_published_workspace import LOCAL_URL, PUBLIC_URL, verify_revision
+from scripts.check_browser_emr import run as verify_clinical_workspace
+from scripts.check_published_workspace import LOCAL_URL, PUBLIC_URL, verify_revision, verify_workspace
 from scripts.check_workspace_navigation import PATIENT_HOME_SECTIONS
 
 
@@ -227,11 +228,16 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--local", action="store_true")
+    parser.add_argument("--workflows", action="store_true", help="Also run the clinical and billing handoffs in mobile Chromium")
     parser.add_argument("--revision", required=True)
     parser.add_argument("--screenshots", type=Path)
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
     args = parser.parse_args()
     url = LOCAL_URL if args.local else PUBLIC_URL
     verify_revision(url, args.revision)
+    if args.workflows:
+        phone = {"width": 390, "height": 844}
+        verify_clinical_workspace(url, phone=phone)
+        verify_workspace(url, args.revision, phone=phone)
     for width in (320, 430):
         tour(url, width, args.screenshots / str(width) if args.screenshots else None, engine=args.browser)
