@@ -75,6 +75,7 @@ class OpenFollowUpTaskTests(unittest.TestCase):
                 OpenFollowUpTaskRead(
                     **FollowUpTaskRead.model_validate(task).model_dump(),
                     patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                    date_of_birth=patient.date_of_birth,
                     is_overdue=task.due_date is not None and task.due_date < self.today,
                 )
                 for task, patient in list_open_follow_up_tasks(session)

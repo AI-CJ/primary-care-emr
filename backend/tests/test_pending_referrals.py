@@ -125,6 +125,7 @@ class PendingReferralTests(unittest.TestCase):
                 **ReferralRead.model_validate(referral).model_dump(),
                 patient_id=patient.id,
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                date_of_birth=patient.date_of_birth,
                 visit_date=visit_date,
             )
             self.assertEqual(response.patient_id, self.morgan_id)

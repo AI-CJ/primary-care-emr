@@ -80,6 +80,7 @@ class ActiveCareGoalWorklistTests(unittest.TestCase):
                 ActiveCareGoalRead(
                     **CareGoalRead.model_validate(goal).model_dump(),
                     patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                    date_of_birth=patient.date_of_birth,
                     is_overdue=goal.target_date is not None and goal.target_date < self.today,
                 )
                 for goal, patient in list_active_care_goals(session)
