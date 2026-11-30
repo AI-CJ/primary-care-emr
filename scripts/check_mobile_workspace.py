@@ -55,7 +55,11 @@ def exercise_chart_transactions(page, capture):
     tap("View Progress", goal)
     goal.get_by_label("New progress note *").fill("Patient brought the written readings.")
     tap("Add Progress Update", goal)
-    expect(goal).to_contain_text("Patient brought the written readings.")
+    expect(goal.get_by_text("Patient brought the written readings.", exact=True)).to_be_visible()
+    expect(goal.get_by_label("New progress note *")).to_have_value("")
+    tap("Visit notes", chart)
+    expect(page.locator(".chart-section-heading h2")).to_have_text("Visit notes")
+    tap("Care plan", chart)
     task_name = "Review the home log"
     tap("+ Add Task")
     page.get_by_label("Task *", exact=True).fill(task_name)
@@ -74,7 +78,8 @@ def exercise_chart_transactions(page, capture):
     tap("Complete goal: " + title, goal)
     goal.get_by_label("Outcome *").fill("Readings reviewed at follow-up.")
     tap("Complete Goal", goal)
-    expect(goal).to_contain_text("Readings reviewed at follow-up.")
+    expect(goal.locator(".care-goal-status")).to_have_text("Completed")
+    expect(goal.locator(".care-goal-notes")).to_contain_text("Readings reviewed at follow-up.")
 
     tap("Visit notes", chart)
     note = page.locator(".encounter-row").filter(has_text="Annual physical").first
@@ -110,7 +115,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
 
         def capture(label, anchor=None):
             expect(page.locator("main:visible")).to_have_count(1)
-            loading = page.locator("main:visible").get_by_text(re.compile(r"^(?:Loading|Searching)(?:\s[^\n]*|…|\.\.\.)$"))
+            loading = page.locator("main:visible").get_by_text(re.compile(r"^(?:Loading|Searching|Calculating)(?:\s[^\n]*|…|\.\.\.)$"))
             expect(loading.filter(visible=True)).to_have_count(0, timeout=30_000)
             expect(page.locator('main [role="alert"]:visible')).to_have_count(0)
             # On mobile innerWidth can grow when content overflows the layout.
