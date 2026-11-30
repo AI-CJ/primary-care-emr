@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 import os
 import sys
 
@@ -9,7 +9,7 @@ from fastapi.routing import APIRoute
 from starlette.routing import Match
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from backend import lab_desk, chart_documents, correspondence, record_intake
@@ -505,20 +505,16 @@ def read_root():
     "/patients",
     response_model=list[PatientRead],
 )
-def read_patients(search: str | None = None):
+def read_patients(search: Annotated[str | None, Query(max_length=256)] = None):
     query = select(Patient)
 
     if search and search.strip():
-        search_term = f"%{search.strip()}%"
-
-        query = query.where(
-            or_(
-                Patient.first_name.ilike(search_term),
-                Patient.preferred_name.ilike(search_term),
-                Patient.middle_name.ilike(search_term),
-                Patient.last_name.ilike(search_term),
-            )
-        )
+        terms = search.lower().replace(",", " ").split()
+        if not terms:
+            return []
+        names = (Patient.first_name, Patient.middle_name, Patient.preferred_name, Patient.last_name)
+        for term in dict.fromkeys(terms):
+            query = query.where(or_(*(func.lower(name).contains(term, autoescape=True) for name in names)))
 
     query = query.order_by(
         Patient.last_name,

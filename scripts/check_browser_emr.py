@@ -185,10 +185,19 @@ def run():
         first_name = directory.get_by_role("button").first.inner_text()
         page.get_by_role("button", name="Next", exact=True).click()
         expect(page.get_by_text("Showing 26–50", exact=False)).to_be_visible()
-        assert directory.get_by_role("button").first.inner_text() != first_name
+        page_two_name = directory.get_by_role("button").first.inner_text()
+        assert page_two_name != first_name
+        directory.get_by_role("button").first.click()
+        page.get_by_role("button", name="← Back to patient search", exact=True).click()
+        expect(page.get_by_text("Showing 26–50", exact=False)).to_be_visible()
+        expect(directory.get_by_role("button").first).to_have_text(page_two_name, use_inner_text=True)
         page.get_by_role("button", name="Previous", exact=True).click()
         expect(page.get_by_text("Showing 1–25", exact=False)).to_be_visible()
         capture_reference(page, "08-staff-directory")
+        for full_name in ("Jordan Lee", "Lee, Jordan"):
+            search(page, full_name)
+            expect(directory.get_by_role("button")).to_have_count(1)
+            expect(directory.get_by_role("button").first).to_contain_text("Lee, Jordan")
         staff_section(page, "Clinic Schedule")
         expect(page.get_by_role("heading", name="Clinic Schedule", exact=True)).to_be_visible()
         page.get_by_role("button", name="Jordan Lee", exact=True).click()
