@@ -33,6 +33,11 @@ class StaffAppointmentChangeRequestRead(AppointmentChangeRequestRead):
     patient_id: int
 
 
+class PendingAppointmentChangeRequestRead(StaffAppointmentChangeRequestRead):
+    patient_name: str
+    date_of_birth: date
+
+
 def submit_appointment_change_request(
     session: Session, patient_id: int, payload: AppointmentChangeRequestCreate,
 ) -> AppointmentChangeRequest:
@@ -84,9 +89,9 @@ def list_patient_change_requests(
     ))
 
 
-def list_pending_change_requests(session: Session) -> list[AppointmentChangeRequest]:
-    return list(session.scalars(
-        select(AppointmentChangeRequest)
+def list_pending_change_requests(session: Session) -> list[PendingAppointmentChangeRequestRead]:
+    rows = session.execute(
+        select(AppointmentChangeRequest, Patient.first_name, Patient.last_name, Patient.date_of_birth)
         .join(Patient, Patient.id == AppointmentChangeRequest.patient_id)
         .where(
             AppointmentChangeRequest.status == "pending",
@@ -94,7 +99,11 @@ def list_pending_change_requests(session: Session) -> list[AppointmentChangeRequ
         )
         .order_by(AppointmentChangeRequest.created_at, AppointmentChangeRequest.id)
         .limit(100)
-    ))
+    )
+    return [PendingAppointmentChangeRequestRead(
+        **StaffAppointmentChangeRequestRead.model_validate(request).model_dump(),
+        patient_name=f"{first} {last}", date_of_birth=dob,
+    ) for request, first, last, dob in rows]
 
 
 def review_change_request(session: Session, request_id: int) -> AppointmentChangeRequest:

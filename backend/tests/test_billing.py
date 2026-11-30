@@ -69,6 +69,25 @@ class PatientAccountsTests(TestCase):
         self.assertEqual((result["balance_cents"],result["applications"][0]["status"]), (2000,"approved"))
         self.assertFalse(any(d["kind"] == "Annual payment summary" for d in result["documents"]))
 
+    def test_same_name_billing_accounts_use_each_charts_birth_date(self):
+        from sqlalchemy.orm import Session
+        from backend.main import engine
+        from backend.models import Patient
+
+        with Session(engine) as session, session.begin():
+            first, second = session.get(Patient, 1), session.get(Patient, 2)
+            second.first_name, second.last_name = first.first_name, first.last_name
+            names = f"{first.first_name} {first.last_name}"
+            expected = {p.id: p.date_of_birth.isoformat() for p in (first, second)}
+        accounts = self.client.get("/admin/billing/accounts", params={"show": "all", "search": names}, headers=self.admin)
+        self.assertEqual(accounts.status_code, 200)
+        self.assertEqual(len(set(expected.values())), 2)
+        self.assertEqual({row["patient_id"]: row["date_of_birth"] for row in accounts.json()["items"]}, expected)
+        for headers, pid in ((self.patient, 1), (self.other, 2)):
+            for path in ("/auth/me", "/portal/billing"):
+                self.assertEqual(self.client.get(path, headers=headers).json()["date_of_birth"], expected[pid])
+        self.assertIsNone(self.client.get("/auth/me", headers=self.admin).json()["date_of_birth"])
+
     def test_receivables_age_by_posting_and_reconcile_with_credits(self):
         from datetime import timedelta
         from sqlalchemy.orm import Session

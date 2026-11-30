@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { useBillingRead as useRead, usePostingReference } from '../billingData'
@@ -6,7 +7,7 @@ import './Communication.css'
 
 const teams = { office: 'Office staff', provider: 'Your provider', billing: 'Billing' }
 type Team = keyof typeof teams
-type Thread = { id: number; subject: string; patient: string; recipient: Team; awaiting_staff: boolean; updated_at: string }
+type Thread = { id: number; subject: string; patient: string; date_of_birth: string; recipient: Team; awaiting_staff: boolean; updated_at: string }
 type Item = { id: number; author?: string; patient_sender: boolean; sent_at: string; body: string }
 const when = (value: string) => new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
 
@@ -49,10 +50,10 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
   const [sentReplies, setSentReplies] = useState(0)
   const {data, error} = useRead<Item[]>(base + '/thread?thread_id=' + thread.id, revision)
   const team = thread.recipient === 'provider' && staff ? 'Provider' : teams[thread.recipient]
-  return <article className="conversation" aria-label="Open conversation"><h3 tabIndex={-1}>{thread.subject}</h3><p>{thread.patient} · {team}</p>
+  return <article className="conversation" aria-label="Open conversation"><h3 tabIndex={-1}>{thread.subject}</h3><p>{thread.patient} · <PatientDob value={thread.date_of_birth} /> · {team}</p>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading conversation…</p>}
     <ol className="message-history">{data?.map(item => <li key={item.id} data-own={item.patient_sender !== staff}>
-      <header><strong>{item.patient_sender ? thread.patient : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
+      <header><strong>{item.patient_sender ? (staff ? 'Patient' : 'You') : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
       <p>{item.body}</p></li>)}</ol>
     {data && <Composer key={sentReplies} base={base} thread={thread} onSent={() => {
       setSentReplies(value => value + 1)
@@ -105,7 +106,7 @@ export default function MessageCenter({staff = false, admin = false, active = tr
       {!data && !error && <p role="status">Loading conversations…</p>}
       {rows?.length === 0 && <p>No conversations in this inbox yet.</p>}
       <ul className="comm-list">{rows?.map(t => <li key={t.id}><button data-thread-id={t.id} onClick={() => open(t.id)}>
-        <span><strong>{t.subject}</strong><small>{staff ? t.patient + ' · ' : ''}{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small></span>
+        <span><strong>{t.subject}</strong><small>{staff && <>{t.patient} · <PatientDob value={t.date_of_birth} /> · </>}{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small></span>
         <span><b className="comm-status" data-waiting={t.awaiting_staff}>{t.awaiting_staff ? 'Awaiting staff reply' : 'Staff replied'}</b>
         <small>{when(t.updated_at)}</small></span></button></li>)}</ul></>}
   </div>

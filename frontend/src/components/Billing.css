@@ -196,3 +196,4 @@
   .account-filters .account-search, .account-filter-actions { grid-column: 1/-1; }
   .account-filters :is(input, select) { width: 100%; padding-inline: .35rem; }
 }
+.bill-queue-row small { display: block; }

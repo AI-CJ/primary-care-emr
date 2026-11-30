@@ -356,6 +356,8 @@ export type AppointmentChangeRequest = {
 }
 
 export type StaffAppointmentChangeRequest = AppointmentChangeRequest & {
+  patient_name: string
+  date_of_birth: string
   patient_id: number
 }
 

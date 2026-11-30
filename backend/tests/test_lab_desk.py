@@ -43,7 +43,9 @@ class LabDeskTests(TestCase):
             self.assertEqual(self.client.post(path, headers=self.desk).status_code, 204)
         self.assertEqual(checkout_count(), 1)
         preview = self.client.get(preview_path, headers=self.desk).json()
-        ready_patient = self.client.get("/lab-desk/queue", headers=self.desk).json()[0]["name"]
+        ready = self.client.get("/lab-desk/queue", headers=self.desk).json()[0]
+        ready_patient = ready["name"]
+        self.assertEqual(preview["checkout_patients"], [{"name": ready_patient, "date_of_birth": ready["birth_date"]}])
         self.assertEqual((preview["checkout"], preview["checkout_names"]), (1, [ready_patient]))
         self.assertEqual(self.client.post(f"/lab-desk/visits/{visit}/check-out", headers=self.desk).status_code, 204)
         self.assertEqual(checkout_count(), 0)

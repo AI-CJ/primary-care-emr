@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import { localDate } from '../date'
@@ -75,7 +76,7 @@ function PastAppointmentsWorklist({
 
     const patientName = `${patient.preferred_name || patient.first_name} ${patient.last_name}`
     const confirmed = window.confirm(
-      `Mark the appointment for ${patientName} on ${appointment.scheduled_date} ` +
+      `Mark the appointment for ${patientName} (DOB ${patient.date_of_birth}) on ${appointment.scheduled_date} ` +
       `at ${formatTime(appointment.start_time)} as no-show?\n\n` +
       'Confirm the patient did not attend before making this permanent change.'
     )
@@ -111,7 +112,7 @@ function PastAppointmentsWorklist({
 
     const patientName = `${patient.preferred_name || patient.first_name} ${patient.last_name}`
     const confirmed = window.confirm(
-      `Mark the appointment for ${patientName} on ${appointment.scheduled_date} ` +
+      `Mark the appointment for ${patientName} (DOB ${patient.date_of_birth}) on ${appointment.scheduled_date} ` +
       `at ${formatTime(appointment.start_time)} complete?\n\n` +
       'Confirm the visit occurred. This change cannot be undone, and visit note ' +
       'finalization is a separate step.',
@@ -132,7 +133,7 @@ function PastAppointmentsWorklist({
       }
 
       setCompletionMessage(
-        `${patientName}'s appointment on ${appointment.scheduled_date} was marked complete.`,
+        `${patientName}'s appointment on ${appointment.scheduled_date} was marked complete. DOB ${patient.date_of_birth}`,
       )
       setRefreshCount((count) => count + 1)
     } catch {
@@ -218,11 +219,12 @@ function PastAppointmentsWorklist({
                         className="schedule-patient-link"
                         type="button"
                         onClick={() => onOpenPatient(patient.id, appointment.id)}
+                        aria-describedby={'past-dob-' + appointment.id}
                         aria-label={`Review appointment #${appointment.id} for ${patient.preferred_name || patient.first_name} ${patient.last_name}`}
                       >
                         {patient.preferred_name || patient.first_name} {patient.last_name}
                       </button>
-                      <span>Review this appointment in the patient chart</span>
+                      <PatientDob value={patient.date_of_birth} id={'past-dob-' + appointment.id} />
                       {appointment.status === 'checked_in' && (
                         <button
                           className="secondary-action-button"

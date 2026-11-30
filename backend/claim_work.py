@@ -64,14 +64,14 @@ def worklist(session):
         historical.setdefault(pid, set()).add(reference)
     query = (signed_visits().join(Patient, Patient.id == Encounter.patient_id)
              .outerjoin(InsuranceCoverage, InsuranceCoverage.patient_id == Patient.id)
-             .add_columns(Patient.first_name, Patient.last_name, InsuranceCoverage.payer)
+             .add_columns(Patient.first_name, Patient.last_name, Patient.date_of_birth, InsuranceCoverage.payer)
              .where(Patient.archived_at.is_(None)).order_by(Encounter.visit_date, Encounter.id))
     items = []
-    for visit, first, last, payer in session.execute(query):
+    for visit, first, last, dob, payer in session.execute(query):
         if is_historical(visit, historical.get(visit.patient_id, ())):
             continue
         history = events.get(visit.id, [])
-        items.append(dict(id=visit.id, patient=f"{first} {last}", patient_id=visit.patient_id,
+        items.append(dict(id=visit.id, patient=f"{first} {last}", date_of_birth=dob, patient_id=visit.patient_id,
                           service_on=visit.visit_date, reason=visit.reason_for_visit, payer=payer,
                           stage=history[-1]["stage"] if history else "review", history=history))
     return items

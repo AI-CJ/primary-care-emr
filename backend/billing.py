@@ -171,7 +171,7 @@ def account(session: Session, pid: int, *, staff=False):
         messages[message.application_id].append({"from_staff": message.from_staff, "body": message.body,
             "sent_on": message.sent_on, "due_on": message.due_on, **({"operator": username} if staff else {})})
     return {**extra, "plans": plan_rows, "patient_name": f"{patient.first_name} {patient.last_name}", "patient_id": pid,
-            "balance_cents": activity[0]["balance_cents"] if activity else None, "activity": activity,
+            "date_of_birth": patient.date_of_birth, "balance_cents": activity[0]["balance_cents"] if activity else None, "activity": activity,
             "insurance": CoverageForm.model_validate(coverage, from_attributes=True) if coverage else None,
             "documents": sorted(docs, key=lambda d: (d["day"], d["id"]), reverse=True),
             "applications": [{**application_data(row), "messages": messages[row.id]} for row in applications]}
@@ -210,7 +210,7 @@ def pending(session):
         latest[message.application_id] = message
     return [{"id": a.id, "follow_up": ("Awaiting patient reply" if latest[a.id].from_staff else "Patient replied")
                 if a.id in latest else "New application",
-             "due_on": latest[a.id].due_on if a.id in latest else None, "patient_id": p.id, "patient_name": f"{p.first_name} {p.last_name}",
+             "due_on": latest[a.id].due_on if a.id in latest else None, "patient_id": p.id, "date_of_birth": p.date_of_birth, "patient_name": f"{p.first_name} {p.last_name}",
              "submitted_on": a.submitted_on} for a, p in rows]
 
 

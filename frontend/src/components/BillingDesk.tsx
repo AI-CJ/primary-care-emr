@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useState, type FormEvent } from 'react'
 import { money, useBillingRead } from '../billingData'
 import { localDate } from '../date'
@@ -6,7 +7,7 @@ import ClaimWork, { type Visit, type ClaimLocation } from './ClaimWork'
 import './Billing.css'
 
 const ages = ['0-30', '31-60', '61-90', '91+'] as const
-type AccountRow = { patient_id: number; patient_name: string; filing_name: string; archived: boolean; has_activity: boolean;
+type AccountRow = { patient_id: number; patient_name: string; date_of_birth: string; filing_name: string; archived: boolean; has_activity: boolean;
   oldest_posted_on: string | null; balance_cents: number; buckets: Record<typeof ages[number], number> }
 type SortField = 'name' | 'oldest' | 'balance' | typeof ages[number]
 type Direction = 'asc' | 'desc'
@@ -28,9 +29,9 @@ function orderLabel({ sort, direction }: AccountOrder) {
 type Worklist = AccountOrder & { items: AccountRow[]; count: number; page: number; pages: number; as_of: string }
 type Report = { start: string; end: string; opening_cents: number; closing_cents: number; receivable_cents: number; credit_cents: number;
   lines: { kind: string; label: string; count: number; amount_cents: number }[] }
-type Application = { follow_up: string; due_on: string | null; id: number; patient_id: number; patient_name: string; submitted_on: string }
+type Application = { follow_up: string; due_on: string | null; id: number; patient_id: number; patient_name: string; date_of_birth: string; submitted_on: string }
 
-type Installment = { patient_id: number; patient: string; charge_id: number; due_on: string; due_cents: number; remaining_cents: number; past_due_cents: number }
+type Installment = { patient_id: number; patient: string; date_of_birth: string; charge_id: number; due_on: string; due_cents: number; remaining_cents: number; past_due_cents: number }
 
 const defaultFilters = () => ({ search: '', show: 'owed', age: 'all', charts: 'all', as_of: localDate() })
 type AccountsLocation = { view: 'accounts'; filter?: ReturnType<typeof defaultFilters>; order?: AccountOrder; page?: number }
@@ -48,8 +49,8 @@ function Installments({ rows, error, location, onNavigate, onOpen }: {
       <button aria-pressed={all} onClick={() => onNavigate({ view: 'installments', all: true })}>All open plans</button></div>
     {error && <p role="alert">{error}</p>}
     {visible ? <><p role="status">{visible.length} matching plans</p><ul className="bill-account-list">
-      {visible.slice(0,limit).map(row => <li key={row.charge_id}><div><button onClick={() => onOpen(row.patient_id)}>{row.patient}</button>
-        <small>Charge #{row.charge_id} · {money(row.remaining_cents)} remaining</small></div>
+      {visible.slice(0,limit).map(row => <li key={row.charge_id}><div><button aria-describedby={'plan-dob-' + row.charge_id} onClick={() => onOpen(row.patient_id)}>{row.patient}</button>
+        <small><PatientDob value={row.date_of_birth} id={'plan-dob-' + row.charge_id} /> · Charge #{row.charge_id} · {money(row.remaining_cents)} remaining</small></div>
         <div><strong>{row.past_due_cents ? money(row.past_due_cents) + ' past due' : money(row.due_cents) + ' next installment'}</strong>
         <small>Due {formatPortalDate(row.due_on)}</small></div></li>)}</ul>
       {visible.length > limit && <button onClick={() => onNavigate({ ...location, limit: limit + 8 })}>Show more plans</button>}</> : !error && <p>Loading installment plans…</p>}
@@ -79,9 +80,9 @@ function AgingTable({ rows, order, onSort, onOpen }: {
       const posted = row.oldest_posted_on
       const balance = row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'
       return <tr key={row.patient_id}>
-        <th scope="row"><button type="button" aria-label={'Open billing for ' + row.patient_name}
+        <th scope="row"><button type="button" aria-label={'Open billing for ' + row.patient_name} aria-describedby={'account-dob-' + row.patient_id}
           onClick={() => onOpen(row.patient_id)}>{row.filing_name}</button>
-          <small>Chart #{row.patient_id}{row.archived && ' · Archived'}</small></th>
+          <small><PatientDob value={row.date_of_birth} id={'account-dob-' + row.patient_id} /> · Chart #{row.patient_id}{row.archived && ' · Archived'}</small></th>
         <td className="oldest-charge">{posted ? <time dateTime={posted}>{accountDate.format(new Date(posted))}</time> : 'No open charge'}</td>
         {ages.map(age => <td key={age} className="aging-bucket" data-outstanding={row.buckets[age] > 0}>
           {money(row.buckets[age])}</td>)}
@@ -214,7 +215,8 @@ export default function BillingDesk({ onOpen, chartError, location, onNavigate }
       <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
         {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
         {data?.length === 0 && <p>No applications awaiting review.</p>}
-        {data?.map(a => <div className="bill-queue-row" key={a.id}><button onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
+        {data?.map(a => <div className="bill-queue-row" key={a.id}><div><button aria-describedby={'assistance-dob-' + a.id} onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
+          <small><PatientDob value={a.date_of_birth} id={'assistance-dob-' + a.id} /></small></div>
           <span>{a.follow_up} · Submitted {formatPortalDate(a.submitted_on)}
             {a.due_on && ' · Reply due ' + formatPortalDate(a.due_on)}</span></div>)}
       </section></>}

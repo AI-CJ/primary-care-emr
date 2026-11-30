@@ -44,7 +44,7 @@ def posting_query():
 def account_worklist(session, search, show, page, through, *, age="all", charts="all", sort="name", direction="asc"):
     if through > date.today():
         raise HTTPException(422, "Choose today or an earlier aging date.")
-    patients = select(Patient.id, Patient.first_name, Patient.last_name, Patient.archived_at)
+    patients = select(Patient.id, Patient.first_name, Patient.last_name, Patient.date_of_birth, Patient.archived_at)
     if charts == "active":
         patients = patients.where(Patient.archived_at.is_(None))
     elif charts == "archived":
@@ -82,7 +82,7 @@ def account_worklist(session, search, show, page, through, *, age="all", charts=
         if show in BUCKETS and not aging["buckets"][show]:
             continue
         accounts.append({**aging, "patient_id": patient.id, "patient_name": f"{patient.first_name} {patient.last_name}",
-                         "filing_name": f"{patient.last_name}, {patient.first_name}",
+                         "date_of_birth": patient.date_of_birth, "filing_name": f"{patient.last_name}, {patient.first_name}",
                          "archived": patient.archived_at is not None, "has_activity": bool(entries)})
     sign = 1 if direction == "asc" else -1
     if sort == "oldest":
@@ -132,22 +132,22 @@ def installment_worklist(session, today):
     from backend.models import InstallmentPlan
     from backend.receivables import open_charges
 
-    rows = list(session.execute(select(InstallmentPlan, Patient.first_name, Patient.last_name)
+    rows = list(session.execute(select(InstallmentPlan, Patient.first_name, Patient.last_name, Patient.date_of_birth)
                 .join(Patient, Patient.id == InstallmentPlan.patient_id).where(Patient.archived_at.is_(None))))
-    pids = {plan.patient_id for plan, _, _ in rows}
+    pids = {plan.patient_id for plan, _, _, _ in rows}
     by_patient = defaultdict(list)
     for entry in session.execute(posting_query().where(BillingEntry.patient_id.in_(pids))
                                  .order_by(BillingEntry.posted_on, BillingEntry.id)):
         by_patient[entry.patient_id].append(entry)
     balances = {pid: open_charges(entries)[0] for pid, entries in by_patient.items()}
     items = []
-    for plan, first, last in rows:
+    for plan, first, last, dob in rows:
         outstanding = balances.get(plan.patient_id, {}).get(plan.charge_id, (None, 0))[1]
         terms = schedule(plan, outstanding)
         pending = [part for part in terms["installments"] if part["remaining_cents"]]
         if pending:
             next_due = pending[0]["due_on"]
-            items.append(dict(patient_id=plan.patient_id, patient=f"{first} {last}", charge_id=plan.charge_id,
+            items.append(dict(patient_id=plan.patient_id, patient=f"{first} {last}", date_of_birth=dob, charge_id=plan.charge_id,
                 due_on=next_due, due_cents=pending[0]["remaining_cents"], remaining_cents=terms["remaining_cents"],
                 past_due_cents=sum(part["remaining_cents"] for part in pending if part["due_on"] < today)))
     return sorted(items, key=lambda row: (row["due_on"], row["patient"], row["charge_id"]))

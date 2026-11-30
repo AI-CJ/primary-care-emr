@@ -12,7 +12,6 @@ type Mode = 'result' | 'cancel'
 type Props = {
   order: LabOrder
   visitDate: string
-  patientName?: string
   active: boolean
   disabled: boolean
   onBegin: () => void
@@ -20,7 +19,7 @@ type Props = {
   onResolved: (resolution: LabResolution) => void
 }
 
-export default function PendingLabActions({ order, visitDate, patientName, active, disabled, onBegin, onDismiss, onResolved }: Props) {
+export default function PendingLabActions({ order, visitDate, active, disabled, onBegin, onDismiss, onResolved }: Props) {
   const [mode, setMode] = useState<Mode>('result')
   const [reason, setReason] = useState('')
   const [collectedOn, setCollectedOn] = useState('')
@@ -100,7 +99,7 @@ export default function PendingLabActions({ order, visitDate, patientName, activ
 
   return <form className="lab-resolution-form" aria-labelledby={heading} onSubmit={resolve}>
     <h3 id={heading}>{mode === 'cancel' ? 'Cancel lab request' : 'Record lab result'}</h3>
-    <p className="lab-resolution-context"><strong>{order.test_name}</strong>{patientName && ' · ' + patientName} · Request #{order.id}</p>
+    <p className="lab-resolution-context"><strong>{order.test_name}</strong> · Request #{order.id}</p>
     {mode === 'cancel' ? <>
       <p className="encounter-help">Cancel only if the request is no longer needed or was entered in error. The request, date and reason will remain in the chart. Cancellation cannot be undone.</p>
       <label className="form-field"><span>Cancellation reason *</span><textarea ref={textarea} value={reason}

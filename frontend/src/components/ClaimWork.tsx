@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { money } from '../billingData'
@@ -10,7 +11,7 @@ const stages = {
 type Stage = keyof typeof stages
 type ClaimEvent = { stage: Exclude<Stage, 'review'>; at: string; operator: string; note?: string;
   amount_cents?: number; payer?: string; payer_cents?: number; adjustment_cents?: number }
-export type Visit = { id: number; patient: string; patient_id: number; service_on: string; reason: string;
+export type Visit = { id: number; patient: string; date_of_birth: string; patient_id: number; service_on: string; reason: string;
   payer: string | null; stage: Stage; history: ClaimEvent[] }
 
 function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) {
@@ -89,10 +90,10 @@ export default function ClaimWork({ data, error, location, onNavigate, refresh, 
     <p role="status">{data ? rows.length + ' matching encounters' : !error ? 'Loading signed encounters…' : ''}</p>
     <ul className="claim-list">{rows.slice(current * 8, current * 8 + 8).map(v => <li key={v.id}>
       <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => onNavigate({ ...location, open: open === v.id ? null : v.id })}>
-        <span><strong>{v.patient}</strong><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
+        <span><strong>{v.patient}</strong><small><PatientDob value={v.date_of_birth} id={'claim-dob-' + v.id} /></small><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
         <span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></button>
       {open === v.id && <><ClaimDetail key={v.history.length} visit={v} refresh={refresh} />
-        <button className="claim-account-link" onClick={() => onOpenAccount(v.patient_id)}>Open billing account for {v.patient}</button></>}</li>)}</ul>
+        <button className="claim-account-link" aria-describedby={'claim-dob-' + v.id} onClick={() => onOpenAccount(v.patient_id)}>Open billing account for {v.patient}</button></>}</li>)}</ul>
     {rows.length > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => onNavigate({ ...location, page: current - 1 })}>Previous</button>
       <span>Page {current + 1} of {Math.ceil(rows.length / 8)}</span><button disabled={(current + 1) * 8 >= rows.length}
         onClick={() => onNavigate({ ...location, page: current + 1 })}>Next</button></nav>}

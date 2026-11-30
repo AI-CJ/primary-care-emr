@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Referral } from '../types'
@@ -6,6 +7,7 @@ import WorklistControls from './WorklistControls'
 
 type PendingReferral = Referral & {
   patient_id: number
+  date_of_birth: string
   patient_name: string
   visit_date: string
 }
@@ -152,12 +154,13 @@ function PendingReferralWorklist({
                       <button
                         className="schedule-patient-link"
                         type="button"
+                        aria-describedby={'referral-dob-' + referral.id}
                         onClick={() => onOpenPatient(referral.patient_id)}
                         aria-label={'Open chart for ' + referral.patient_name}
                       >
                         {referral.patient_name}
                       </button>
-                      <span>Open patient chart</span>
+                      <PatientDob value={referral.date_of_birth} id={'referral-dob-' + referral.id} />
                     </div>
                   </li>
                 ))}

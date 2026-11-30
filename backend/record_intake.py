@@ -112,9 +112,9 @@ def review(session, pid, identifier, data, actor):
 
 
 def queue(session):
-    rows = session.execute(select(SubmittedRecord, Patient.first_name, Patient.last_name)
+    rows = session.execute(select(SubmittedRecord, Patient.first_name, Patient.last_name, Patient.date_of_birth)
             .join(Patient, Patient.id == SubmittedRecord.patient_id)
             .where(SubmittedRecord.status == "received", Patient.archived_at.is_(None))
             .order_by(SubmittedRecord.submitted_on, SubmittedRecord.id))
-    return [dict(id=row.id, patient_id=row.patient_id, patient=f"{first} {last}", title=row.title,
-                 submitted_on=row.submitted_on, organization=row.organization) for row, first, last in rows]
+    return [dict(id=row.id, patient_id=row.patient_id, patient=f"{first} {last}", date_of_birth=dob, title=row.title,
+                 submitted_on=row.submitted_on, organization=row.organization) for row, first, last, dob in rows]

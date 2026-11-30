@@ -94,7 +94,7 @@ class UnreleasedLabResultsTests(unittest.TestCase):
         self.assertEqual(response[0].priority, "urgent")
         self.assertEqual(
             set(response[0].model_dump()),
-            {"order_id", "patient_id", "patient_name", "test_name",
+            {"order_id", "patient_id", "patient_name", "date_of_birth", "test_name",
              "priority", "visit_date", "ordered_at", "reported_at", "indications"},
         )
         self.assertNotIn("Private synthetic result", repr(response))
