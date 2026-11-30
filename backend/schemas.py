@@ -754,6 +754,7 @@ class UnreleasedLabResultRead(BaseModel):
     order_id: int
     patient_id: int
     patient_name: str
+    date_of_birth: date
     test_name: str
     priority: Literal["routine", "urgent"]
     visit_date: date
@@ -847,6 +848,7 @@ class PortalReferralSummary(BaseModel):
 class PendingReferralRead(ReferralRead):
     patient_id: int
     patient_name: str
+    date_of_birth: date
     visit_date: date
 
 
@@ -920,6 +922,7 @@ class PortalCareGoalSummary(BaseModel):
 
 class ActiveCareGoalRead(CareGoalRead):
     patient_name: str
+    date_of_birth: date
     is_overdue: bool
 
 
@@ -1037,6 +1040,7 @@ class FollowUpTaskRead(FollowUpTaskCreate):
 
 class OpenFollowUpTaskRead(FollowUpTaskRead):
     patient_name: str
+    date_of_birth: date
     is_overdue: bool
 
 
@@ -1155,3 +1159,4 @@ class AuthAccountRead(BaseModel):
     staff_role: Literal["admin", "clinician", "front_desk"] | None = Field(validation_alias="workspace_role")
     patient_id: int | None
     display_name: str | None = None
+    date_of_birth: date | None = None

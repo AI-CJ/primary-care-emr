@@ -20,7 +20,13 @@ class WorkQueueCounts(BaseModel):
     goals: int = Field(ge=0)
 
 
+class CheckoutPatient(BaseModel):
+    name: str
+    date_of_birth: date
+
+
 class FrontDeskCounts(WorkQueueCounts):
+    checkout_patients: list[CheckoutPatient]
     checkout_names: list[str]
 
 
@@ -67,11 +73,15 @@ def read_work_queue_counts(session: Session, *, front_desk: bool = False) -> Wor
         name = func.coalesce(func.nullif(Patient.preferred_name, ""), Patient.first_name) + " " + Patient.last_name
         names = ready_visits.with_only_columns(name).order_by(LabVisit.checked_in_at, name, Patient.id)
         for index in range(2):
-            queries[f"name_{index}"] = names.limit(1).offset(index)
+            slot = names.limit(1).offset(index)
+            queries[f"name_{index}"] = slot
+            queries[f"dob_{index}"] = slot.with_only_columns(Patient.date_of_birth)
     row = session.execute(select(*(
         query.scalar_subquery().label(name) for name, query in queries.items()
     ))).mappings().one()
     if front_desk:
+        patients = [CheckoutPatient(name=row[f"name_{i}"], date_of_birth=row[f"dob_{i}"])
+                    for i in range(2) if row[f"name_{i}"] is not None]
         return FrontDeskCounts(**{key: row[key] for key in WorkQueueCounts.model_fields},
-                               checkout_names=[row[key] for key in ("name_0", "name_1") if row[key]])
+                               checkout_patients=patients, checkout_names=[p.name for p in patients])
     return WorkQueueCounts.model_validate(dict(row))

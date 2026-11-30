@@ -43,12 +43,12 @@ def get_thread(session, account, identifier):
 def inbox(session, account):
     latest = (select(PortalMessage.thread_id, func.max(PortalMessage.id).label("last_id"))
               .join(PortalThread).where(visible(account)).group_by(PortalMessage.thread_id).subquery())
-    query = (select(PortalThread, Patient.first_name, Patient.last_name, PortalMessage.sent_at, UserAccount.account_type)
+    query = (select(PortalThread, Patient.first_name, Patient.last_name, Patient.date_of_birth, PortalMessage.sent_at, UserAccount.account_type)
              .join(latest, latest.c.thread_id == PortalThread.id).join(PortalMessage, PortalMessage.id == latest.c.last_id)
              .join(UserAccount, UserAccount.id == PortalMessage.sender_id).join(Patient, Patient.id == PortalThread.patient_id)
              .order_by(PortalMessage.sent_at.desc(), PortalMessage.id.desc()))
-    return [dict(id=t.id, subject=t.subject, recipient=t.recipient, patient=f"{first} {last}",
-                 updated_at=utc_stamp(updated), awaiting_staff=who == "patient") for t, first, last, updated, who in session.execute(query)]
+    return [dict(id=t.id, subject=t.subject, recipient=t.recipient, patient=f"{first} {last}", date_of_birth=dob,
+                 updated_at=utc_stamp(updated), awaiting_staff=who == "patient") for t, first, last, dob, updated, who in session.execute(query)]
 
 
 def utc_stamp(value):

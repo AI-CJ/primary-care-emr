@@ -31,7 +31,7 @@ from backend.account_auth import authenticate_user, authenticate_browser_user
 from backend.audit import record_audit_event
 from backend.appointment_change_requests import (
     AppointmentChangeRequestCreate, AppointmentChangeRequestRead,
-    StaffAppointmentChangeRequestRead, submit_appointment_change_request,
+    PendingAppointmentChangeRequestRead, StaffAppointmentChangeRequestRead, submit_appointment_change_request,
     list_patient_change_requests, list_pending_change_requests, review_change_request,
 )
 from backend.communication_preferences import (
@@ -425,6 +425,7 @@ def read_current_account(account: UserAccount = Depends(_current_account)):
         with Session(engine) as session:
             patient = session.get(Patient, account.patient_id)
             if patient:
+                identity.date_of_birth = patient.date_of_birth
                 identity.display_name = f"{patient.preferred_name or patient.first_name} {patient.last_name}"
     return identity
 
@@ -644,6 +645,7 @@ def read_active_care_goals():
             ActiveCareGoalRead(
                 **CareGoalRead.model_validate(goal).model_dump(),
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                date_of_birth=patient.date_of_birth,
                 is_overdue=goal.target_date is not None and goal.target_date < today,
             )
             for goal, patient in list_active_care_goals(session)
@@ -744,6 +746,7 @@ def read_open_follow_up_tasks():
             OpenFollowUpTaskRead(
                 **FollowUpTaskRead.model_validate(task).model_dump(),
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                date_of_birth=patient.date_of_birth,
                 is_overdue=task.due_date is not None and task.due_date < today,
             )
             for task, patient in list_open_follow_up_tasks(session)
@@ -1749,6 +1752,7 @@ def read_unreleased_lab_results():
                 indications=order.indications,
                 patient_id=patient.id,
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                date_of_birth=patient.date_of_birth,
                 test_name=order.test_name,
                 priority=order.priority,
                 visit_date=visit_date,
@@ -1886,6 +1890,7 @@ def read_pending_referrals():
                 **ReferralRead.model_validate(referral).model_dump(),
                 patient_id=patient.id,
                 patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
+                date_of_birth=patient.date_of_birth,
                 visit_date=visit_date,
             )
             for referral, visit_date, patient in list_pending_referrals(session)
@@ -2074,7 +2079,7 @@ def create_my_appointment_change_request(
 
 
 @app.get("/worklists/appointment-change-requests",
-         response_model=list[StaffAppointmentChangeRequestRead])
+         response_model=list[PendingAppointmentChangeRequestRead])
 def read_pending_appointment_change_requests():
     with Session(engine) as session:
         return list_pending_change_requests(session)
