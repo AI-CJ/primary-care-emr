@@ -16,7 +16,7 @@ Primary Care EMR is a full-stack electronic medical record and patient portal fo
 | Clinician | Schedule, searchable patient charts, clinical documentation, medication and vaccine records, orders and care coordination |
 | Patient | Own documents, prescription dates, health record, vaccinations, appointments, shared test and imaging reports, care goals and communication preferences |
 
-The demo opens on **Patient sign in**. Choose Jordan Lee or Maria Thompson to explore the portal, or choose **Switch to staff sign-in** for the administrator and clinician accounts. The application prepares its isolated Python runtime while the sign-in page is open. Once **Workspace ready** appears, account sign-in typically takes a fraction of a second in the measured test environments.
+The demo opens on **Patient sign in**. Choose one of six fictional patients to explore their portal, or choose **Switch to staff sign-in** for the administrator and clinician accounts. The application prepares its isolated Python runtime while the sign-in page is open. Once **Workspace ready** appears, account sign-in typically takes a fraction of a second in the measured test environments.
 
 Two fictional patients start with specimens collected and are ready for lab checkout. **Workspace home** returns to the current role’s home while keeping the session open. Changes persist in the current tab when switching accounts. **Demo reset**, refreshing, or closing the tab restores or discards the local workspace. No orders, messages or referrals are transmitted to outside clinical services.
 
