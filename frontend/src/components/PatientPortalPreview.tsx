@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Patient, PortalAllergySummary, PortalCareGoalSummary, PortalMedicationSummary, PortalProblemSummary } from '../types'
@@ -94,7 +95,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
     return () => controller.abort()
   }, [patient.id, reloadCount])
 
-  const displayName = patient.preferred_name || patient.first_name
+  const displayName = (patient.preferred_name || patient.first_name) + ' ' + patient.last_name
 
   return (
     <main className="portal-preview patient-workspace">
@@ -105,7 +106,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
         <header className="portal-header">
           <p className="portal-eyebrow">Patient portal preview</p>
           <h1>Welcome, {displayName}</h1>
-          <p>Here's a summary of the information on your chart.</p>
+          <p><PatientDob value={patient.date_of_birth} /> · Chart #{patient.id}</p>
         </header>
         <p className="portal-help">Staff preview of the patient view. You remain signed in as staff.</p>
 

@@ -23,8 +23,7 @@ import './PatientPortalPreview.css'
 const MessageCenter = lazy(() => import('./MessageCenter'))
 const Billing = lazy(() => import('./Billing'))
 
-export default function PatientPortal({ section, onNavigate, displayName }: {
-  displayName?: string | null
+export default function PatientPortal({ section, onNavigate }: {
   section: PortalSection
   onNavigate: (next: PortalSection) => void
 }) {
@@ -53,7 +52,7 @@ export default function PatientPortal({ section, onNavigate, displayName }: {
     <main className="portal-preview patient-workspace">
       <div className={section === 'home' ? 'portal-shell' : 'portal-shell portal-reading-room'}>
         <header className={section === 'home' ? 'portal-header portal-welcome' : 'portal-header'}>
-          <div><p className="portal-eyebrow">{displayName || 'Primary care'}</p>
+          <div><p className="portal-eyebrow">Primary care</p>
           <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1></div>
           {section === 'home' && <img className="portal-welcome-photo" src={clinicWelcome} alt="" />}
         </header>

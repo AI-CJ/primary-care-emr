@@ -11,6 +11,7 @@ export type SignedInAccount = {
   account_type: string
   staff_role: string | null
   display_name?: string | null
+  date_of_birth?: string | null
   patient_id: number | null
 }
 
