@@ -92,6 +92,7 @@ def exercise_chart_transactions(page, capture):
     referral.get_by_label("Specialist follow-up summary *").fill("Consultation letter reviewed with the patient.")
     page.once("dialog", lambda dialog: dialog.accept())
     tap("Save Follow-up", referral)
+    expect(referral.locator(".encounter-meta").first).to_contain_text("Completed")
     expect(referral).to_contain_text("Consultation letter reviewed with the patient.")
     print("Phone chart transactions passed for appointments, linked care tasks, goal progress and specialist follow-up.", flush=True)
 
