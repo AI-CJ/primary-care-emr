@@ -135,20 +135,21 @@ def run():
         expect(mobile.get_by_role("heading", name="My health summary")).to_be_visible()
         expect(mobile.locator(".portal-section-heading h2")).to_be_focused()
         assert_no_overflow(mobile)
-        for button in mobile.get_by_role("navigation", name="Patient portal sections").get_by_role("button").all():
-            assert button.bounding_box()["height"] >= 44, "Patient navigation target too small"
+        picker = mobile.get_by_role("combobox", name="Portal section")
+        expect(picker).to_be_visible()
+        assert picker.bounding_box()["height"] >= 44
         assert_legal_notice(mobile)
-        mobile.get_by_role("navigation", name="Patient portal sections").get_by_role("button", name="Settings").click()
+        picker.select_option(label="Settings")
         channel = mobile.get_by_label("Preferred contact method")
         expect(channel).to_have_value("portal")
         channel.select_option("email")
         # Navigation must preserve an unsaved preference, then save it explicitly.
-        mobile.get_by_role("navigation", name="Patient portal sections").get_by_role("button", name="My health", exact=True).click()
+        picker.select_option(label="My health")
         # The form is hidden but its draft still exists; signing out must ask first.
         mobile.once("dialog", lambda dialog: dialog.dismiss())
         mobile.get_by_role("button", name="Sign out", exact=True).click()
         expect(mobile.get_by_role("heading", name="My health summary")).to_be_visible()
-        mobile.get_by_role("navigation", name="Patient portal sections").get_by_role("button", name="Settings", exact=True).click()
+        picker.select_option(label="Settings")
         expect(channel).to_have_value("email")
         mobile.get_by_role("button", name="Save preferences", exact=True).click()
         expect(mobile.get_by_text("Your communication preferences were saved.")).to_be_visible()

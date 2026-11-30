@@ -47,7 +47,7 @@ export default function PatientPortal({ section, onNavigate, displayName }: {
     setVisited((current) => current.includes(next) ? current : [...current, next])
   }
 
-  const navigation = <SectionNavigation label="Patient portal sections" options={portalSections} current={section} onChange={navigate} />
+  const navigation = <SectionNavigation label="Patient portal sections" compactLabel="Portal section" options={portalSections} current={section} onChange={navigate} />
 
   return (
     <main className="portal-preview patient-workspace">
