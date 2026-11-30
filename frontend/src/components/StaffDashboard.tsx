@@ -17,7 +17,10 @@ const queues = {
   goals: { title: 'Active care goals', description: 'Review ongoing care plans' },
 } as const
 type QueueId = keyof typeof queues
-const adminQueues: QueueId[] = ['requests', 'checkout', 'referrals', 'followups', 'results', 'goals']
+type QueueSummary = Record<QueueId, number> & { checkout_names?: string[] }
+const deskQueues: QueueId[] = ['checkout', 'requests']
+const followUpQueues: QueueId[] = ['referrals', 'followups', 'results', 'goals']
+const adminQueues = [...deskQueues, ...followUpQueues]
 const clinicianQueues: QueueId[] = ['results', 'followups', 'referrals', 'goals', 'requests']
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 
@@ -40,7 +43,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
   const [day, setDay] = useState(localDate)
   const [revision, setRevision] = useState(0)
   const [schedule, setSchedule] = useState<LoadState<DailyScheduleEntry[]>>({ status: 'loading' })
-  const [counts, setCounts] = useState<LoadState<Record<QueueId, number>>>({ status: 'loading' })
+  const [counts, setCounts] = useState<LoadState<QueueSummary>>({ status: 'loading' })
   const visibleQueues = isAdmin ? adminQueues : clinicianQueues
   useEffect(() => {
     const controller = new AbortController()
@@ -55,14 +58,17 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
     }
     async function refreshCounts() {
       try {
-        const response = await apiFetch(API_BASE_URL + '/worklists/counts', { signal })
+        const response = await apiFetch(API_BASE_URL + (isAdmin ? '/admin/worklists/counts' : '/worklists/counts'), { signal })
         if (!response.ok) throw new Error(await getApiErrorMessage(response))
         const data: unknown = await response.json()
         if (data === null || typeof data !== 'object' || !visibleQueues.every(id => {
           const count = (data as Record<string, unknown>)[id]
           return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
         })) throw new Error('Unexpected work-queue summary.')
-        if (!signal.aborted) setCounts({ status: 'ready', data: data as Record<QueueId, number> })
+        const summary = data as QueueSummary
+        if (isAdmin && (!Array.isArray(summary.checkout_names) || summary.checkout_names.length !== Math.min(2, summary.checkout) ||
+            !summary.checkout_names.every(name => typeof name === 'string'))) throw new Error('Unexpected checkout summary.')
+        if (!signal.aborted) setCounts({ status: 'ready', data: summary })
       } catch (reason) {
         if (!signal.aborted) setCounts({ status: 'error', message: reason instanceof Error ? reason.message : 'Could not load work queues.' })
       }
@@ -70,7 +76,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
     void refreshSchedule()
     void refreshCounts()
     return () => controller.abort()
-  }, [day, revision, visibleQueues])
+  }, [day, revision, visibleQueues, isAdmin])
 
   function refresh() {
     setSchedule({ status: 'loading' })
@@ -90,21 +96,26 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
     { label: 'Morning', count: entries.filter(({ appointment }) => appointment.start_time < '12:00').length },
     { label: 'Afternoon', count: entries.filter(({ appointment }) => appointment.start_time >= '12:00').length },
   ]
-  const workQueues = (
-    <section className="queue-section" aria-labelledby="work-queues-title">
-    <h2 id="work-queues-title" className="dashboard-section-title">{isAdmin ? 'Practice work queues' : 'Clinical work queues'}</h2>
-    {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
-    <div className="dashboard-queue-grid">
-      {visibleQueues.map(id => {
-        const queue = queues[id]
+  function queueGroup(title: string, ids: QueueId[], className: string) {
+    return <section className={'queue-section ' + className} aria-label={title}>
+      <h2 className="dashboard-section-title">{title}</h2>
+      {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
+      <div className="dashboard-queue-grid">{ids.map(id => {
+        let description: string = queues[id].description
+        if (counts.status === 'error') description = 'Open queue to review its records'
+        if (id === 'checkout' && counts.status === 'ready') {
+          const names = counts.data.checkout_names ?? []
+          const more = counts.data.checkout - names.length
+          description = names.length ? names.join(' · ') + (more > 0 ? ' · ' + more + ' more' : '') : 'No patients ready for checkout'
+        }
         return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
-          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queue.title}</span><WorkspaceIcon name="arrow" size={15} /></span>
+          <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queues[id].title}</span><WorkspaceIcon name="arrow" size={15} /></span>
           <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
-          <span>{counts.status === 'error' ? 'Open queue to review its records' : queue.description}</span>
+          <span>{description}</span>
         </button>
-      })}
-    </div></section>
-  )
+      })}</div>
+    </section>
+  }
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
@@ -112,7 +123,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
       <button type="button" className="secondary-action-button" onClick={refresh}>Refresh dashboard</button>
     </header>
     <div className="dashboard-columns">
-    {isAdmin && workQueues}
+    {isAdmin && queueGroup('Front desk', deskQueues, 'front-desk-queues')}
     <section className="dashboard-schedule" aria-labelledby="dashboard-schedule-title">
       <div><p className="dashboard-kicker"><WorkspaceIcon name="calendar" size={17} /> {formatPortalDate(day)}</p><h2 id="dashboard-schedule-title">Today's schedule</h2>
         {schedule.status === 'loading' && <p role="status">Loading schedule…</p>}
@@ -152,7 +163,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
         </table> : <p>{periodFilter ? 'No matching appointments for this part of the day.' : arrivalFilter === 'all' ? 'No appointments scheduled today.' : 'No patients are currently checked in.'}</p>}
       </div>}
     </section>
-    {!isAdmin && workQueues}
+    {isAdmin ? queueGroup('Clinical follow-up', followUpQueues, 'follow-up-queues') : queueGroup('Clinical work queues', clinicianQueues, '')}
     </div>
   </main>
 }

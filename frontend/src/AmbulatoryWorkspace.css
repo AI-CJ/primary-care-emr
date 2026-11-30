@@ -203,3 +203,20 @@
   .role-patient .portal-next-visit .home-visit-group { padding-block-start: .4rem; }
   .role-patient .portal-next-visit .home-visit-group p { margin-block: .22rem; }
 }
+
+.role-admin .front-desk-queues { background: #faf7fc; border: 1px solid #ccc0d3; border-top: 3px solid #785b85; border-radius: .5rem; padding: 1rem; }
+.role-admin .front-desk-queues .dashboard-queue-grid, .role-admin .follow-up-queues .dashboard-queue-grid { display: grid; grid-template-columns: minmax(0, 1fr); border: 0; border-radius: 0; background: transparent; }
+.role-admin .front-desk-queues .dashboard-queue { min-height: 4rem; background: transparent; }
+.role-admin .front-desk-queues .dashboard-queue strong { font-size: 1.65rem; }
+.role-admin .follow-up-queues .dashboard-queue { background: transparent; }
+.role-admin .follow-up-queues .dashboard-queue strong { background: transparent; font-size: 1rem; }
+.role-admin .queue-section .dashboard-queue + .dashboard-queue { border-top: 1px solid #dbd2df; }
+.role-admin .queue-section .dashboard-queue:hover { background: #eee7f1; }
+@media (min-width: 1050px) {
+  .role-admin .dashboard-columns { display: grid; grid-template-columns: minmax(18rem,.85fr) minmax(0,1.8fr); grid-template-rows: auto 1fr; gap: 1rem 1.25rem; align-items: start; }
+  .role-admin .dashboard-columns .dashboard-schedule { display: block; grid-column: 2; grid-row: 1 / span 2; }
+  .role-admin .dashboard-schedule .dashboard-actions { flex-direction: row; flex-wrap: wrap; }
+  .role-admin .dashboard-schedule .clinic-day-load { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .role-admin .dashboard-schedule .roster { margin-top: .8rem; }
+  .role-admin .follow-up-queues { grid-column: 1; padding: .5rem 1rem; }
+}
