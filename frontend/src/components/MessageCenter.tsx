@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { useBillingRead as useRead, usePostingReference } from '../billingData'
 import PracticeContacts from './PracticeContacts'
@@ -46,14 +46,18 @@ function Composer({base, thread, onSent, onCancel}: {base: string; thread?: Thre
 }
 
 function Conversation({base, thread, staff, revision, refresh}: {base: string; thread: Thread; staff: boolean; revision: number; refresh: () => void}) {
+  const [sentReplies, setSentReplies] = useState(0)
   const {data, error} = useRead<Item[]>(base + '/thread?thread_id=' + thread.id, revision)
   const team = thread.recipient === 'provider' && staff ? 'Provider' : teams[thread.recipient]
-  return <article className="conversation" aria-label="Open conversation"><h3>{thread.subject}</h3><p>{thread.patient} · {team}</p>
+  return <article className="conversation" aria-label="Open conversation"><h3 tabIndex={-1}>{thread.subject}</h3><p>{thread.patient} · {team}</p>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading conversation…</p>}
     <ol className="message-history">{data?.map(item => <li key={item.id} data-own={item.patient_sender !== staff}>
       <header><strong>{item.patient_sender ? thread.patient : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
       <p>{item.body}</p></li>)}</ol>
-    {data && <Composer key={data.length} base={base} thread={thread} onSent={refresh}/>}
+    {data && <Composer key={sentReplies} base={base} thread={thread} onSent={() => {
+      setSentReplies(value => value + 1)
+      refresh()
+    }}/>}
   </article>
 }
 
@@ -66,27 +70,41 @@ export default function MessageCenter({staff = false, admin = false, active = tr
   const [filter, setFilter] = useState('')
   const [notice, setNotice] = useState('')
   const container = useRef<HTMLDivElement>(null)
+  const focusAfterAction = useRef('')
+  useLayoutEffect(() => {
+    if (!active) { focusAfterAction.current = ''; return }
+    if (!focusAfterAction.current) return
+    const target = container.current?.querySelector<HTMLElement>(focusAfterAction.current)
+    if (target) {
+      focusAfterAction.current = ''
+      target.focus()
+    }
+  })
   const thread = data?.find(t => t.id === selected)
   const rows = data?.filter(t => !filter || t.recipient === filter)
   const refresh = () => setRevision(n => n + 1)
   function open(id: number | null, writing = false) {
     if (id === selected && writing === compose) return
     if (container.current?.querySelector('form[data-unsaved="true"]') && !window.confirm('Discard this message draft?')) return
+    if (writing) focusAfterAction.current = 'select[name="recipient"]'
+    else if (id !== null) focusAfterAction.current = '.conversation h3'
+    else if (selected !== null) focusAfterAction.current = '[data-thread-id="' + selected + '"]'
+    else focusAfterAction.current = '.new-message'
     setSelected(id); setCompose(writing); setNotice('')
   }
   const inner = <div className="comm-workspace" ref={container}>
     <div className="comm-toolbar"><div><h3>{staff ? 'Team inbox' : 'Your conversations'}</h3><p>{staff ? (admin ? 'Office and billing messages' : 'Messages to the provider') : 'Send a non-urgent question to the practice.'}</p></div>
-      <div className="comm-actions">{!staff && <button onClick={() => open(null,true)}>New message</button>}
+      <div className="comm-actions">{!staff && <button className="new-message" onClick={() => open(null,true)}>New message</button>}
         <button onClick={refresh}>Refresh inbox</button></div></div>
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {setCompose(false);setSelected(id);setNotice('Message sent.');refresh()}}/> :
+    {error && <p role="alert">{error}</p>}{notice && <p className="comm-notice" role="status" tabIndex={-1}>{notice}</p>}
+    {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';setCompose(false);setSelected(id);setNotice('Message sent.');refresh()}}/> :
       thread ? <><button className="comm-back" onClick={() => open(null)}>← Back to conversations</button>
-        <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {setNotice('Reply sent.');refresh()}}/></> :
+        <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {focusAfterAction.current = '.comm-notice';setNotice('Reply sent.');refresh()}}/></> :
       <>{admin && <label className="comm-filter">Mailbox<select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">Office and billing</option><option value="office">Office staff</option><option value="billing">Billing</option></select></label>}
       {!data && !error && <p role="status">Loading conversations…</p>}
       {rows?.length === 0 && <p>No conversations in this inbox yet.</p>}
-      <ul className="comm-list">{rows?.map(t => <li key={t.id}><button onClick={() => open(t.id)}>
+      <ul className="comm-list">{rows?.map(t => <li key={t.id}><button data-thread-id={t.id} onClick={() => open(t.id)}>
         <span><strong>{t.subject}</strong><small>{staff ? t.patient + ' · ' : ''}{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small></span>
         <span><b className="comm-status" data-waiting={t.awaiting_staff}>{t.awaiting_staff ? 'Awaiting staff reply' : 'Staff replied'}</b>
         <small>{when(t.updated_at)}</small></span></button></li>)}</ul></>}
