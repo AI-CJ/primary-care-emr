@@ -27,6 +27,7 @@ const labels: Record<EventType, string> = {
   clinical_write: 'Clinical write',
   access_denied: 'Access denied',
 }
+const columns = ['Time', 'Event', 'Route', 'Status', 'Actor ID', 'Patient ID']
 const PAGE_SIZE = 50
 
 export default function AuditReview() {
@@ -129,13 +130,19 @@ export default function AuditReview() {
           {!loading && !error && (events.length === 0
             ? <p>No events match the selected filter.</p>
             : <div className="audit-table-scroll" tabIndex={0} role="region" aria-label="Audit event table">
-                <table className="audit-table">
-                  <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Route</th><th scope="col">Status</th><th scope="col">Actor ID</th><th scope="col">Patient ID</th></tr></thead>
-                  <tbody>{events.map((event) => <tr key={event.id}>
-                    <td><time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString()}</time></td>
-                    <td>{labels[event.event_type]}</td><td>{event.http_method} {event.route_template}</td>
-                    <td>{event.status_code}</td><td>{event.actor_user_id ?? '—'}</td><td>{event.subject_patient_id ?? '—'}</td>
-                  </tr>)}</tbody>
+                <table className="audit-table" role="table" aria-label="Audit events">
+                  <thead role="rowgroup"><tr role="row">{columns.map(column =>
+                    <th role="columnheader" scope="col" key={column}>{column}</th>)}</tr></thead>
+                  <tbody role="rowgroup">{events.map(event => {
+                    const values = [
+                      <time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString()}</time>,
+                      labels[event.event_type], event.http_method + ' ' + event.route_template,
+                      event.status_code, event.actor_user_id ?? '—', event.subject_patient_id ?? '—',
+                    ]
+                    return <tr key={event.id} role="row">{values.map((value, index) =>
+                      <td key={columns[index]} role="cell"><span className="audit-field" aria-hidden="true">{columns[index]}</span>
+                        <span>{value}</span></td>)}</tr>
+                  })}</tbody>
                 </table>
               </div>)}
           <div className="audit-pagination">
