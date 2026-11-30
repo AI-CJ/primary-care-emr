@@ -90,6 +90,9 @@
 .role-patient .portal-shell .portal-next-visit :is(h2, p, time) { color: #fff; }
 .role-patient .portal-shell .portal-next-visit .portal-next-label { color: #ccede0; }
 .role-patient .portal-shell .next-visit-action { color: #164d43; background: #fffefa; border-color: #ccded3; }
+.portal-next-visit .home-visit-group { clear: both; padding-block-start: .7rem; }
+.portal-next-visit .home-visit-group + .home-visit-group { margin-top: .65rem; border-top: 1px solid #699386; }
+.portal-next-visit .home-visit-group h3 { margin: 0; color: #cfebdd; font: 600 .88rem/1.4 system-ui, sans-serif; }
 .visit-date-tile { float: right; display: grid; min-width: 55px; margin: 0 0 .65rem .75rem; overflow: hidden; text-align: center; color: #173f35; background: #fffdf6; border-radius: 9px; }
 .visit-date-tile span { font: 700 .7rem/1.8 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: #6f3628; background: #f3d6c5; }
 .visit-date-tile strong { font: 600 1.65rem/1.4 Georgia, serif; }

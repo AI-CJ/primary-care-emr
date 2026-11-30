@@ -128,7 +128,7 @@ def run():
         expect(mobile.get_by_role("heading", name="Patient sign in", exact=True)).to_be_visible()
         sign_in(mobile, "smoke.patient")
         expect(mobile.get_by_role("heading", name="Your patient portal", exact=True)).to_be_visible()
-        expect(mobile.get_by_role("heading", name="Your next appointment", exact=True)).to_be_visible()
+        expect(mobile.get_by_role("heading", name="Your appointments", exact=True)).to_be_visible()
         health_nav = mobile.get_by_role("navigation", name="Patient portal sections").get_by_role("button", name="My health", exact=True)
         health_nav.focus()
         health_nav.press("Enter")

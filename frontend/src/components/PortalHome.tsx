@@ -6,7 +6,7 @@ import type { PortalAppointmentSummary, PortalLabOrder } from '../types'
 import type { PortalSection } from '../portalNavigation'
 import { WorkspaceIcon, type WorkspaceIconName } from './WorkspaceIcon'
 
-type AppointmentState = { status: 'loading' | 'error' } | { status: 'ready'; next: PortalAppointmentSummary | undefined }
+type AppointmentState = { status: 'loading' | 'error' } | { status: 'ready'; appointments: PortalAppointmentSummary[] }
 const actions: { section: PortalSection; title: string; description: string; icon: WorkspaceIconName }[] = [
   { section: 'visits', title: 'Appointments & visits', description: 'Review appointments and visit instructions', icon: 'calendar' },
   { section: 'results', title: 'Test results & referrals', description: 'See released results and referral information', icon: 'results' },
@@ -64,8 +64,7 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
         const response = await apiFetch(API_BASE_URL + path, { signal: controller.signal })
         if (!response.ok) throw new Error('Appointments unavailable')
         const records: PortalAppointmentSummary[] = await response.json()
-        const next = groupPortalAppointments(records, localDate()).upcoming[0]
-        if (!controller.signal.aborted) setResult({ status: 'ready', next })
+        if (!controller.signal.aborted) setResult({ status: 'ready', appointments: records })
       } catch {
         if (!controller.signal.aborted) setResult({ status: 'error' })
       }
@@ -74,19 +73,28 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
     return () => controller.abort()
   }, [patientId, active, refresh])
 
-  const next = result.status === 'ready' ? result.next : undefined
-  const dateLabel = next ? formatPortalAppointment(next) : ''
+  const { todayOpen, upcoming } = groupPortalAppointments(result.status === 'ready' ? result.appointments : [], localDate())
+  const next = upcoming[0]
+  const first = todayOpen[0] ?? next
 
   return <div className="portal-home">
     <div className="portal-feed">
     <section className="portal-next-visit" aria-labelledby="portal-next-visit-title">
-      <div>{next && <div className="visit-date-tile" aria-hidden="true">
-          <span>{new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(next.scheduled_date + 'T12:00:00Z'))}</span>
-          <strong>{Number(next.scheduled_date.slice(-2))}</strong></div>}
-        <p className="portal-next-label"><WorkspaceIcon name="calendar" size={24} /> Upcoming care</p><h2 id="portal-next-visit-title">Your next appointment</h2>
+      <div>{first && <div className="visit-date-tile" aria-hidden="true">
+          <span>{new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(first.scheduled_date + 'T12:00:00Z'))}</span>
+          <strong>{Number(first.scheduled_date.slice(-2))}</strong></div>}
+        <p className="portal-next-label"><WorkspaceIcon name="calendar" size={24} /> Visit schedule</p><h2 id="portal-next-visit-title">Your appointments</h2>
         {result.status === 'loading' && <p role="status">Loading appointments…</p>}
         {result.status === 'error' && <><p role="alert">We couldn't load your appointments.</p><button type="button" onClick={() => setRefresh(n => n + 1)}>Try again</button></>}
-        {result.status === 'ready' && (next ? <><p className="next-visit-date"><time dateTime={next.scheduled_date + 'T' + next.start_time}>{dateLabel}</time></p><p>{next.reason_for_visit}{next.status === 'checked_in' ? ' · Checked in' : ''}</p></> : <p>No upcoming appointments are listed.</p>)}
+        {todayOpen.length > 0 && <div className="home-visit-group"><h3>Today</h3>
+          {todayOpen.map(visit => <div key={visit.id}><p className="next-visit-date">
+            <time dateTime={visit.scheduled_date + 'T' + visit.start_time}>{formatPortalAppointment(visit)}</time></p>
+            <p>{visit.reason_for_visit} · {visit.status === 'checked_in' ? 'Checked in' : 'Scheduled'}</p></div>)}
+        </div>}
+        {next && <div className="home-visit-group"><h3>Next scheduled visit</h3><p className="next-visit-date">
+          <time dateTime={next.scheduled_date + 'T' + next.start_time}>{formatPortalAppointment(next)}</time></p>
+          <p>{next.reason_for_visit}</p></div>}
+        {result.status === 'ready' && !next && !todayOpen.length && <p>No upcoming appointments are listed.</p>}
       </div>
       <button className="next-visit-action" type="button" onClick={() => onNavigate('visits')}>View appointments <span aria-hidden="true">→</span></button>
     </section>

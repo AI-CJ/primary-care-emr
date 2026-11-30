@@ -50,7 +50,7 @@ function PortalAppointments({ patientId }: PortalAppointmentsProps) {
     return () => controller.abort()
   }, [patientId, refreshCount])
 
-  const { upcoming, earlierOpen, history } = groupPortalAppointments(appointments ?? [], localDate())
+  const { todayOpen, upcoming, earlierOpen, history } = groupPortalAppointments(appointments ?? [], localDate())
 
   return (
     <section className="portal-card" aria-labelledby="portal-appointments">
@@ -70,33 +70,23 @@ function PortalAppointments({ patientId }: PortalAppointmentsProps) {
           </button>
         </div>
       )}
-      {!isLoading && !error && upcoming.length === 0 && (
+      {!isLoading && !error && todayOpen.length === 0 && upcoming.length === 0 && (
         <p>No upcoming appointments are listed in your chart.</p>
       )}
-      {!isLoading && !error && upcoming.length > 0 && (
-        <ul className="portal-records">
-          {upcoming.map((appointment) => (
-            <li key={appointment.id}>
-              <strong>{appointment.reason_for_visit}</strong>
-              <time dateTime={`${appointment.scheduled_date}T${appointment.start_time}`}>
-                {formatPortalAppointment(appointment)}
-              </time>
-              <span className="portal-record-status">{appointment.status === 'checked_in' ? 'Checked in' : 'Scheduled'}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!isLoading && !error && earlierOpen.length > 0 && (
-        <div className="portal-lab-group">
-          <h3>Earlier appointments still marked open</h3>
-          <p className="portal-help">The clinic has not recorded a final status for these visits.</p>
-          <ul className="portal-records">{earlierOpen.map(appointment => <li key={appointment.id}>
-            <strong>{appointment.reason_for_visit}</strong>
-            <time dateTime={`${appointment.scheduled_date}T${appointment.start_time}`}>{formatPortalAppointment(appointment)}</time>
-            <span className="portal-record-status">{appointment.status === 'checked_in' ? 'Checked in' : 'Scheduled'}</span>
+      {!isLoading && !error && [
+        { title: 'Today', visits: todayOpen },
+        { title: 'Future appointments', visits: upcoming },
+        { title: 'Earlier appointments still marked open', visits: earlierOpen, note: 'The clinic has not recorded a final status for these visits.' },
+      ].filter(group => group.visits.length).map(group => (
+        <div key={group.title} className="portal-lab-group"><h3>{group.title}</h3>
+          {group.note && <p className="portal-help">{group.note}</p>}
+          <ul className="portal-records">{group.visits.map(visit => <li key={visit.id}>
+            <strong>{visit.reason_for_visit}</strong>
+            <time dateTime={visit.scheduled_date + 'T' + visit.start_time}>{formatPortalAppointment(visit)}</time>
+            <span className="portal-record-status">{visit.status === 'checked_in' ? 'Checked in' : 'Scheduled'}</span>
           </li>)}</ul>
         </div>
-      )}
+      ))}
       {!isLoading && !error && history.length > 0 && (
         <details>
           <summary>Appointment history ({history.length})</summary>
