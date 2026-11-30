@@ -106,6 +106,55 @@ class PatientAccountsTests(TestCase):
             for role in (self.patient, self.clinician):
                 self.assertEqual(self.client.get(path, params=params, headers=role).status_code, 403)
 
+    def test_account_sorting_and_composable_filters_apply_before_pagination(self):
+        from datetime import datetime, timedelta, timezone
+        from sqlalchemy.orm import Session
+        from backend.main import engine
+        from backend.models import BillingEntry, Patient
+
+        today = date.today()
+        with Session(engine) as session, session.begin():
+            for n in range(12):
+                pid = 100 + n
+                session.add(Patient(id=pid, first_name="Jo", last_name=f"Test {11 - n:02}",
+                                    date_of_birth=date(1980, 1, 1), sex_at_birth="unknown",
+                                    archived_at=datetime.now(timezone.utc) if n == 11 else None))
+                session.flush()
+                if n == 0:
+                    continue
+                day = today - timedelta(days=n * 10)
+                def post(kind, amount):
+                    session.add(BillingEntry(patient_id=pid, kind=kind, amount_cents=amount, service_on=day,
+                                             posted_on=day, description="Demo visit", reference=str(uuid4())))
+                if n == 2:
+                    post("payment", 200)
+                else:
+                    post("charge", 100 * n)
+                    if n == 1:
+                        post("payment", 100)
+
+        def ids(**params):
+            response = self.client.get("/admin/billing/accounts", headers=self.admin,
+                                       params={"search": "Test", "show": "all", **params})
+            self.assertEqual(response.status_code, 200, response.text)
+            return [r["patient_id"] for r in response.json()["items"]]
+
+        self.assertEqual(ids() + ids(page=2), list(range(111, 99, -1)))
+        self.assertEqual(ids(direction="desc") + ids(direction="desc", page=2), list(range(100, 112)))
+        self.assertEqual(ids(sort="balance")[:3], [102, 101, 103])
+        self.assertEqual(ids(sort="balance", direction="desc")[:2], [111, 110])
+        self.assertEqual(ids(sort="oldest", direction="desc")[:2], [103, 104])
+        self.assertEqual(ids(sort="oldest")[:2], [111, 110])
+        self.assertEqual(ids(sort="91+", direction="desc")[:2], [111, 110])
+        self.assertEqual(ids(charts="active", age="91+", show="owed"), [110])
+        self.assertEqual(ids(charts="archived", age="91+"), [111])
+        self.assertEqual(ids(show="unposted"), [100])
+        self.assertEqual(ids(show="settled"), [101])
+        self.assertEqual(ids(show="credit"), [102])
+        self.assertEqual(ids(show="settled", age="0-30"), [])
+        self.assertEqual(ids(sort="balance", page=2)[-1], 100)
+        self.assertEqual(ids(show="owed", as_of=(today - timedelta(days=110)).isoformat()), [111])
+
     def test_signed_visit_denial_resubmission_and_payer_remittance(self):
         root = "/admin/billing/claims"
         case = next(c for c in self.client.get(root, headers=self.admin).json() if c["patient_id"] == 1)

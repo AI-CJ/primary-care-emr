@@ -6,6 +6,7 @@ It never submits real credentials or sends clinical records to an external API.
 import argparse
 import json
 import re
+from decimal import Decimal
 from datetime import date
 from time import monotonic, sleep
 from urllib.error import URLError
@@ -279,6 +280,57 @@ def verify_billing(page, nav):
     print("Billing verified: statements, receipts, annual summary, document export, insurance edit, assistance review and resulting balance.")
 
 
+def verify_account_controls(page, worklist):
+    table = worklist.get_by_role("table", name="Patient account aging")
+    rows = table.locator("tbody tr")
+    pager = worklist.get_by_role("navigation", name="Billing accounts pages")
+    expect(worklist.get_by_role("status")).to_contain_text("Patient last name, A to Z")
+    names = rows.locator("th button").all_text_contents()
+    pager.get_by_role("button", name="Next").click()
+    expect(pager).to_contain_text("Page 2 of")
+    names += rows.locator("th button").all_text_contents()
+    assert len(names) == 20 and names == sorted(names, key=str.casefold)
+    table.get_by_role("button", name="Sort by balance", exact=True).click()
+    expect(pager).to_contain_text("Page 1 of")
+    expect(table.get_by_role("columnheader", name="Sort by balance")).to_have_attribute("aria-sort", "descending")
+    amounts = [Decimal(value.split()[0].replace("$", "").replace(",", ""))
+               for value in rows.locator(".account-total strong").all_text_contents()]
+    assert amounts == sorted(amounts, reverse=True)
+    prior_count = worklist.get_by_role("status").inner_text().split(" matching ")[0]
+    worklist.get_by_label("Aging bucket").select_option("91+")
+    worklist.get_by_label("Chart status").select_option("active")
+    worklist.get_by_role("button", name="Find accounts").click()
+    expect(worklist.get_by_role("status")).not_to_have_text(re.compile(r"^" + prior_count + r" matching "))
+    expect(rows.first).to_be_visible()
+    for row in rows.all():
+        assert row.locator("td.aging-bucket").last.inner_text() != "$0.00"
+        expect(row).not_to_contain_text("Archived")
+    first = rows.first.locator("th button").inner_text()
+    rows.first.locator("th button").click()
+    expect(page.get_by_role("region", name="Billing account")).to_be_visible()
+    page.get_by_role("button", name="Back to billing", exact=False).click()
+    expect(worklist.get_by_label("Aging bucket")).to_have_value("91+")
+    expect(worklist.get_by_label("Chart status")).to_have_value("active")
+    expect(worklist.get_by_role("status")).to_contain_text("Balance, Highest first")
+    expect(rows.first.locator("th button")).to_have_text(first)
+    page.set_viewport_size({"width": 320, "height": 800})
+    worklist.get_by_label("Sort accounts by").select_option("oldest")
+    expect(worklist.get_by_role("status")).to_contain_text("Oldest open charge, Oldest first")
+    reverse = worklist.get_by_role("button", name="Reverse sort order", exact=False)
+    reverse.focus()
+    page.keyboard.press("Enter")
+    expect(worklist.get_by_role("status")).to_contain_text("Oldest open charge, Newest first")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Account worklist overflow"
+    worklist.get_by_label("Balance filter").select_option("unposted")
+    worklist.get_by_role("button", name="Find accounts").click()
+    expect(worklist.get_by_text("No accounts match these filters.")).to_be_visible()
+    worklist.get_by_role("button", name="Reset view").click()
+    expect(worklist.get_by_label("Aging bucket")).to_have_value("all")
+    expect(worklist.get_by_label("Balance filter")).to_have_value("owed")
+    expect(worklist.get_by_role("status")).to_contain_text("Patient last name, A to Z")
+    page.set_viewport_size({"width": 1280, "height": 900})
+
+
 def verify_credit_balance(page):
     page.get_by_role("button", name="Sign out", exact=True).click()
     page.get_by_role("button", name="Switch to staff sign-in").click()
@@ -286,6 +338,7 @@ def verify_credit_balance(page):
     staff = page.get_by_role("navigation", name="Staff workspace")
     staff.get_by_role("button", name="Billing", exact=True).click()
     worklist = page.get_by_role("region", name="Patient accounts worklist")
+    verify_account_controls(page, worklist)
     worklist.get_by_label("Patient name or chart number").fill("Jordan Lee")
     worklist.get_by_role("button", name="Find accounts").click()
     worklist.get_by_role("button", name="Open billing for Jordan Lee").click()
