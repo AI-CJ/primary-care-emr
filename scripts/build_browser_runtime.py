@@ -124,9 +124,10 @@ def main() -> None:
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(download_package, resolved.items()))
+    shutil.copyfile(ROOT / "backend/data/demo-patients.json", OUTPUT / "demo-patients.json")
     with ZipFile(OUTPUT / "backend.zip", "w", ZIP_DEFLATED) as archive:
         archive.writestr("backend/__init__.py", "")
-        for name in ("seed-reference.json", "demo-therapy-summary.pdf"):
+        for name in ("seed-reference.json", "demo-therapy-summary.pdf", "demo-patients.json"):
             archive.write(ROOT / "backend/data" / name, "backend/data/" + name)
         for source in sorted((ROOT / "backend").glob("*.py")):
             if source.name not in {"__init__.py", "seed.py", "bootstrap_staff.py", "bootstrap_patient.py"}:

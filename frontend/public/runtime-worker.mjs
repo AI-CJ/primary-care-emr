@@ -1,5 +1,5 @@
 import { loadPyodide } from './runtime/pyodide.mjs'
-import { initializeRuntime } from './runtime-bootstrap.mjs'
+import { initializeRuntime, prepareDemoHashes } from './runtime-bootstrap.mjs'
 import { createReferenceLoader } from './runtime-references.mjs'
 
 let runtimePromise
@@ -9,6 +9,11 @@ const prepareReferences = createReferenceLoader({ runtimeURL: new URL('./runtime
 function initialize() {
   return initializeRuntime({
     loadPyodide,
+    prepareHashes: async () => {
+      const response = await fetch(new URL('./runtime/demo-patients.json', import.meta.url))
+      if (!response.ok) throw new Error('Demo accounts unavailable')
+      return prepareDemoHashes(await response.json())
+    },
     runtimeURL: new URL('./runtime/', import.meta.url),
     // Numeric stage timings only; never include credentials or chart data.
     report: timings => console.info('EMR startup ' + JSON.stringify(timings)),

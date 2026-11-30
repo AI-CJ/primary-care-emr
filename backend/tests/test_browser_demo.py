@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from backend.browser_demo import BROWSER_PASSWORD, create_browser_engine, dispatch, seed_browser_database, _validated_demo_hashes
+from backend.browser_demo import DEMO_PATIENTS, DEMO_USERNAMES, BROWSER_PASSWORD, create_browser_engine, dispatch, seed_browser_database, _validated_demo_hashes
 from backend.account_auth import hash_password, verify_password, authenticate_browser_user, verify_browser_password, _derive_password
 from backend.models import UserAccount
 from sqlalchemy import select
@@ -80,8 +80,7 @@ class BrowserDemoTests(unittest.IsolatedAsyncioTestCase):
                 engine.dispose()
 
     async def test_native_seed_hashes_are_browser_only_and_preserve_authentication(self):
-        hashes = {name: hash_password(BROWSER_PASSWORD) for name in
-                  ("admin", "clinician", "jordan.lee", "maria.thompson")}
+        hashes = {name: hash_password(BROWSER_PASSWORD) for name in DEMO_USERNAMES}
         raw = json.dumps(hashes)
         with self.assertRaises(RuntimeError):
             _validated_demo_hashes(raw)
@@ -93,11 +92,21 @@ class BrowserDemoTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(_validated_demo_hashes(json.dumps({"admin": hashes["admin"]})))
                 self.assertIsNone(_validated_demo_hashes(raw.replace("600000", "1")))
                 seed_browser_database(engine, demo_hashes_json=raw)
+                from backend.synthetic_population import extend_browser_population
+                with patch("backend.database.engine", engine):
+                    extend_browser_population(raw)
             with Session(engine) as session:
                 accounts = session.scalars(select(UserAccount)).all()
                 self.assertEqual({a.username: a.password_hash for a in accounts}, hashes)
                 self.assertTrue(all(verify_password(BROWSER_PASSWORD, a.password_hash) for a in accounts))
             with patch("backend.main.engine", engine):
+                for choice in DEMO_PATIENTS:
+                    token = await self.login(choice["username"])
+                    _, account = await self.request("GET", "/auth/me", token)
+                    self.assertEqual((account["account_type"], account["patient_id"], account["display_name"]),
+                                     ("patient", choice["chart"], choice["name"]))
+                    status, _ = await self.request("GET", "/patients", token)
+                    self.assertEqual(status, 403)
                 token = await self.login("clinician")
                 status, account = await self.request("GET", "/auth/me", token)
                 self.assertEqual(status, 200)
