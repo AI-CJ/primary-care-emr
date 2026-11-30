@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { latestRecordedVital } from '../src/chartSummary.ts'
+import { latestRecordedVital, recentBloodPressures } from '../src/chartSummary.ts'
 import type { Vital } from '../src/types.ts'
 
 function record(id: number, date: string, heartRate: number | null = null): Vital {
@@ -27,4 +27,14 @@ test('same-day records use ID as a deterministic tie breaker', () => {
   const first = record(1, '2026-11-20')
   const second = record(2, '2026-11-20')
   assert.equal(latestRecordedVital([second, first]), second)
+})
+
+test('pressure history keeps up to three paired readings by date and ID without filling gaps', () => {
+  const paired = (id: number, date: string) => ({ ...record(id, date), systolic_bp: 120 + id, diastolic_bp: 80 })
+  const rows = [paired(5, '2026-09-01'), paired(2, '2026-01-01'), paired(4, '2026-09-01'),
+    { ...record(7, '2026-11-01'), systolic_bp: 136 }, { ...record(8, '2026-11-01'), diastolic_bp: 82 },
+    paired(6, '2026-08-01')]
+  assert.deepEqual(recentBloodPressures(rows).map(r => r.id), [6, 4, 5])
+  assert.equal(rows[0].id, 5)
+  assert.deepEqual(recentBloodPressures([record(1, '2026-09-01')]), [])
 })

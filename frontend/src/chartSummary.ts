@@ -8,3 +8,12 @@ export function latestRecordedVital(records: readonly Vital[]): Vital | undefine
     !latest || record.recorded_on > latest.recorded_on ||
       (record.recorded_on === latest.recorded_on && record.id > latest.id) ? record : latest, undefined)
 }
+
+export type BloodPressureReading = Vital & { systolic_bp: number; diastolic_bp: number }
+
+export function recentBloodPressures(records: readonly Vital[]): BloodPressureReading[] {
+  return records.filter((vital): vital is BloodPressureReading =>
+    vital.systolic_bp !== null && vital.diastolic_bp !== null)
+    .sort((a, b) => a.recorded_on.localeCompare(b.recorded_on) || a.id - b.id)
+    .slice(-3)
+}
