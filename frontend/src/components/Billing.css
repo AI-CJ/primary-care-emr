@@ -79,11 +79,6 @@
 .role-admin .billing .bill-actions [aria-pressed=true] { background: var(--bill-ink); border-color: var(--bill-ink); color: white; }
 .role-admin .bill-account-list li { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 1rem; }
 .role-admin .billing .bill-account-list button { color: var(--bill-ink); border-color: #b0a1b6; }
-.aging-strip { display: flex; gap: 2px; height: 5px; margin: .4rem 0; max-width: 13rem; overflow: hidden; border-radius: 3px; }
-.aging-strip i { background: #50796b; }
-.aging-strip i[data-age="31-60"] { background: #7b6989; }
-.aging-strip i[data-age="61-90"] { background: #aa754a; }
-.aging-strip i[data-age="91+"] { background: #9a5368; }
 @media (max-width:540px) { .role-admin .bill-account-list li { grid-template-columns: minmax(0,1fr); gap: .2rem; } }
 
 .billing-desk-masthead { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 2rem; padding: clamp(1rem,2vw,1.75rem); margin-bottom: 1.1rem; color: #faf5fa; background: #3e334b; border-radius: 11px; }
@@ -152,3 +147,27 @@
 .bill-priority :is(button,a):hover { text-decoration: underline; }
 
 .billing .claim-account-link { margin: 0 .65rem .8rem; }
+
+.account-aging { border-collapse: collapse; width: 100%; font-size: .87rem; font-variant-numeric: tabular-nums; }
+.account-aging :is(th, td) { padding: .48rem .65rem; text-align: right; vertical-align: middle; border-bottom: 1px solid #e3dce5; }
+.account-aging thead th { background: #f2edf4; color: #513e5c; font-weight: 650; }
+.account-aging th:first-child, .account-aging th:nth-child(2), .account-aging .oldest-charge { text-align: left; }
+.account-aging tbody th { font-weight: inherit; }
+.account-aging small { display: block; color: #635c68; font-size: .77rem; }
+.role-admin .billing .account-aging th button { padding: .15rem .1rem; min-height: 44px; color: #543760; font-weight: 650; text-align: left; background: none; border: 0; text-decoration: underline; text-underline-offset: .19em; }
+.account-aging tbody tr:focus-within, .account-aging tbody tr:hover { background: #faf7fb; }
+.account-aging .aging-bucket { white-space: nowrap; }
+.account-aging td.aging-bucket { color: #665f6a; }
+.account-aging td[data-outstanding=true] { color: #443049; font-weight: 650; }
+.account-aging .account-total { border-left: 1px solid #ddd2e0; color: #3b2b44; }
+.account-aging .mobile-aging { display: none; }
+@media (max-width: 840px) {
+  .account-aging thead th:not(:first-child):not(:last-child), .account-aging tbody .aging-bucket, .account-aging .oldest-charge { display: none; }
+  .account-aging { table-layout: fixed; }
+  .account-aging thead th:first-child { width: 48%; }
+  .account-aging :is(th, td) { padding: .45rem .4rem; overflow-wrap: anywhere; vertical-align: top; }
+  .account-aging .account-total { border-left: 0; }
+  .account-aging .mobile-aging { display: block; font-weight: 400; }
+  .account-aging .mobile-aging summary { color: #563a61; font-size: .8rem; }
+  .billing .mobile-aging dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: .2rem; font-size: .75rem; }
+}
