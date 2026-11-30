@@ -186,3 +186,43 @@
   .section-picker select { flex: 1; min-width: 0; min-height: 44px; padding: .45rem .55rem; border: 1px solid #799186; border-radius: .45rem; background: white; color: #173f35; font: inherit; }
   .section-picker select:focus-visible { outline: 3px solid #167289; outline-offset: 2px; }
 }
+
+/* The welcome photograph and frequently used destinations share the first screen. */
+.role-patient .portal-header.portal-welcome { min-height: clamp(5.75rem, 10vw, 9rem); margin-bottom: 0; }
+.role-patient .portal-header.portal-welcome > div { align-self: center; padding: 1rem clamp(1rem, 3vw, 2rem); }
+.role-patient .portal-header.portal-welcome h1 { font-size: clamp(1.45rem, 3vw, 2.6rem); margin: .15rem 0 0; }
+.portal-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .65rem 0 1rem; }
+.role-patient .portal-shortcuts button { display: flex; align-items: center; justify-content: center; gap: .55rem; min-height: 48px; min-width: 0; padding: .5rem .2rem; background: #faf6ec; color: #254c3f; border: 1px solid #b9c8b9; border-radius: .5rem; font-family: inherit; font-size: .95rem; line-height: 1.2; font-weight: 650; cursor: pointer; }
+.role-patient .portal-shortcuts button:hover { background: #e7eee3; }
+.role-patient .portal-shortcuts button:focus-visible { outline: 3px solid #126879; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .role-patient .portal-header.portal-welcome { min-height: 4.7rem; }
+  .role-patient .portal-header.portal-welcome > div { max-width: 74%; padding: .55rem .9rem; }
+  .role-patient .portal-shortcuts button { flex-direction: column; gap: .22rem; font-size: .84rem; }
+  .role-patient .portal-next-visit { padding: .9rem; }
+  .role-patient .portal-next-visit .home-visit-group { padding-block-start: .4rem; }
+  .role-patient .portal-next-visit .home-visit-group p { margin-block: .22rem; }
+}
+
+.role-admin .front-desk-queues { background: #faf7fc; border: 1px solid #ccc0d3; border-top: 3px solid #785b85; border-radius: .5rem; padding: 1rem; }
+.role-admin .front-desk-queues .dashboard-queue-grid, .role-admin .follow-up-queues .dashboard-queue-grid { display: grid; grid-template-columns: minmax(0, 1fr); border: 0; border-radius: 0; background: transparent; }
+.role-admin .front-desk-queues .dashboard-queue { min-height: 4rem; background: transparent; }
+.role-admin .front-desk-queues .dashboard-queue strong { font-size: 1.65rem; }
+.role-admin .follow-up-queues .dashboard-queue { background: transparent; }
+.role-admin .follow-up-queues .dashboard-queue strong { background: transparent; font-size: 1rem; }
+.role-admin .queue-section .dashboard-queue + .dashboard-queue { border-top: 1px solid #dbd2df; }
+.role-admin .queue-section .dashboard-queue:hover { background: #eee7f1; }
+@media (min-width: 1050px) {
+  .role-admin .dashboard-columns { display: grid; grid-template-columns: minmax(18rem,.85fr) minmax(0,1.8fr); grid-template-rows: auto 1fr; gap: 1rem 1.25rem; align-items: start; }
+  .role-admin .dashboard-columns .dashboard-schedule { display: block; grid-column: 2; grid-row: 1 / span 2; }
+  .role-admin .dashboard-schedule .dashboard-actions { flex-direction: row; flex-wrap: wrap; }
+  .role-admin .dashboard-schedule .clinic-day-load { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .role-admin .dashboard-schedule .roster { margin-top: .8rem; }
+  .role-admin .follow-up-queues { grid-column: 1; padding: .5rem 1rem; }
+}
+
+.portal-next-visit h2 .workspace-icon { vertical-align: -.18em; margin-right: .2rem; }
+@media (max-width: 600px) {
+  .role-patient .portal-next-visit .home-visit-group p { font-size: .92rem; }
+  .role-patient .portal-next-visit .home-visit-group .next-visit-date { font-size: 1.04rem; }
+}

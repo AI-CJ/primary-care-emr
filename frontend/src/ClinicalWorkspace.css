@@ -719,3 +719,16 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .arrival-list li { display: flex; align-items: baseline; gap: .65rem; padding-block: .25rem; }
 
 .session-bar .workspace-home-action { min-height: 44px; }
+
+.bp-history { padding: .85rem; margin: .65rem 0; border-radius: .45rem; border-left: 3px solid #468698; background: #eef5f6; color: #244953; font-variant-numeric: tabular-nums; }
+.bp-history h5 { margin: 0; font-size: .86rem; }
+.bp-history .bp-current { margin: .1rem 0 .45rem; }
+.bp-current strong { font-size: 1.65rem; letter-spacing: -.025em; }
+.bp-plot > span { font-size: .74rem; }
+.bp-plot svg { display: block; width: 100%; max-width: 21rem; height: auto; }
+.bp-plot svg text { font: 10px system-ui, sans-serif; fill: #395961; }
+.bp-grid { fill: none; stroke: #bfced1; }
+.bp-plot polyline { stroke: #277386; fill: none; stroke-width: 2; }
+.bp-plot circle { fill: white; stroke: #277386; stroke-width: 2; }
+.bp-history ol { list-style: none; padding: 0; margin: .4rem 0 0; }
+.snapshot-card .bp-history li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .2rem .5rem; padding: .22rem 0; border-bottom: 0; font-size: .8rem; }

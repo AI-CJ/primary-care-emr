@@ -2,7 +2,8 @@ import DiagnosisIndications, { DiagnosisLabel } from './DiagnosisIndications'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL } from '../api'
 import type { Problem, Medication, Vital } from '../types'
-import { latestRecordedVital } from '../chartSummary'
+import BloodPressureHistory from './BloodPressureHistory'
+import { latestRecordedVital, recentBloodPressures } from '../chartSummary'
 import { formatPortalVitalReadings } from '../portalVitalReadings'
 
 type PatientRecord = { id: number; patient_id: number }
@@ -44,7 +45,7 @@ export default function ClinicalSnapshot({ patientId, onReview }: { patientId: n
   const activeProblems = problems.state.status === 'ready' ? problems.state.records.filter(item => item.status === 'active') : []
   const activeMedications = medications.state.status === 'ready' ? medications.state.records.filter(item => item.status === 'active') : []
   const vital = vitals.state.status === 'ready' ? latestRecordedVital(vitals.state.records) : undefined
-  const readings = vital ? formatPortalVitalReadings(vital) : []
+  const readings = vital ? formatPortalVitalReadings({ ...vital, systolic_bp: null, diastolic_bp: null }) : []
   return <section className="clinical-snapshot" aria-label="Clinical snapshot">
     <div className="clinical-snapshot-heading"><div><h3>Clinical snapshot</h3><p>Current chart entries and the most recent dated vital record.</p></div><button className="secondary-action-button" type="button" onClick={onReview}>Open full health record</button></div>
     <div className="clinical-snapshot-grid">
@@ -73,9 +74,10 @@ export default function ClinicalSnapshot({ patientId, onReview }: { patientId: n
         {vitals.state.status === 'loading' && <p role="status">Loading vital signs…</p>}
         {vitals.state.status === 'error' && <Unavailable retry={vitals.retry} />}
         {vitals.state.status === 'ready' && (vital ? <>
+          <BloodPressureHistory readings={recentBloodPressures(vitals.state.records)} />
           <p className="snapshot-count">Recorded <time dateTime={vital.recorded_on}>{vital.recorded_on}</time></p>
-          {readings.length ? <ul>{readings.map(reading => <li key={reading}>{reading}</li>)}</ul> : <p>No measurements recorded in this entry.</p>}
-          <p className="snapshot-overflow">Missing readings are not estimated.</p>
+          {readings.length > 0 && <ul>{readings.map(reading => <li key={reading}>{reading}</li>)}</ul>}
+          {!readings.length && (vital.systolic_bp === null || vital.diastolic_bp === null) && <p>No other measurements recorded in this entry.</p>}
         </> : <p>No vital records available.</p>)}
       </section>
     </div>

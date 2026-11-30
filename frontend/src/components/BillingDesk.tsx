@@ -38,6 +38,36 @@ function Installments({ rows, error, location, onNavigate, onOpen }: {
   </section>
 }
 
+const accountDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+
+function AgingTable({ rows, onOpen }: { rows: AccountRow[]; onOpen: (id: number) => void }) {
+  if (!rows.length) return <p>No accounts match these filters.</p>
+  return <table className="account-aging" aria-label="Patient account aging">
+    <thead><tr><th scope="col">Patient</th><th scope="col">Oldest open charge</th>
+      {ages.map(age => <th className="aging-bucket" scope="col" key={age}>{age} days</th>)}
+      <th scope="col">Balance</th></tr></thead>
+    <tbody>{rows.map(row => {
+      const open = row.balance_cents > 0
+      const oldestBucket = ages.filter(age => row.buckets[age] > 0).at(-1)
+      const posted = row.oldest_posted_on
+      const balance = row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'
+      return <tr key={row.patient_id}>
+        <th scope="row"><button type="button" aria-label={'Open billing for ' + row.patient_name}
+          onClick={() => onOpen(row.patient_id)}>{row.patient_name}</button>
+          <small>Chart #{row.patient_id}{row.archived && ' · Archived'}</small></th>
+        <td className="oldest-charge">{posted ? <time dateTime={posted}>{accountDate.format(new Date(posted))}</time> : 'No open charge'}</td>
+        {ages.map(age => <td key={age} className="aging-bucket" data-outstanding={row.buckets[age] > 0}>
+          {money(row.buckets[age])}</td>)}
+        <td className="account-total"><strong>{balance}</strong>
+          {open && oldestBucket && <details className="mobile-aging"><summary>Oldest · {oldestBucket} days</summary>
+            {posted && <small>Oldest open charge · <time dateTime={posted}>{accountDate.format(new Date(posted))}</time></small>}
+            <dl>{ages.map(age => <div key={age}><dt>{age} days</dt><dd>{money(row.buckets[age])}</dd></div>)}</dl>
+          </details>}</td>
+      </tr>
+    })}</tbody>
+  </table>
+}
+
 function Accounts({ revision, location, onNavigate, onOpen }: {
   revision: number; location: AccountsLocation; onNavigate: (next: AccountsLocation) => void; onOpen: (id: number) => void
 }) {
@@ -62,15 +92,7 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading accounts…</p>}
     {data && <><p role="status">{data.count} matching {data.count === 1 ? 'account' : 'accounts'} · As of {formatPortalDate(data.as_of)}</p>
-      <ul className="bill-account-list">{data.items.map(row => <li key={row.patient_id}>
-        <div><button type="button" aria-label={'Open billing for ' + row.patient_name} onClick={() => onOpen(row.patient_id)}>{row.patient_name}</button>
-          <small>Chart #{row.patient_id}{row.archived ? ' · Archived' : ''}</small></div>
-        <div className="billing-aging"><strong>{row.has_activity ? money(Math.abs(row.balance_cents)) + (row.balance_cents < 0 ? ' credit' : ' balance') : 'No posted activity'}</strong>
-          {row.oldest_posted_on && <small>Oldest open charge · {formatPortalDate(row.oldest_posted_on)}</small>}
-          {row.balance_cents > 0 && <div className="aging-strip" aria-hidden="true">{ages.map(age => row.buckets[age] > 0 &&
-            <i key={age} style={{flexGrow: row.buckets[age]}} data-age={age}/>)}</div>}
-          {row.balance_cents > 0 && <small>{ages.filter(age => row.buckets[age] > 0).map(age => age + ' days: ' + money(row.buckets[age])).join(' · ')}</small>}</div>
-      </li>)}</ul>
+      <AgingTable rows={data.items} onOpen={onOpen} />
       {data.pages > 1 && <nav aria-label="Billing accounts pages" className="bill-actions">
         <button disabled={data.page === 1} onClick={() => onNavigate({ ...location, page: data.page - 1 })}>Previous</button>
         <span>Page {data.page} of {data.pages}</span>

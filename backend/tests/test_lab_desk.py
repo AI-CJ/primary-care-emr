@@ -30,6 +30,10 @@ class LabDeskTests(TestCase):
     def test_draw_and_check_out_independently_of_result_release(self):
         visit = self.client.post("/lab-desk/patients/1/check-in", headers=self.desk).json()["visit_id"]
         self.assertEqual(self.client.post("/lab-desk/patients/1/check-in", headers=self.desk).json()["visit_id"], visit)
+        preview_path = "/admin/worklists/counts"
+        for headers in (self.staff, self.login("jordan.lee")):
+            self.assertEqual(self.client.get(preview_path, headers=headers).status_code, 403)
+
         def checkout_count():
             return self.client.get("/worklists/counts", headers=self.desk).json()["checkout"]
 
@@ -38,9 +42,13 @@ class LabDeskTests(TestCase):
         for _ in range(2):
             self.assertEqual(self.client.post(path, headers=self.desk).status_code, 204)
         self.assertEqual(checkout_count(), 1)
+        preview = self.client.get(preview_path, headers=self.desk).json()
+        ready_patient = self.client.get("/lab-desk/queue", headers=self.desk).json()[0]["name"]
+        self.assertEqual((preview["checkout"], preview["checkout_names"]), (1, [ready_patient]))
         self.assertEqual(self.client.post(f"/lab-desk/visits/{visit}/check-out", headers=self.desk).status_code, 204)
         self.assertEqual(checkout_count(), 0)
         self.assertEqual(self.client.get("/lab-desk/queue", headers=self.desk).json(), [])
+        self.assertEqual(self.client.get(preview_path, headers=self.desk).json()["checkout_names"], [])
         with Session(self.engine) as db:
             self.assertTrue(db.get(LabVisit, visit).checked_out_at)
             self.assertEqual(db.get(LabOrder, self.order).status, "ordered")

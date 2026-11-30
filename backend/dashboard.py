@@ -20,7 +20,11 @@ class WorkQueueCounts(BaseModel):
     goals: int = Field(ge=0)
 
 
-def read_work_queue_counts(session: Session) -> WorkQueueCounts:
+class FrontDeskCounts(WorkQueueCounts):
+    checkout_names: list[str]
+
+
+def read_work_queue_counts(session: Session, *, front_desk: bool = False) -> WorkQueueCounts:
     """Use the worklists' status/archive rules in one aggregate SQL statement.
 
     Appointment requests are counted beyond the worklist's 100-row page. No
@@ -35,9 +39,10 @@ def read_work_queue_counts(session: Session) -> WorkQueueCounts:
         Encounter.patient_id == LabVisit.patient_id, Encounter.visit_date <= date.today(),
         LabOrder.status == "ordered", LabOrder.lab_visit_id.is_(None),
     ).exists()
+    ready_visits = select(LabVisit.id).join(Patient, Patient.id == LabVisit.patient_id).where(
+        LabVisit.checked_out_at.is_(None), active_chart, collected, ~outstanding_draw)
     queries = {
-        "checkout": select(func.count(LabVisit.id)).join(Patient, Patient.id == LabVisit.patient_id)
-        .where(LabVisit.checked_out_at.is_(None), active_chart, collected, ~outstanding_draw),
+        "checkout": ready_visits.with_only_columns(func.count(LabVisit.id)),
         "requests": select(func.count(AppointmentChangeRequest.id))
         .join(Patient, Patient.id == AppointmentChangeRequest.patient_id)
         .where(AppointmentChangeRequest.status == "pending", active_chart),
@@ -58,7 +63,15 @@ def read_work_queue_counts(session: Session) -> WorkQueueCounts:
         .join(Patient, Patient.id == CareGoal.patient_id)
         .where(CareGoal.status == "active", active_chart),
     }
+    if front_desk:
+        name = func.coalesce(func.nullif(Patient.preferred_name, ""), Patient.first_name) + " " + Patient.last_name
+        names = ready_visits.with_only_columns(name).order_by(LabVisit.checked_in_at, name, Patient.id)
+        for index in range(2):
+            queries[f"name_{index}"] = names.limit(1).offset(index)
     row = session.execute(select(*(
         query.scalar_subquery().label(name) for name, query in queries.items()
     ))).mappings().one()
+    if front_desk:
+        return FrontDeskCounts(**{key: row[key] for key in WorkQueueCounts.model_fields},
+                               checkout_names=[row[key] for key in ("name_0", "name_1") if row[key]])
     return WorkQueueCounts.model_validate(dict(row))

@@ -228,6 +228,15 @@ def verify_billing(page, nav):
     worklist.get_by_role("button", name="Find accounts").click()
     expect(worklist.get_by_role("status")).to_contain_text("1 matching account")
     expect(worklist.get_by_text("$20.00 balance", exact=True)).to_be_visible()
+    aging = worklist.get_by_role("table", name="Patient account aging")
+    buckets = aging.locator("tbody .aging-bucket").all_text_contents()
+    assert len(buckets) == 4 and sum(int(value.replace("$", "").replace(".", "")) for value in buckets) == 2000
+    page.set_viewport_size({"width": 390, "height": 844})
+    breakdown = aging.locator("details")
+    breakdown.locator("summary").focus()
+    page.keyboard.press("Enter")
+    expect(breakdown.locator("dd")).to_have_text(buckets)
+    page.set_viewport_size({"width": 1280, "height": 900})
     worklist.get_by_label("Balance filter").select_option("all")
     worklist.get_by_role("button", name="Find accounts").click()
     worklist.get_by_role("button", name="Open billing for Jordan Lee").click()
@@ -268,6 +277,49 @@ def verify_billing(page, nav):
     print("Signed visit verified: $180 charge, denial, resubmission, $95 payer remittance, $45 adjustment, "
           "two $20 installments and a $15 reversal. Statement $20, annual patient payments $60, practice closing balance reconciled.")
     print("Billing verified: statements, receipts, annual summary, document export, insurance edit, assistance review and resulting balance.")
+
+
+def verify_credit_balance(page):
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("button", name="Switch to staff sign-in").click()
+    page.get_by_role("button", name="Sign in as Administrator").click()
+    staff = page.get_by_role("navigation", name="Staff workspace")
+    staff.get_by_role("button", name="Billing", exact=True).click()
+    worklist = page.get_by_role("region", name="Patient accounts worklist")
+    worklist.get_by_label("Patient name or chart number").fill("Jordan Lee")
+    worklist.get_by_role("button", name="Find accounts").click()
+    worklist.get_by_role("button", name="Open billing for Jordan Lee").click()
+    account = page.get_by_role("region", name="Billing account")
+    expect(account.locator(".bill-balance strong")).to_have_text("$35.00")
+    entry = account.locator("details").filter(has=page.get_by_text("Post an account transaction", exact=True))
+    entry.locator("summary").click()
+    entry.get_by_label("Transaction type").select_option("payment")
+    entry.get_by_label("Item or service").fill("Demo overpayment")
+    entry.get_by_label("Amount ($)").fill("40.00")
+    # A draft stays guarded. After the payment posts, the same navigation must proceed.
+    prompts = []
+    def keep_draft(dialog):
+        prompts.append(dialog.message)
+        dialog.dismiss()
+    page.once("dialog", keep_draft)
+    back = page.get_by_role("button", name="Back to billing", exact=False)
+    back.click()
+    assert len(prompts) == 1 and "Unsaved" in prompts[0]
+    entry.get_by_role("button", name="Post transaction").click()
+    expect(account.get_by_role("heading", name="Account credit")).to_be_visible()
+    back.click()
+    worklist.get_by_label("Balance filter").select_option("credit")
+    worklist.get_by_role("button", name="Find accounts").click()
+    row = worklist.get_by_role("row").filter(has=page.get_by_role("button", name="Open billing for Jordan Lee"))
+    expect(row).to_contain_text("$5.00 credit")
+    expect(row.locator(".aging-bucket")).to_have_text(["$0.00"] * 4)
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("button", name="Switch to patient sign-in").click()
+    page.get_by_role("button", name="Sign in as Jordan Lee").click()
+    page.get_by_role("button", name="Open Billing", exact=True).click()
+    expect(account.get_by_role("heading", name="Account credit")).to_be_visible()
+    expect(account.locator(".bill-balance strong")).to_have_text("$5.00")
+    print("Credit balance verified in the staff worklist and the patient portal.")
 
 
 def verify_workspace(url, revision):
@@ -329,9 +381,15 @@ def verify_workspace(url, revision):
         expect(worklist.get_by_text("3 pending requests", exact=True)).to_be_visible()
         page.get_by_role("button", name="Workspace home", exact=True).click()
         expect(requests.locator("strong")).to_have_text("3")
-        page.locator(".dashboard-queue").filter(has_text="Lab checkout").click()
+        front_desk = page.get_by_role("region", name="Front desk", exact=True)
+        checkout = front_desk.get_by_role("button", name=re.compile("Lab checkout"))
+        expect(checkout.locator("strong")).to_have_text("2")
+        handoff = checkout.inner_text()
+        checkout.click()
         ready = page.get_by_role("region", name="Ready for checkout")
         expect(ready.get_by_role("button", name="Check out", exact=True)).to_have_count(2)
+        for name in ready.get_by_role("heading", level=3).all_text_contents():
+            assert name in handoff, f"Missing checkout handoff for {name}"
         page.get_by_role("button", name="Sign out", exact=True).click()
         signin = monotonic()
         page.get_by_role("button", name="Sign in as Clinician").click()
@@ -412,6 +470,15 @@ def verify_workspace(url, revision):
             timeout=TIMEOUT
         )
         nav = page.get_by_role("navigation", name="Patient portal sections")
+        page.set_viewport_size({"width": 360, "height": 740})
+        shortcuts = page.get_by_role("navigation", name="Patient shortcuts")
+        for title in ("Messages", "Documents", "Billing"):
+            button = shortcuts.get_by_role("button", name="Open " + title, exact=True)
+            expect(button).to_be_in_viewport(ratio=1)
+            button.click()
+            expect(page.get_by_role("heading", name=title, exact=True).first).to_be_visible()
+            nav.get_by_label("Portal section").select_option("home")
+        page.set_viewport_size({"width": 1280, "height": 900})
         shared = page.get_by_role("region", name="Latest shared result")
         expect(shared.get_by_role("heading", name="Basic metabolic panel")).to_be_visible()
         shared.get_by_role("button", name="View test results").click()
@@ -463,6 +530,7 @@ def verify_workspace(url, revision):
         statement.locator("summary").click()
         expect(statement).to_contain_text(year)
         expect(statement).to_contain_text("Closing balance")
+        verify_credit_balance(page)
         assert not errors, f"Browser errors: {len(errors)}"
         assert not external, f"Unexpected external requests: {external}"
         browser.close()

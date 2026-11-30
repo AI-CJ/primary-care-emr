@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from backend import lab_desk, chart_documents, correspondence, record_intake
 from backend.database import engine
 from backend import billing, billing_reports, claim_work
-from backend.dashboard import WorkQueueCounts, read_work_queue_counts
+from backend.dashboard import FrontDeskCounts, WorkQueueCounts, read_work_queue_counts
 from backend.icd10_catalog import RELEASE, search_codes
 from backend.clinical_reference import medication_values, reference_search
 from backend.immunizations import (ImmunizationCreate, ImmunizationRead, ImmunizationVoid,
@@ -617,6 +617,14 @@ def read_patient_lifecycle(
 def read_patient_timeline(patient_id: int, limit: int = Query(default=50, ge=1, le=200)):
     with Session(engine) as session:
         return list_patient_timeline(session, patient_id, limit=limit)
+
+
+@app.get("/admin/worklists/counts", response_model=FrontDeskCounts)
+def read_front_desk_counts(account: UserAccount = Depends(_current_account)):
+    if account.account_type != "staff" or account.workspace_role != "admin":
+        raise HTTPException(status_code=403, detail="Access denied")
+    with Session(engine) as session:
+        return read_work_queue_counts(session, front_desk=True)
 
 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
