@@ -798,6 +798,9 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       <WorkspaceNavigation current={selectedPatient || isAddingPatient ? 'patients' : destination}
         chartOpen={Boolean(selectedPatient) || isAddingPatient} isAdmin={isAdmin} onNavigate={navigate} />
       <div className="workspace-content" ref={workspaceRef}
+        onReset={event => {
+          if (!event.defaultPrevented && event.target instanceof HTMLFormElement) dirtyForms.current.delete(event.target)
+        }}
         onChangeCapture={(event) => {
           if (event.target instanceof HTMLElement) {
             const form = event.target.closest('form')

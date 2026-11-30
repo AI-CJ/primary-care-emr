@@ -279,6 +279,49 @@ def verify_billing(page, nav):
     print("Billing verified: statements, receipts, annual summary, document export, insurance edit, assistance review and resulting balance.")
 
 
+def verify_credit_balance(page):
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("button", name="Switch to staff sign-in").click()
+    page.get_by_role("button", name="Sign in as Administrator").click()
+    staff = page.get_by_role("navigation", name="Staff workspace")
+    staff.get_by_role("button", name="Billing", exact=True).click()
+    worklist = page.get_by_role("region", name="Patient accounts worklist")
+    worklist.get_by_label("Patient name or chart number").fill("Jordan Lee")
+    worklist.get_by_role("button", name="Find accounts").click()
+    worklist.get_by_role("button", name="Open billing for Jordan Lee").click()
+    account = page.get_by_role("region", name="Billing account")
+    expect(account.locator(".bill-balance strong")).to_have_text("$35.00")
+    entry = account.locator("details").filter(has=page.get_by_text("Post an account transaction", exact=True))
+    entry.locator("summary").click()
+    entry.get_by_label("Transaction type").select_option("payment")
+    entry.get_by_label("Item or service").fill("Demo overpayment")
+    entry.get_by_label("Amount ($)").fill("40.00")
+    # A draft stays guarded. After the payment posts, the same navigation must proceed.
+    prompts = []
+    def keep_draft(dialog):
+        prompts.append(dialog.message)
+        dialog.dismiss()
+    page.once("dialog", keep_draft)
+    back = page.get_by_role("button", name="Back to billing", exact=False)
+    back.click()
+    assert len(prompts) == 1 and "Unsaved" in prompts[0]
+    entry.get_by_role("button", name="Post transaction").click()
+    expect(account.get_by_role("heading", name="Account credit")).to_be_visible()
+    back.click()
+    worklist.get_by_label("Balance filter").select_option("credit")
+    worklist.get_by_role("button", name="Find accounts").click()
+    row = worklist.get_by_role("row").filter(has=page.get_by_role("button", name="Open billing for Jordan Lee"))
+    expect(row).to_contain_text("$5.00 credit")
+    expect(row.locator(".aging-bucket")).to_have_text(["$0.00"] * 4)
+    page.get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("button", name="Switch to patient sign-in").click()
+    page.get_by_role("button", name="Sign in as Jordan Lee").click()
+    page.get_by_role("button", name="Open Billing", exact=True).click()
+    expect(account.get_by_role("heading", name="Account credit")).to_be_visible()
+    expect(account.locator(".bill-balance strong")).to_have_text("$5.00")
+    print("Credit balance verified in the staff worklist and the patient portal.")
+
+
 def verify_workspace(url, revision):
     verify_revision(url, revision)
     verify_notices(url)
@@ -487,6 +530,7 @@ def verify_workspace(url, revision):
         statement.locator("summary").click()
         expect(statement).to_contain_text(year)
         expect(statement).to_contain_text("Closing balance")
+        verify_credit_balance(page)
         assert not errors, f"Browser errors: {len(errors)}"
         assert not external, f"Unexpected external requests: {external}"
         browser.close()
