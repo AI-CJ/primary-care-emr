@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { localDate } from '../date'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -62,6 +63,7 @@ function ClinicSchedule({
     day: string
     appointmentId: number
     patientName: string
+    dateOfBirth: string
   } | null>(null)
   const [checkInError, setCheckInError] = useState<{
     day: string
@@ -71,6 +73,7 @@ function ClinicSchedule({
     day: string
     appointmentId: number
     patientName: string
+    dateOfBirth: string
   } | null>(null)
 
   async function checkIn(entry: DailyScheduleEntry) {
@@ -81,7 +84,7 @@ function ClinicSchedule({
 
     const patientName = `${patient.preferred_name || patient.first_name} ${patient.last_name}`
     if (!window.confirm(
-      `Confirm ${patientName} has arrived for the ${formatTime(appointment.start_time)} appointment? ` +
+      `Confirm ${patientName} (DOB ${patient.date_of_birth}) has arrived for the ${formatTime(appointment.start_time)} appointment? ` +
       'Check-in is recorded in the appointment status history.',
     )) return
 
@@ -112,7 +115,7 @@ function ClinicSchedule({
               : item),
           }
         : current)
-      setCheckedIn({ day: appointment.scheduled_date, appointmentId: appointment.id, patientName })
+      setCheckedIn({ day: appointment.scheduled_date, appointmentId: appointment.id, patientName, dateOfBirth: patient.date_of_birth })
     } catch {
       setCheckInError({
         day: appointment.scheduled_date,
@@ -131,7 +134,7 @@ function ClinicSchedule({
 
     const patientName = `${patient.preferred_name || patient.first_name} ${patient.last_name}`
     if (!window.confirm(
-      `Mark ${patientName}'s ${appointment.scheduled_date} appointment at ${formatTime(appointment.start_time)} complete? ` +
+      `Complete the ${appointment.scheduled_date} appointment at ${formatTime(appointment.start_time)} for ${patientName} (DOB ${patient.date_of_birth})? ` +
       'This cannot be undone. Visit note finalization is a separate step.',
     )) return
 
@@ -162,7 +165,7 @@ function ClinicSchedule({
               : item),
           }
         : current)
-      setCompleted({ day: appointment.scheduled_date, appointmentId: appointment.id, patientName })
+      setCompleted({ day: appointment.scheduled_date, appointmentId: appointment.id, patientName, dateOfBirth: patient.date_of_birth })
     } catch {
       setCompleteError({
         day: appointment.scheduled_date,
@@ -272,12 +275,12 @@ function ClinicSchedule({
         )}
         {completed?.day === day && (
           <p className="empty-message" role="status">
-            {completed.patientName} completed appointment #{completed.appointmentId}.
+            {completed.patientName} completed appointment #{completed.appointmentId}. <PatientDob value={completed.dateOfBirth} />
           </p>
         )}
         {checkedIn?.day === day && (
           <p className="empty-message" role="status">
-            {checkedIn.patientName} checked in for appointment #{checkedIn.appointmentId}.
+            {checkedIn.patientName} checked in for appointment #{checkedIn.appointmentId}. <PatientDob value={checkedIn.dateOfBirth} />
           </p>
         )}
 
@@ -309,12 +312,13 @@ function ClinicSchedule({
                       <button
                         type="button"
                         className="schedule-patient-link"
+                        aria-describedby={'schedule-dob-' + appointment.id}
                         onClick={() => onOpenPatient(patient.id, appointment.id)}
                       >
                         {patient.preferred_name || patient.first_name} {patient.last_name}
                       </button>
+                      <div><PatientDob value={patient.date_of_birth} id={'schedule-dob-' + appointment.id} /></div>
                       <p>{appointment.reason_for_visit}</p>
-                      <span className="schedule-dob">DOB {patient.date_of_birth}</span>
                       {day === localDate() &&
                         (appointment.status === 'scheduled' ||
                           (appointment.status === 'checked_in' &&

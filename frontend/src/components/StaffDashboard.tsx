@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import { localDate } from '../date'
@@ -17,7 +18,7 @@ const queues = {
   goals: { title: 'Active care goals', description: 'Review ongoing care plans' },
 } as const
 type QueueId = keyof typeof queues
-type QueueSummary = Record<QueueId, number> & { checkout_names?: string[] }
+type QueueSummary = Record<QueueId, number> & { checkout_patients?: { name: string; date_of_birth: string }[] }
 const deskQueues: QueueId[] = ['checkout', 'requests']
 const followUpQueues: QueueId[] = ['referrals', 'followups', 'results', 'goals']
 const adminQueues = [...deskQueues, ...followUpQueues]
@@ -66,8 +67,8 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
           return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
         })) throw new Error('Unexpected work-queue summary.')
         const summary = data as QueueSummary
-        if (isAdmin && (!Array.isArray(summary.checkout_names) || summary.checkout_names.length !== Math.min(2, summary.checkout) ||
-            !summary.checkout_names.every(name => typeof name === 'string'))) throw new Error('Unexpected checkout summary.')
+        if (isAdmin && (!Array.isArray(summary.checkout_patients) || summary.checkout_patients.length !== Math.min(2, summary.checkout) ||
+            !summary.checkout_patients.every(p => p && typeof p.name === 'string' && typeof p.date_of_birth === 'string'))) throw new Error('Unexpected checkout summary.')
         if (!signal.aborted) setCounts({ status: 'ready', data: summary })
       } catch (reason) {
         if (!signal.aborted) setCounts({ status: 'error', message: reason instanceof Error ? reason.message : 'Could not load work queues.' })
@@ -101,12 +102,14 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
       <h2 className="dashboard-section-title">{title}</h2>
       {counts.status === 'error' && <p role="alert">Work-queue counts unavailable. {counts.message} Refresh the dashboard to retry.</p>}
       <div className="dashboard-queue-grid">{ids.map(id => {
-        let description: string = queues[id].description
+        let description: React.ReactNode = queues[id].description
         if (counts.status === 'error') description = 'Open queue to review its records'
         if (id === 'checkout' && counts.status === 'ready') {
-          const names = counts.data.checkout_names ?? []
-          const more = counts.data.checkout - names.length
-          description = names.length ? names.join(' · ') + (more > 0 ? ' · ' + more + ' more' : '') : 'No patients ready for checkout'
+          const patients = counts.data.checkout_patients ?? []
+          const more = counts.data.checkout - patients.length
+          description = patients.length ? <span className="checkout-identities">
+            {patients.map((patient, slot) => <span key={slot}>{patient.name} <PatientDob value={patient.date_of_birth} /></span>)}
+            {more > 0 && <span>{more} more</span>}</span> : 'No patients ready for checkout'
         }
         return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
           <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queues[id].title}</span><WorkspaceIcon name="arrow" size={15} /></span>
@@ -153,8 +156,9 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
           <thead><tr><th scope="col">Time</th><th scope="col">Patient / visit</th><th scope="col">Status</th></tr></thead>
           <tbody>{roster.map(({ appointment, patient }) => <tr key={appointment.id} data-status={appointment.status}>
             <td><time dateTime={appointment.start_time}>{appointment.start_time.slice(0, 5)}</time></td>
-            <td><button type="button" className="roster-patient" onClick={() => onOpenVisit(patient.id, appointment.id)}>
+            <td><button type="button" className="roster-patient" aria-describedby={'roster-dob-' + appointment.id} onClick={() => onOpenVisit(patient.id, appointment.id)}>
               {patient.preferred_name || patient.first_name} {patient.last_name}</button>
+              <small><PatientDob value={patient.date_of_birth} id={'roster-dob-' + appointment.id} /></small>
               <small>{appointment.reason_for_visit}</small></td>
             <td><span className={'roster-status status-' + appointment.status}>{{
               scheduled: 'Scheduled', checked_in: 'Checked in', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show',

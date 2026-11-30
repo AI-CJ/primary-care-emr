@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { CareGoal } from '../types'
@@ -5,6 +6,7 @@ import { useWorklistView } from '../useWorklistView'
 import WorklistControls from './WorklistControls'
 
 type ActiveCareGoal = CareGoal & {
+  date_of_birth: string
   patient_name: string
   is_overdue: boolean
 }
@@ -145,12 +147,13 @@ function ActiveCareGoalsWorklist({
                       <button
                         className="schedule-patient-link"
                         type="button"
+                        aria-describedby={'goal-dob-' + goal.id}
                         onClick={() => onOpenPatient(goal.patient_id)}
                         aria-label={'Open chart for ' + goal.patient_name}
                       >
                         {goal.patient_name}
                       </button>
-                      <span>Open patient chart</span>
+                      <PatientDob value={goal.date_of_birth} id={'goal-dob-' + goal.id} />
                     </div>
                   </li>
                 ))}

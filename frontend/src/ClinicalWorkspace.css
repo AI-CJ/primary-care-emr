@@ -732,3 +732,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .bp-plot circle { fill: white; stroke: #277386; stroke-width: 2; }
 .bp-history ol { list-style: none; padding: 0; margin: .4rem 0 0; }
 .snapshot-card .bp-history li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .2rem .5rem; padding: .22rem 0; border-bottom: 0; font-size: .8rem; }
+
+.identity-dob { display: inline-block; font-size: .84em; line-height: 1.45; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: normal; text-transform: none; }
+.dashboard-queue .checkout-identities { display: grid; gap: .15rem; }
+.checkout-identities .identity-dob { margin-left: .35rem; }

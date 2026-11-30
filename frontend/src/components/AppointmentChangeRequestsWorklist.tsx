@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import type { StaffAppointmentChangeRequest } from '../types'
@@ -42,7 +43,7 @@ export default function AppointmentChangeRequestsWorklist({
 
   async function review(request: StaffAppointmentChangeRequest) {
     if (reviewingId !== null || !window.confirm(
-      'Mark request #' + request.id + ' reviewed? This only acknowledges it. ' +
+      'Mark request #' + request.id + ' for ' + request.patient_name + ' (DOB ' + request.date_of_birth + ') reviewed? This only acknowledges it. ' +
       'It does NOT change the appointment. Make any scheduling change separately in the chart.'
     )) return
     setReviewingId(request.id)
@@ -105,7 +106,7 @@ export default function AppointmentChangeRequestsWorklist({
                     <span className="pending-lab-priority">Pending</span>
                   </div>
                   <p className="pending-lab-meta">
-                    Patient #{request.patient_id} {' · '}Appointment #{request.appointment_id}
+                    {request.patient_name} · <PatientDob value={request.date_of_birth} id={'request-dob-' + request.id} /> · Chart #{request.patient_id} {' · '}Appointment #{request.appointment_id}
                     {' · '}Sent <time dateTime={request.created_at}>
                       {new Date(request.created_at).toLocaleString()}
                     </time>
@@ -113,7 +114,7 @@ export default function AppointmentChangeRequestsWorklist({
                 </div>
                 <div className="pending-lab-patient">
                   <button type="button" className="schedule-patient-link"
-                    onClick={() => onOpenPatient(request.patient_id, request.appointment_id)}>
+                    aria-describedby={'request-dob-' + request.id} onClick={() => onOpenPatient(request.patient_id, request.appointment_id)}>
                     Open appointment in chart
                   </button>
                   <button type="button" className="secondary-action-button"

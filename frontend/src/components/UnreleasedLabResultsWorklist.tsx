@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import DiagnosisIndications from './DiagnosisIndications'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -7,6 +8,7 @@ type UnreleasedLabResult = {
   indications?: DiagnosisIndication[]
   order_id: number
   patient_id: number
+  date_of_birth: string
   patient_name: string
   test_name: string
   priority: 'routine' | 'urgent'
@@ -131,7 +133,7 @@ function UnreleasedLabResultsWorklist({
     ) return
 
     if (!window.confirm(
-      'Release this lab result to the patient portal? This cannot be undone.',
+      'Release ' + order.test_name + ' to ' + order.patient_name + ' (DOB ' + order.date_of_birth + ')? This cannot be undone.',
     )) return
 
     setIsReleasing(true)
@@ -156,7 +158,7 @@ function UnreleasedLabResultsWorklist({
       setResults((current) => current?.filter((item) => item.order_id !== order.order_id) ?? null)
       setReviewOrderId(null)
       setReviewResult(null)
-      setReleaseMessage(order.test_name + ' released to the patient portal for ' + order.patient_name + '.')
+      setReleaseMessage(order.test_name + ' released to the patient portal for ' + order.patient_name + '. DOB ' + order.date_of_birth)
     } catch (requestError) {
       setReleaseError(requestError instanceof Error
         ? requestError.message
@@ -316,11 +318,12 @@ function UnreleasedLabResultsWorklist({
                       <button
                         className="schedule-patient-link"
                         type="button"
+                        aria-describedby={'result-dob-' + result.order_id}
                         onClick={() => onOpenPatient(result.patient_id)}
                       >
                         {result.patient_name}
                       </button>
-                      <span>Open patient chart</span>
+                      <PatientDob value={result.date_of_birth} id={'result-dob-' + result.order_id} />
                     </div>
                   </li>
                 ))}

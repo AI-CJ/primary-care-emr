@@ -1,3 +1,4 @@
+import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { FollowUpTask } from '../types'
@@ -5,6 +6,7 @@ import { useWorklistView } from '../useWorklistView'
 import WorklistControls from './WorklistControls'
 
 type OpenFollowUpTask = FollowUpTask & {
+  date_of_birth: string
   patient_name: string
   is_overdue: boolean
 }
@@ -147,12 +149,13 @@ function OpenFollowUpTasksWorklist({
                       <button
                         className="schedule-patient-link"
                         type="button"
+                        aria-describedby={'task-dob-' + task.id}
                         onClick={() => onOpenPatient(task.patient_id)}
                         aria-label={'Open chart for ' + task.patient_name}
                       >
                         {task.patient_name}
                       </button>
-                      <span>Open patient chart</span>
+                      <PatientDob value={task.date_of_birth} id={'task-dob-' + task.id} />
                     </div>
                   </li>
                 ))}
