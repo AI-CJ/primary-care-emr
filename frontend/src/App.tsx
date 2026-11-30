@@ -1,3 +1,4 @@
+import type { BillingDeskLocation } from './components/BillingDesk'
 import { lazy, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import './App.css'
@@ -118,6 +119,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     useState('')
 
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
+  const [billingLocation, setBillingLocation] = useState<BillingDeskLocation>({ view: 'accounts' })
   const [chartSection, setChartSection] = useState<ChartSection>('summary')
   const [allergyRevision, setAllergyRevision] = useState(0)
   const [showPortalPreview, setShowPortalPreview] = useState(false)
@@ -205,6 +207,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     if (!confirmNavigation()) return
     openRequest.current += 1
     searchRequest.current += 1
+    if (destination === 'billing' && next !== 'billing') setBillingLocation({ view: 'accounts' })
     setDestination(next)
     setSelectedPatient(null)
     setIsAddingPatient(false)
@@ -670,7 +673,8 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
 
-  if (destination === 'billing' && isAdmin) return <BillingQueue onOpen={id => void openPatient(id)} chartError={error} />
+  if (destination === 'billing' && isAdmin) return <BillingQueue location={billingLocation} onNavigate={setBillingLocation}
+    onOpen={id => void openPatient(id)} chartError={error} />
   if (destination === 'audit' && isAdmin) return <AuditReview />
 
   return (

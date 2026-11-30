@@ -66,35 +66,35 @@ function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) 
   </div>
 }
 
-export default function ClaimWork({ data, error, initialFilter, refresh, onOpenAccount }: {
-  data: Visit[] | null; error: string; initialFilter: string; refresh: () => void; onOpenAccount: (id: number) => void
+export type ClaimLocation = { view: 'claims'; filter?: string; search?: string; page?: number; open?: number | null }
+
+export default function ClaimWork({ data, error, location, onNavigate, refresh, onOpenAccount }: {
+  data: Visit[] | null; error: string; location: ClaimLocation; onNavigate: (next: ClaimLocation) => void
+  refresh: () => void; onOpenAccount: (id: number) => void
 }) {
-  const [filter, setFilter] = useState(initialFilter)
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
-  const [open, setOpen] = useState<number | null>(null)
+  const { filter = '', search = '', page = 0, open = null } = location
   const rows = (data ?? []).filter(v => (!filter || v.stage === filter) &&
     (v.patient + ' ' + v.patient_id + ' ' + v.reason).toLowerCase().includes(search.trim().toLowerCase()))
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 8) - 1))
   return <section className="billing-panel" aria-label="Encounter claims"><h2>Encounter claims</h2>
     {data && <div className="claim-lanes" role="group" aria-label="Claim workflow filters">
       {(['review', 'submitted', 'denied', 'resubmitted', 'settled'] as Stage[]).map(stage => <button key={stage} data-stage={stage}
-        aria-pressed={filter === stage} onClick={() => { setFilter(filter === stage ? '' : stage); setPage(0) }}>
+        aria-pressed={filter === stage} onClick={() => onNavigate({ ...location, filter: filter === stage ? '' : stage, page: 0 })}>
         <span>{stages[stage]}</span><b>{data.filter(row => row.stage === stage).length}</b></button>)}</div>}
     <div className="bill-desk-filters"><label>Patient, chart or visit reason<input type="search" value={search}
-      onChange={e => { setSearch(e.target.value); setPage(0) }} /></label>
-      <label>Claim status<select value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}>
+      onChange={e => onNavigate({ ...location, search: e.target.value, page: 0 })} /></label>
+      <label>Claim status<select value={filter} onChange={e => onNavigate({ ...location, filter: e.target.value, page: 0 })}>
         <option value="">All statuses</option>{Object.entries(stages).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></div>
     {error && <p role="alert">{error}</p>}
     <p role="status">{data ? rows.length + ' matching encounters' : !error ? 'Loading signed encounters…' : ''}</p>
     <ul className="claim-list">{rows.slice(current * 8, current * 8 + 8).map(v => <li key={v.id}>
-      <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>
+      <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => onNavigate({ ...location, open: open === v.id ? null : v.id })}>
         <span><strong>{v.patient}</strong><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
         <span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></button>
       {open === v.id && <><ClaimDetail key={v.history.length} visit={v} refresh={refresh} />
         <button className="claim-account-link" onClick={() => onOpenAccount(v.patient_id)}>Open billing account for {v.patient}</button></>}</li>)}</ul>
-    {rows.length > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => setPage(current - 1)}>Previous</button>
+    {rows.length > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => onNavigate({ ...location, page: current - 1 })}>Previous</button>
       <span>Page {current + 1} of {Math.ceil(rows.length / 8)}</span><button disabled={(current + 1) * 8 >= rows.length}
-        onClick={() => setPage(current + 1)}>Next</button></nav>}
+        onClick={() => onNavigate({ ...location, page: current + 1 })}>Next</button></nav>}
   </section>
 }
