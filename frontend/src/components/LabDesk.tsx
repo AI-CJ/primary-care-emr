@@ -67,17 +67,18 @@ export default function LabDesk({ checkoutOnly, onOpenChart, chartError }: Props
     (p.name + ' ' + p.birth_date).toLowerCase().includes(needle))
 
   function patientRow(p: Patient) {
+    const identityId = 'draw-identity-' + p.patient_id
     return <article key={p.patient_id} className="draw-patient">
-      <header><div><h3>{p.name}</h3><p><PatientDob value={p.birth_date} /></p>
-        <button type="button" className="secondary-action-button" disabled={busy} onClick={() => onOpenChart(p.patient_id)}>Open chart</button></div>
-        {p.visit_id ? <strong>{readyForCheckout(p) ? 'Ready for checkout' : 'Checked in'}</strong> : <button className="secondary-action-button" disabled={busy || loading}
+      <header><div><div id={identityId}><h3>{p.name}</h3><p><PatientDob value={p.birth_date} /> · Chart #{p.patient_id}</p></div>
+        <button type="button" className="secondary-action-button" aria-describedby={identityId} disabled={busy} onClick={() => onOpenChart(p.patient_id)}>Open chart</button></div>
+        {p.visit_id ? <strong>{readyForCheckout(p) ? 'Ready for checkout' : 'Checked in'}</strong> : <button className="secondary-action-button" aria-describedby={identityId} disabled={busy || loading}
           onClick={() => void update('patients/' + p.patient_id + '/check-in', p.name + ' checked in. DOB ' + p.birth_date)}>Check in</button>}</header>
       <ul>{p.orders.map(o => <li key={o.order_id}><span><strong>{o.test}</strong> · {o.priority === 'urgent' ? 'Urgent' : 'Routine'}
         {o.due_on && <> · Due {o.due_on}</>}</span>
-        {o.collected_on ? <span>Collected {o.collected_on}</span> : p.visit_id && <button type="button" className="secondary-action-button"
+        {o.collected_on ? <span>Collected {o.collected_on}</span> : p.visit_id && <button type="button" className="secondary-action-button" aria-describedby={identityId}
           disabled={busy || loading} onClick={() => void update('visits/' + p.visit_id + '/orders/' + o.order_id + '/collect', o.test + ' collected for ' + p.name + '. DOB ' + p.birth_date)}>Record collection</button>}</li>)}</ul>
       {p.visit_id && <footer><span>{p.orders.some(o => !o.collected_on) ? 'Undrawn requests remain available for a later visit.' : 'All listed specimens collected.'}</span>
-        <button className="secondary-action-button" disabled={busy || loading}
+        <button className="secondary-action-button" aria-describedby={identityId} disabled={busy || loading}
           onClick={() => void update('visits/' + p.visit_id + '/check-out', p.name + ' checked out. DOB ' + p.birth_date)}>Check out</button></footer>}
     </article>
   }

@@ -767,7 +767,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
                     ` (${patient.preferred_name})`}
                 </span>
 
-                <span className="patient-dob">DOB {patient.date_of_birth}</span>
+                <span className="patient-dob"><PatientDob value={patient.date_of_birth} /> · Chart #{patient.id}</span>
                 <span className={`chart-state ${patient.archived_at ? 'chart-state-archived' : ''}`}>{patient.archived_at ? 'Archived' : 'Active'}</span>
                 <span className="directory-chevron" aria-hidden="true">›</span>
               </button>
@@ -907,7 +907,7 @@ function App() {
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
-            <PatientPortal section={portalSection} onNavigate={setPortalSection} />
+            <PatientPortal displayName={account.display_name} dateOfBirth={account.date_of_birth} section={portalSection} onNavigate={setPortalSection} />
           </ScreenBoundary>
         : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>
