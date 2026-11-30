@@ -4,8 +4,11 @@ from pathlib import Path
 from playwright.sync_api import expect
 
 
-def verify_patient_communications(page, nav):
-    staff = page.get_by_role("navigation", name="Staff workspace")
+from scripts.check_workspace_navigation import open_portal_destination, open_staff_destination
+
+
+def verify_patient_communications(page):
+    original_viewport = page.viewport_size
     conversation = page.get_by_role("article", name="Open conversation")
     subjects = {"provider": "Follow-up visit question", "billing": "Question about my last receipt"}
     replies = {"provider": "Please bring your readings to your next visit.",
@@ -20,9 +23,9 @@ def verify_patient_communications(page, nav):
     def check_phone_layout():
         page.set_viewport_size({"width": 320, "height": 800})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-        page.set_viewport_size({"width": 1280, "height": 900})
+        page.set_viewport_size(original_viewport)
 
-    click("Messages", nav)
+    open_portal_destination(page, "Messages")
     contacts = page.get_by_role("region", name="Practice contact information")
     for address in ["admin@primarycare.example", "billing@primarycare.example"]:
         expect(contacts.get_by_role("link", name=address)).to_have_attribute("href", "mailto:" + address)
@@ -38,13 +41,13 @@ def verify_patient_communications(page, nav):
         expect(conversation.get_by_role("heading", name=subject)).to_be_focused()
         expect(conversation.get_by_text(subject + " from Jordan.")).to_be_visible()
         check_phone_layout()
-    click("Documents", nav)
+    open_portal_destination(page, "Documents")
     click("Upload a record")
     page.get_by_label("Record title").fill(title)
     page.get_by_label("Previous provider or facility").fill("Fictional therapy practice")
     page.get_by_label("Fictional file").set_input_files({"name": "verification.pdf", "mimeType": "application/pdf", "buffer": pdf})
-    click("Messages", nav)
-    click("Documents", nav)
+    open_portal_destination(page, "Messages")
+    open_portal_destination(page, "Documents")
     expect(page.get_by_label("Record title")).to_have_value(title)
     expect(page.get_by_label("Fictional file")).to_have_value("C:\\fakepath\\verification.pdf")
     check_phone_layout()
@@ -56,7 +59,7 @@ def verify_patient_communications(page, nav):
     click("Switch to staff sign-in")
     for team, role in [("provider", "Clinician"), ("billing", "Administrator")]:
         click("Sign in as " + role)
-        click("Patient messages", staff)
+        open_staff_destination(page, "Patient messages")
         if team == "billing":
             page.get_by_label("Mailbox").select_option("billing")
         rows = page.locator(".comm-list button")
@@ -69,7 +72,7 @@ def verify_patient_communications(page, nav):
         if team == "provider":
             click("Sign out")
 
-    click("Submitted records", staff)
+    open_staff_destination(page, "Submitted records")
     row = page.locator(".intake-row").filter(has_text=title)
     row.locator("summary").click()
     with page.expect_download() as receipt:
@@ -82,13 +85,13 @@ def verify_patient_communications(page, nav):
     click("Sign out")
     click("Switch to patient sign-in")
     click("Sign in as Jordan Lee")
-    click("Messages", nav)
+    open_portal_destination(page, "Messages")
     for team, subject in subjects.items():
         page.locator(".comm-list button").filter(has_text=subject).click()
         expect(conversation.get_by_text(replies[team])).to_be_visible()
         click("← Back to conversations")
         expect(page.locator(".comm-list button").filter(has_text=subject)).to_be_focused()
-    click("Documents", nav)
+    open_portal_destination(page, "Documents")
     page.get_by_role("searchbox", name="Search documents").fill(title)
     expect(record.locator("summary")).to_contain_text("Filed in chart")
     record.locator("summary").click()

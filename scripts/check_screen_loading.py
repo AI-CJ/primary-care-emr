@@ -2,8 +2,14 @@
 from playwright.sync_api import expect
 
 
-def exercise_screen_loading(browser, url):
-    context = browser.new_context(viewport={"width": 1280, "height": 900})
+if __package__:
+    from .check_workspace_navigation import open_staff_destination
+else:
+    from check_workspace_navigation import open_staff_destination
+
+
+def exercise_screen_loading(browser, url, *, phone=None):
+    context = browser.new_context(viewport=phone or {"width": 1280, "height": 900}, has_touch=bool(phone), is_mobile=bool(phone))
     try:
         page = context.new_page()
         requested = []
@@ -22,17 +28,16 @@ def exercise_screen_loading(browser, url):
         # A network failure in one screen must leave account controls and the
         # rest of the workspace usable without resetting its database.
         page.route("**/assets/PendingReferralWorklist-*.js", lambda route: route.abort())
-        navigation = page.get_by_role("navigation", name="Staff workspace")
         page.locator(".dashboard-queue").filter(has_text="Pending referrals").click()
         expect(page.get_by_role("heading", name="This screen could not be loaded")).to_be_focused()
         expect(page.get_by_role("alert")).to_contain_text("Reloading resets all changes")
         expect(page.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
         page.get_by_role("button", name="Workspace home", exact=True).click()
         expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_focused()
-        navigation.get_by_role("button", name="Patients", exact=True).click()
+        open_staff_destination(page, "Patients")
         expect(page.get_by_role("heading", name="Patient Search", exact=True)).to_be_focused()
         expect(page.get_by_text("400 patients found", exact=False)).to_be_visible()
-        navigation.get_by_role("button", name="Dashboard", exact=True).click()
+        open_staff_destination(page, "Dashboard")
         expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_focused()
 
         page.get_by_role("button", name="Sign out", exact=True).click()

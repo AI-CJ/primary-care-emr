@@ -6,6 +6,12 @@ import re
 from playwright.sync_api import expect
 
 
+if __package__:
+    from .check_workspace_navigation import open_staff_destination
+else:
+    from check_workspace_navigation import open_staff_destination
+
+
 def exercise_worklist_usability(page):
     """Use the signed-in disposable workspace; preserve its clinical records."""
     worklists = (
@@ -15,8 +21,7 @@ def exercise_worklist_usability(page):
     )
     original_viewport = page.viewport_size
     for destination, label, search_label, list_label, record_label in worklists:
-        nav = page.get_by_role("navigation", name="Staff workspace")
-        nav.get_by_role("button", name=destination, exact=True).click()
+        open_staff_destination(page, destination)
         expect(page.get_by_role("heading", name=destination, exact=True)).to_be_visible()
         rows = page.get_by_role("list", name=list_label, exact=True).get_by_role("listitem")
         expect(rows).to_have_count(6)
@@ -82,5 +87,5 @@ def exercise_worklist_usability(page):
         # the shorter worklist name must still identify that chart heading.
         expect(page.locator(".chart-identity h1")).to_contain_text(
             re.compile(".*".join(re.escape(part) for part in patient.split())))
-    page.get_by_role("navigation", name="Staff workspace").get_by_role("button", name="Dashboard", exact=True).click()
+    open_staff_destination(page, "Dashboard")
     print("Three worklists passed full-queue search, six-row paging, keyboard focus, refresh, chart access and 320px reflow.")
