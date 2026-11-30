@@ -14,17 +14,21 @@ export function groupPortalAppointments(records: readonly PortalAppointmentSumma
   }
 }
 
-export function formatPortalDate(value: string): string {
+export function formatPortalDate(value: string, compact = false): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return value
   const date = new Date(value + 'T12:00:00Z')
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== value) return value
-  return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date)
+  return new Intl.DateTimeFormat('en-US', { weekday: compact ? undefined : 'short', month: compact ? 'short' : 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date)
+}
+
+export function formatPortalTime(time: string): string {
+  const match = /^(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(time)
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return time
+  const hours = Number(match[1])
+  return (hours % 12 || 12) + ':' + match[2] + (hours >= 12 ? ' PM' : ' AM')
 }
 
 export function formatPortalAppointment(item: Pick<PortalAppointmentSummary, 'scheduled_date' | 'start_time'>): string {
-  const match = /^(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(item.start_time)
-  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return formatPortalDate(item.scheduled_date) + ' at ' + item.start_time
-  const hours = Number(match[1])
-  return formatPortalDate(item.scheduled_date) + ' at ' + (hours % 12 || 12) + ':' + match[2] + (hours >= 12 ? ' PM' : ' AM')
+  return formatPortalDate(item.scheduled_date) + ' at ' + formatPortalTime(item.start_time)
 }

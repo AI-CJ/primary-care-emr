@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { apiFetch, API_BASE_URL } from '../api'
 import { localDate } from '../date'
-import { groupPortalAppointments, formatPortalAppointment, formatPortalDate } from '../portalAppointments'
+import { groupPortalAppointments, formatPortalTime, formatPortalDate } from '../portalAppointments'
 import type { PortalAppointmentSummary, PortalLabOrder } from '../types'
 import type { PortalSection } from '../portalNavigation'
 import { WorkspaceIcon, type WorkspaceIconName } from './WorkspaceIcon'
@@ -12,7 +12,7 @@ const actions: { section: PortalSection; title: string; description: string; ico
   { section: 'results', title: 'Test results & referrals', description: 'See released results and referral information', icon: 'results' },
   { section: 'health', title: 'My health', description: 'Medications, conditions, allergies and vital signs', icon: 'health' },
   { section: 'messages', title: 'Messages', description: 'Write to your provider, office staff or billing', icon: 'messages' },
-  { section: 'documents', title: 'Documents', description: 'Find documents and submit outside records', icon: 'history' },
+  { section: 'documents', title: 'Documents', description: 'Find documents and submit outside records', icon: 'documents' },
   { section: 'immunizations', title: 'Vaccinations', description: 'Review your recorded vaccines and dates', icon: 'audit' },
   { section: 'care', title: 'Care plan', description: 'Review your health goals and progress', icon: 'heart' },
   { section: 'billing', title: 'Billing', description: 'Balance, insurance, statements and financial assistance', icon: 'billing' },
@@ -90,16 +90,16 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
       <div>{first && <div className="visit-date-tile" aria-hidden="true">
           <span>{new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(first.scheduled_date + 'T12:00:00Z'))}</span>
           <strong>{Number(first.scheduled_date.slice(-2))}</strong></div>}
-        <p className="portal-next-label"><WorkspaceIcon name="calendar" size={24} /> Visit schedule</p><h2 id="portal-next-visit-title">Your appointments</h2>
+        <h2 id="portal-next-visit-title"><WorkspaceIcon name="calendar" size={20} /> Your appointments</h2>
         {result.status === 'loading' && <p role="status">Loading appointments…</p>}
         {result.status === 'error' && <><p role="alert">We couldn't load your appointments.</p><button type="button" onClick={() => setRefresh(n => n + 1)}>Try again</button></>}
         {todayOpen.length > 0 && <div className="home-visit-group"><h3>Today</h3>
           {todayOpen.map(visit => <div key={visit.id}><p className="next-visit-date">
-            <time dateTime={visit.scheduled_date + 'T' + visit.start_time}>{formatPortalAppointment(visit)}</time></p>
+            <time dateTime={visit.scheduled_date + 'T' + visit.start_time}>{formatPortalTime(visit.start_time)}</time></p>
             <p>{visit.reason_for_visit} · {visit.status === 'checked_in' ? 'Checked in' : 'Scheduled'}</p></div>)}
         </div>}
         {next && <div className="home-visit-group"><h3>Next scheduled visit</h3><p className="next-visit-date">
-          <time dateTime={next.scheduled_date + 'T' + next.start_time}>{formatPortalAppointment(next)}</time></p>
+          <time dateTime={next.scheduled_date + 'T' + next.start_time}>{formatPortalDate(next.scheduled_date, true)} · {formatPortalTime(next.start_time)}</time></p>
           <p>{next.reason_for_visit}</p></div>}
         {result.status === 'ready' && !next && !todayOpen.length && <p>No upcoming appointments are listed.</p>}
       </div>
