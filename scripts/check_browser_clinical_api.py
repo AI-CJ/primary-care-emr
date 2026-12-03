@@ -98,13 +98,14 @@ def run():
         assert request("PUT", order_path, {"problem_ids": []}, admin)["indications"] == []
         assert request("PUT", order_path, {"problem_ids": [problem["id"]]}, admin)["indications"] == order["indications"]
         referral = request("POST", visit + "/referrals", {"specialty": "Cardiology", "reason": "Follow-up"}, admin)
-        request("POST", visit + "/finalize", token=admin)
+        revision = request("GET", visit, token=admin)["revision"]
+        request("POST", f"{visit}/finalize?revision={revision}", token=admin)
         request("PUT", order_path, {"problem_ids": []}, admin, expected=409)
         request("PUT", f"/problems/{problem['id']}", {"name": "Updated allergy record", "icd10_code": "J30.9"}, admin)
         assert request("GET", visit + "/problems", token=admin)[0]["icd10_code_at_link"] == "J30.2"
         assert request("GET", visit + "/medications", token=admin)[0]["indications_at_link"] == medication["indications"]
         assert request("GET", visit + "/lab-orders", token=admin)[0]["indications"] == order["indications"]
-        request("PUT", visit, {"visit_date": day, "reason_for_visit": "Altered", "assessment": "Attempted change."}, admin, expected=409)
+        request("PUT", f"{visit}?revision={revision}", {"visit_date": day, "reason_for_visit": "Altered", "assessment": "Attempted change."}, admin, expected=409)
         request("POST", visit + "/addenda", {"content": "Reviewed after finalization."}, admin)
         request("POST", f"/appointments/{appointment['id']}/complete", token=admin)
         request("POST", f"/lab-orders/{order['id']}/result", {

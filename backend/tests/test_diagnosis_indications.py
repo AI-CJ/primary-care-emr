@@ -79,7 +79,8 @@ class DiagnosisIndicationTests(unittest.TestCase):
         order = self.request("POST", root + "/lab-orders", {"test_name": "Example panel", "problem_ids": [problem["id"]]}, 201).json()
         self.assertEqual(order["indications"][0]["icd10_code"], "I10")
         path = f"/lab-orders/{order['id']}/indications"
-        self.request("POST", root + "/finalize", expected=200)
+        revision = self.request("GET", root).json()["revision"]
+        self.request("POST", f"{root}/finalize?revision={revision}", expected=200)
         self.request("PUT", path, {"problem_ids": []}, 409)
         self.request("PUT", f"/problems/{problem['id']}", {"name": "Diabetes", "icd10_code": "E11.9"})
         self.assertEqual(self.request("GET", root + "/problems").json()[0]["icd10_code_at_link"], "I10")

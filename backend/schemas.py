@@ -510,6 +510,7 @@ def _clinical_timestamp(value: datetime | None) -> datetime | None:
 
 
 class EncounterRead(EncounterBase):
+    revision: int
     signer_name: str | None
     id: int
     patient_id: int

@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from backend.models import Appointment, Encounter, EncounterAddendum, EncounterVital, Patient, UserAccount
@@ -84,17 +84,30 @@ def lock_active_encounter(session: Session, encounter_id: int) -> Encounter:
         raise HTTPException(status_code=404, detail="Visit note not found")
     lock_active_patient(session, patient_id)
     encounter = session.scalar(
-        select(Encounter).where(Encounter.id == encounter_id).with_for_update()
+        select(Encounter).where(Encounter.id == encounter_id).execution_options(populate_existing=True).with_for_update()
     )
     if encounter is None:
         raise HTTPException(status_code=404, detail="Visit note not found")
     return encounter
 
 
+def bump_draft_revision(session: Session, encounter_id: int) -> None:
+    """Invalidate a draft review when a linked record changes under the patient lock."""
+    session.execute(update(Encounter).where(
+        Encounter.id == encounter_id, Encounter.finalized_at.is_(None)
+    ).values(revision=Encounter.revision + 1))
+
+
+def check_revision(encounter: Encounter, revision: int | None) -> None:
+    if revision is not None and encounter.revision != revision:
+        raise HTTPException(409, detail="This note has changed. Review the latest revision before continuing.")
+
+
 def apply_encounter_update(
     session: Session,
     encounter_id: int,
     encounter_data: EncounterUpdate,
+    *, revision: int | None = None,
 ) -> Encounter:
     """Keep an appointment-linked visit note on its original visit date."""
     encounter = lock_active_encounter(session, encounter_id)
@@ -120,13 +133,15 @@ def apply_encounter_update(
                 detail="Remove linked vitals before changing the visit date.",
             )
 
+    check_revision(encounter, revision)
+    encounter.revision += 1
     for field, value in encounter_data.model_dump().items():
         setattr(encounter, field, value)
     return encounter
 
 
 def finalize_encounter(
-    session: Session, encounter_id: int, *, signer: UserAccount | None = None
+    session: Session, encounter_id: int, *, signer: UserAccount | None = None, revision: int | None = None
 ) -> Encounter:
     """Finalize an assessed and planned draft visit note."""
     encounter = lock_active_encounter(session, encounter_id)
@@ -138,6 +153,8 @@ def finalize_encounter(
             detail="Assessment and plan are required to finalize a visit note.",
         )
 
+    check_revision(encounter, revision)
+    encounter.revision += 1
     if signer is not None:
         encounter.signer_account_id = signer.id
         encounter.signer_name = signer.username

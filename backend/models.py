@@ -142,6 +142,7 @@ class Encounter(Base):
 
     __tablename__ = "encounters"
 
+    revision: Mapped[int] = mapped_column(server_default="1", nullable=False)
     signer_account_id: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
     signer_name: Mapped[str | None] = mapped_column(String(80))
     __table_args__ = (

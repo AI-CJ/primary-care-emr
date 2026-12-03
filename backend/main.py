@@ -1525,6 +1525,15 @@ def create_patient_encounter(
         return encounter
 
 
+@app.get("/encounters/{encounter_id}", response_model=EncounterRead)
+def read_encounter(encounter_id: int):
+    with Session(engine) as session:
+        encounter = session.get(Encounter, encounter_id)
+        if encounter is None:
+            raise HTTPException(404, "Visit note not found")
+        return encounter
+
+
 @app.put(
     "/encounters/{encounter_id}",
     response_model=EncounterRead,
@@ -1532,9 +1541,10 @@ def create_patient_encounter(
 def update_encounter(
     encounter_id: int,
     encounter_data: EncounterUpdate,
+    revision: int = Query(ge=1),
 ):
     with Session(engine) as session:
-        encounter = apply_encounter_update(session, encounter_id, encounter_data)
+        encounter = apply_encounter_update(session, encounter_id, encounter_data, revision=revision)
         session.commit()
         session.refresh(encounter)
         return encounter
@@ -1544,9 +1554,11 @@ def update_encounter(
     "/encounters/{encounter_id}/finalize",
     response_model=EncounterRead,
 )
-def finalize_patient_encounter(encounter_id: int, account: UserAccount = Depends(_current_account)):
+def finalize_patient_encounter(
+    encounter_id: int, revision: int = Query(ge=1), account: UserAccount = Depends(_current_account)
+):
     with Session(engine) as session:
-        encounter = finalize_encounter(session, encounter_id, signer=account)
+        encounter = finalize_encounter(session, encounter_id, signer=account, revision=revision)
         session.commit()
         session.refresh(encounter)
         return encounter

@@ -111,6 +111,8 @@ function EncounterList({
   const [startNoteMessage, setStartNoteMessage] = useState<string | null>(null)
   const handledStartRequest = useRef<number | null>(null)
   const startHeadingRef = useRef<HTMLHeadingElement>(null)
+  const [reviewReady, setReviewReady] = useState<number | null>(null)
+  const reviewRequest = useRef(0)
   const [finalizingId, setFinalizingId] = useState<number | null>(null)
   const [reviewedInstructionsId, setReviewedInstructionsId] = useState<number | null>(null)
   const [finalizeError, setFinalizeError] = useState<{
@@ -120,6 +122,25 @@ function EncounterList({
   const [message, setMessage] = useState('')
   const headingId = useId()
   const { containerRef, rememberTrigger, returnToHeading } = useInlineEditorFocus(isAdding || editing !== null)
+
+  async function review(id: number) {
+    const request = ++reviewRequest.current
+    setReviewReady(null)
+    setReviewedInstructionsId(null)
+    setFinalizeError(null)
+    try {
+      const response = await apiFetch(API_BASE_URL + '/encounters/' + id)
+      if (!response.ok) throw new Error(await getApiErrorMessage(response))
+      const fresh: Encounter = await response.json()
+      if (request !== reviewRequest.current) return
+      setEncounters(rows => rows.map(row => row.id === id ? fresh : row))
+      setReviewReady(id)
+    } catch (error) {
+      if (request === reviewRequest.current) {
+        setFinalizeError({ encounterId: id, message: error instanceof Error ? error.message : 'Could not load this note.' })
+      }
+    }
+  }
 
   const loadEncounters = useCallback(async () => {
     setIsLoading(true)
@@ -203,10 +224,11 @@ function EncounterList({
     setFinalizingId(encounter.id)
     try {
       const response = await apiFetch(
-        API_BASE_URL + '/encounters/' + encounter.id + '/finalize',
+        API_BASE_URL + '/encounters/' + encounter.id + '/finalize?revision=' + encounter.revision,
         { method: 'POST' }
       )
       if (!response.ok) {
+        setReviewReady(null)
         setFinalizeError({ encounterId: encounter.id, message: await getApiErrorMessage(response) })
         return
       }
@@ -351,7 +373,9 @@ function EncounterList({
                   }
                 />
                 {encounter.finalized_at === null && (
-                  <details className="encounter-finalize-review">
+                  <details className="encounter-finalize-review" name={headingId + '-finalize'} onToggle={event => {
+                    if (event.currentTarget.open) void review(encounter.id)
+                  }}>
                     <summary>Review and finalize</summary>
                     <div className="encounter-finalize-content">
                       <p>
@@ -359,6 +383,8 @@ function EncounterList({
                         instructions below will appear in the patient portal preview.
                         Check for information that should stay in the staff chart.
                       </p>
+                      {noteSections.filter(field => field.key !== 'patient_instructions' && encounter[field.key]).map(field =>
+                        <p key={field.key}><strong>{field.heading}</strong> {encounter[field.key]}</p>)}
                       <h3>Patient instructions to release</h3>
                       {encounter.patient_instructions ? (
                         <p className="encounter-release-text">{encounter.patient_instructions}</p>
@@ -370,7 +396,7 @@ function EncounterList({
                           <input
                             type="checkbox"
                             checked={reviewedInstructionsId === encounter.id}
-                            disabled={finalizingId !== null}
+                            disabled={reviewReady !== encounter.id || finalizingId !== null}
                             onChange={(event) => setReviewedInstructionsId(
                               event.target.checked ? encounter.id : null
                             )}
@@ -385,14 +411,14 @@ function EncounterList({
                         <p>Complete the assessment and plan before finalizing this note.</p>
                       )}
                       {finalizeError?.encounterId === encounter.id && (
-                        <p className="form-error" role="alert">{finalizeError.message}</p>
+                        <div role="alert">{finalizeError.message} <button type="button" onClick={() => void review(encounter.id)}>Reload for review</button></div>
                       )}
                       <div className="encounter-form-actions">
                         <button
                           className="save-patient-button"
                           type="button"
                           disabled={
-                            finalizingId !== null || !encounter.assessment || !encounter.plan ||
+                            reviewReady !== encounter.id || finalizingId !== null || !encounter.assessment || !encounter.plan ||
                             (Boolean(encounter.patient_instructions) &&
                               reviewedInstructionsId !== encounter.id)
                           }

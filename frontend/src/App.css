@@ -1764,3 +1764,5 @@
 .lab-resolution-review input { width: 20px; height: 20px; flex: 0 0 20px; margin-top: 2px; }
 .lab-resolution-notice { margin: 12px 0; padding: 12px 14px; color: var(--deep-sea); background: var(--pale-aqua); border: 1px solid var(--border); border-radius: 8px; }
 @media (max-width: 600px) { .lab-resolution-form { padding: 12px; } .lab-resolution-actions button { flex: 1 1 auto; } }
+
+.note-edit-fields { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }

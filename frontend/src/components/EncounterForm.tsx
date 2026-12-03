@@ -1,6 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Encounter, EncounterInput, PatientAppointment } from '../types'
+
+import { fieldNames } from '../encounterFields'
+import EncounterConflict from './EncounterConflict'
 
 type EncounterFormProps = {
   patientId: number
@@ -19,6 +22,9 @@ function EncounterForm({
   onSaved,
   onCancel,
 }: EncounterFormProps) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const [baseline, setBaseline] = useState(encounter)
+  const [conflict, setConflict] = useState<{latest: Encounter; proposed: EncounterInput} | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [visitDate, setVisitDate] = useState(encounter?.visit_date ?? '')
@@ -106,6 +112,7 @@ function EncounterForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (conflict || isSaving) return
     setError(null)
 
     const appointmentId = selectedAppointmentId
@@ -145,7 +152,7 @@ function EncounterForm({
 
     setIsSaving(true)
     const url = encounter
-      ? API_BASE_URL + '/encounters/' + encounter.id
+      ? API_BASE_URL + '/encounters/' + encounter.id + '?revision=' + baseline?.revision
       : API_BASE_URL + '/patients/' + patientId + '/encounters'
 
     try {
@@ -156,6 +163,16 @@ function EncounterForm({
       })
 
       if (!response.ok) {
+        if (encounter && baseline && response.status === 409) {
+          const read = await apiFetch(API_BASE_URL + '/encounters/' + encounter.id)
+          if (read.ok) {
+            const latest: Encounter = await read.json()
+            if (latest.revision !== baseline.revision || latest.finalized_at) {
+              setConflict({latest, proposed: encounterData})
+              return
+            }
+          }
+        }
         setError(await getApiErrorMessage(response))
         return
       }
@@ -170,7 +187,8 @@ function EncounterForm({
   }
 
   return (
-    <form className="encounter-form" onSubmit={handleSubmit}>
+    <form ref={formRef} className="encounter-form" onSubmit={handleSubmit}>
+      <fieldset className="note-edit-fields" disabled={Boolean(conflict) || isSaving}>
       {!encounter && (
         <>
           <label className="form-field">
@@ -308,6 +326,18 @@ function EncounterForm({
       </p>
       </fieldset>
 
+      </fieldset>
+      {conflict && baseline && <EncounterConflict original={baseline} latest={conflict.latest} proposed={conflict.proposed}
+        onResolve={values => {
+          for (const field of fieldNames) {
+            const control = formRef.current?.elements.namedItem(field)
+            if (control instanceof HTMLTextAreaElement) control.value = values[field] ?? ''
+          }
+          setVisitDate(values.visit_date)
+          setReasonForVisit(values.reason_for_visit)
+          setBaseline(conflict.latest)
+          setConflict(null)
+        }} />}
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <p className="encounter-help">Saving keeps the note editable. Review and finalization are separate steps.</p>
@@ -315,7 +345,7 @@ function EncounterForm({
         <button
           className="save-patient-button"
           type="submit"
-          disabled={isSaving || (selectedAppointmentId !== '' && isLoadingAppointments)}
+          disabled={Boolean(conflict) || isSaving || (selectedAppointmentId !== '' && isLoadingAppointments)}
         >
           {isSaving ? 'Saving...' : encounter ? 'Save Changes' : 'Save Visit Note'}
         </button>

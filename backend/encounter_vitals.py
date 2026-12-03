@@ -60,6 +60,7 @@ def link_encounter_vital(
         f"{field}_at_link": getattr(vital, field) for field in SNAPSHOT_FIELDS
     }
     link = EncounterVital(encounter_id=encounter_id, vital_id=vital.id, **snapshot)
+    encounter.revision += 1
     session.add(link)
     session.flush()
     return link
@@ -80,4 +81,5 @@ def unlink_encounter_vital(session: Session, encounter_id: int, vital_id: int) -
     )
     if link is None:
         raise HTTPException(status_code=404, detail="Vitals link not found")
+    encounter.revision += 1
     session.delete(link)

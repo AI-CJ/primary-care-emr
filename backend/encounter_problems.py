@@ -51,6 +51,7 @@ def link_encounter_problem(
         icd10_code_at_link=problem.icd10_code,
         icd10_release_at_link=problem.icd10_release,
     )
+    encounter.revision += 1
     session.add(link)
     session.flush()
     return link
@@ -73,4 +74,5 @@ def unlink_encounter_problem(
     )
     if link is None:
         raise HTTPException(status_code=404, detail="Problem link not found")
+    encounter.revision += 1
     session.delete(link)
