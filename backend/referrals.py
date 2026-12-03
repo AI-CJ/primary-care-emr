@@ -46,7 +46,7 @@ def list_patient_referrals(
 
 
 def list_portal_preview_referrals(
-    session: Session, patient_id: int
+    session: Session, patient_id: int, *, offset: int = 0, limit: int = 3
 ) -> list[PortalReferralSummary]:
     """Show recent referral status without staff-only clinical details."""
     if session.get(Patient, patient_id) is None:
@@ -64,7 +64,8 @@ def list_portal_preview_referrals(
         .join(Encounter, Referral.encounter_id == Encounter.id)
         .where(Encounter.patient_id == patient_id, Encounter.finalized_at.is_not(None))
         .order_by(Referral.requested_at.desc(), Referral.id.desc())
-        .limit(3)
+        .offset(offset)
+        .limit(limit)
     )
     return [
         PortalReferralSummary(

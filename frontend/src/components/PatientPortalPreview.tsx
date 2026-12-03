@@ -33,6 +33,8 @@ type PortalOverview = {
 
 function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
   const [section, setSection] = useState<PortalSection>('health')
+  const [visitsOffset, setVisitsOffset] = useState(0)
+  const [referralsOffset, setReferralsOffset] = useState(0)
   const sectionHeading = useRef<HTMLHeadingElement>(null)
   const moveFocus = useRef(false)
 
@@ -143,11 +145,11 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
             </>}
             {section === 'visits' && <>
               <PortalAppointments key={patient.id} patientId={patient.id} />
-              <PortalVisits patientId={patient.id} />
+              <PortalVisits patientId={patient.id} offset={visitsOffset} onPage={setVisitsOffset} />
             </>}
             {section === 'results' && <>
               <PortalLabResults key={patient.id} patientId={patient.id} />
-              <PortalReferrals patientId={patient.id} />
+              <PortalReferrals patientId={patient.id} offset={referralsOffset} onPage={setReferralsOffset} />
               <ImagingHistory key={patient.id} patientId={patient.id} />
             </>}
             {section === 'immunizations' && <Immunizations key={patient.id} patientId={patient.id} />}

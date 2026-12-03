@@ -11,7 +11,9 @@ from backend.patient_lifecycle import lock_active_patient
 from backend.schemas import EncounterAddendumCreate, EncounterCreate, EncounterUpdate, PortalVisitSummary
 
 
-def list_portal_preview_visits(session: Session, patient_id: int) -> list[PortalVisitSummary]:
+def list_portal_preview_visits(
+    session: Session, patient_id: int, *, offset: int = 0, limit: int = 5
+) -> list[PortalVisitSummary]:
     """Return finalized visit headers without clinical note text."""
     if session.get(Patient, patient_id) is None:
         raise HTTPException(status_code=404, detail="Patient not found")
@@ -20,7 +22,8 @@ def list_portal_preview_visits(session: Session, patient_id: int) -> list[Portal
         select(Encounter.id, Encounter.visit_date, Encounter.reason_for_visit, Encounter.patient_instructions)
         .where(Encounter.patient_id == patient_id, Encounter.finalized_at.is_not(None))
         .order_by(Encounter.visit_date.desc(), Encounter.id.desc())
-        .limit(5)
+        .offset(offset)
+        .limit(limit)
     )
     return [
         PortalVisitSummary(

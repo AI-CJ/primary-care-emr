@@ -1515,15 +1515,23 @@ def read_patient_encounters(patient_id: int):
     "/patients/{patient_id}/portal-preview/visits",
     response_model=list[PortalVisitSummary],
 )
-def read_portal_preview_visits(patient_id: int):
+def read_portal_preview_visits(
+    patient_id: int,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=5, ge=1, le=100),
+):
     with Session(engine) as session:
-        return list_portal_preview_visits(session, patient_id)
+        return list_portal_preview_visits(session, patient_id, offset=offset, limit=limit)
 
 
 @app.get("/portal/visits", response_model=list[PortalVisitSummary])
-def read_portal_visits(account: UserAccount = Depends(_current_patient_account)):
+def read_portal_visits(
+    account: UserAccount = Depends(_current_patient_account),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=5, ge=1, le=100),
+):
     with Session(engine) as session:
-        return list_portal_preview_visits(session, account.patient_id)
+        return list_portal_preview_visits(session, account.patient_id, offset=offset, limit=limit)
 
 
 @app.post(
@@ -1931,15 +1939,23 @@ def read_pending_referrals():
     "/patients/{patient_id}/portal-preview/referrals",
     response_model=list[PortalReferralSummary],
 )
-def read_portal_preview_referrals(patient_id: int):
+def read_portal_preview_referrals(
+    patient_id: int,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=3, ge=1, le=100),
+):
     with Session(engine) as session:
-        return list_portal_preview_referrals(session, patient_id)
+        return list_portal_preview_referrals(session, patient_id, offset=offset, limit=limit)
 
 
 @app.get("/portal/referrals", response_model=list[PortalReferralSummary])
-def read_portal_referrals(account: UserAccount = Depends(_current_patient_account)):
+def read_portal_referrals(
+    account: UserAccount = Depends(_current_patient_account),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=3, ge=1, le=100),
+):
     with Session(engine) as session:
-        return list_portal_preview_referrals(session, account.patient_id)
+        return list_portal_preview_referrals(session, account.patient_id, offset=offset, limit=limit)
 
 
 @app.get(

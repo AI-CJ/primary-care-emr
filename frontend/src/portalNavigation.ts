@@ -3,7 +3,7 @@ import type { SectionOption } from './components/SectionNavigation'
 export type PortalSection = 'home' | 'messages' | 'billing' | 'documents' | 'health' | 'immunizations' | 'visits' | 'results' | 'care' | 'preferences'
 
 export type MessageLocation = { thread: number | null; composing: boolean }
-export type PortalLocation = { section: PortalSection; messages: MessageLocation }
+export type PortalLocation = { section: PortalSection; messages: MessageLocation; visitsOffset?: number; referralsOffset?: number }
 export const portalHome: PortalLocation = { section: 'home', messages: { thread: null, composing: false } }
 
 export const portalSections: SectionOption<PortalSection>[] = [

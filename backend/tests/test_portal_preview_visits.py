@@ -74,6 +74,12 @@ class PortalPreviewVisitsTests(unittest.TestCase):
             [f"Fictional visit {day}" for day in (7, 6, 5, 4, 3)],
         )
 
+    def test_older_page_only_includes_finalized_records_in_this_chart(self):
+        with Session(self.engine) as session:
+            older = list_portal_preview_visits(session, self.patient_id, offset=5)
+            self.assertEqual([row.reason_for_visit for row in older], ["Fictional visit 2", "Fictional visit 1"])
+            self.assertEqual(list_portal_preview_visits(session, self.patient_id, offset=10), [])
+
     def test_response_does_not_include_clinical_note_fields(self):
         with Session(self.engine) as session:
             visits = list_portal_preview_visits(session, self.patient_id)

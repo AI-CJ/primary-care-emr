@@ -95,6 +95,21 @@ class PatientPortalVisitTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
+    def test_older_pages_match_staff_preview_and_keep_patient_scope(self):
+        with patch("backend.main.engine", self.engine), TestClient(app) as client:
+            patient = self.login(client, "avery.portal")
+            staff = self.login(client, "clinic.staff", "Fictional staff password!")
+            page = client.get("/portal/visits?offset=5&limit=4", headers=patient)
+            preview = client.get(
+                f"/patients/{self.patient_id}/portal-preview/visits?offset=5&limit=4",
+                headers=staff,
+            )
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(preview.json(), page.json())
+            self.assertEqual([row["reason_for_visit"] for row in page.json()], ["Fictional visit 2", "Fictional visit 1"])
+            for query in ("offset=-1", "limit=101"):
+                self.assertEqual(client.get(f"/portal/visits?{query}", headers=patient).status_code, 422)
+
     def test_only_own_recent_finalized_visits_and_safe_fields(self):
         with patch("backend.main.engine", self.engine), TestClient(app) as client:
             avery = self.login(client, "avery.portal")

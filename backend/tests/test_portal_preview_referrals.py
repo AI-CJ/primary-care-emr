@@ -114,6 +114,12 @@ class PortalPreviewReferralTests(unittest.TestCase):
         self.assertEqual(summaries[1].visit_date, date(2026, 11, 5))
         self.assertEqual(summaries[2].seen_on, date(2026, 11, 6))
 
+    def test_older_page_only_includes_finalized_records_in_this_chart(self):
+        with Session(self.engine) as session:
+            older = list_portal_preview_referrals(session, self.patient_id, offset=3)
+            self.assertEqual([row.specialty for row in older], ["Fictional dermatology"])
+            self.assertEqual(list_portal_preview_referrals(session, self.patient_id, offset=10), [])
+
     def test_response_excludes_staff_only_text(self):
         with Session(self.engine) as session:
             summaries = list_portal_preview_referrals(session, self.patient_id)

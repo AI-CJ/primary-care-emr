@@ -52,7 +52,7 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
   function navigate(next: PortalSection) {
     if (next === section) return
     if (section === 'messages' && !mayLeaveMessage()) return
-    history.navigate({ section: next, messages: section === 'messages' ? portalHome.messages : messages })
+    history.navigate({ ...history.route, section: next, messages: section === 'messages' ? portalHome.messages : messages })
     setVisited((current) => current.includes(next) ? current : [...current, next])
   }
 
@@ -89,16 +89,18 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
         {visited.includes('visits') && <div className="portal-grid portal-visits-grid" hidden={section !== 'visits'}>
           {section === 'visits' && <PortalAppointments />}
           <PortalAppointmentChangeRequests />
-          {section === 'visits' && <PortalVisits />}
+          {section === 'visits' && <PortalVisits offset={history.route.visitsOffset ?? 0}
+            onPage={offset => history.navigate({ ...history.route, visitsOffset: offset })} />}
         </div>}
         {section === 'results' && <div className="portal-grid portal-results-grid">
           <PortalLabResults />
-          <PortalReferrals />
+          <PortalReferrals offset={history.route.referralsOffset ?? 0}
+            onPage={offset => history.navigate({ ...history.route, referralsOffset: offset })} />
           <ImagingHistory />
         </div>}
         {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /><PracticeContacts /></div>}
         {visited.includes('messages') && <div hidden={section !== 'messages'}><MessageCenter active={section === 'messages'} location={messages}
-          onNavigate={(next, replace) => history.navigate({ section: 'messages', messages: next }, replace)}/></div>}
+          onNavigate={(next, replace) => history.navigate({ ...history.route, section: 'messages', messages: next }, replace)}/></div>}
         {visited.includes('documents') && <div hidden={section !== 'documents'}>
           <Documents active={section === 'documents'} />
         </div>}
