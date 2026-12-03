@@ -120,6 +120,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     useState('')
 
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
+  const [selectedTask, setSelectedTask] = useState<number | null>(null)
   const [selectedSubmission, setSelectedSubmission] = useState<number | null>(null)
   const [unansweredOnly, setUnansweredOnly] = useState(false)
   const [billingLocation, setBillingLocation] = useState<BillingDeskLocation>({ view: 'accounts' })
@@ -299,7 +300,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   async function openPatient(
     patientId: number,
     appointmentId: number | null = null,
-    target?: { kind: 'start' } | { kind: 'open' | 'submission'; id: number },
+    target?: { kind: 'start' } | { kind: 'open' | 'submission' | 'task'; id: number },
   ) {
     if (!confirmNavigation()) return
     const request = ++openRequest.current
@@ -322,10 +323,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       if (request !== openRequest.current) return
 
       setSelectedPatient(patient)
+      setSelectedTask(target?.kind === 'task' ? target.id : null)
       setSelectedSubmission(target?.kind === 'submission' ? target.id : null)
       if (!target && appointmentId === null) requestFocus()
       setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
-      setChartSection(target?.kind === 'submission' ? 'documents' : target ? 'notes'
+      setChartSection(target?.kind === 'task' ? 'care' : target?.kind === 'submission' ? 'documents' : target ? 'notes'
         : appointmentId !== null ? 'appointments'
         : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
@@ -530,7 +532,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             {chartSection === 'immunizations' && <Immunizations key={selectedPatient.id} patientId={selectedPatient.id} staff archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'care' && <>
               <CareGoals key={selectedPatient.id} patientId={selectedPatient.id} />
-              <FollowUpTasks key={selectedPatient.id} patientId={selectedPatient.id} />
+              <FollowUpTasks selectedTask={selectedTask} key={selectedPatient.id} patientId={selectedPatient.id} />
             </>}
             {chartSection === 'orders' && <>
               <PatientLabHistory key={selectedPatient.id} patientId={selectedPatient.id} archived={Boolean(selectedPatient.archived_at)} />
@@ -592,9 +594,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     return (
       <OpenFollowUpTasksWorklist
         onBack={() => navigate('patients')}
-        onOpenPatient={(patientId) => {
-          void openPatient(patientId)
-        }}
+        onOpenPatient={(patientId, id) => void openPatient(patientId, null, { kind: 'task', id })}
         patientError={error}
       />
     )

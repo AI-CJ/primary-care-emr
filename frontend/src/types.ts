@@ -417,6 +417,8 @@ export type PortalCareGoalSummary = Pick<
 >
 
 export type FollowUpTask = {
+  team: 'clinical' | 'front_desk' | null
+  priority: 'routine' | 'urgent'
   id: number
   patient_id: number
   care_goal_id: number | null

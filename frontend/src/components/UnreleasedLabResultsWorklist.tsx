@@ -233,7 +233,7 @@ function UnreleasedLabResultsWorklist({
             {rows.length === 0 ? (
               <p className="empty-message">{results.length === 0 ? 'No lab results are awaiting release.' : 'No results match these filters.'}</p>
             ) : (
-              <ol className="pending-lab-list" start={controls.start + 1}>
+              <ol className="pending-lab-list lab-review-list" start={controls.start + 1}>
                 {rows.map((result) => (
                   <li className="pending-lab-row" key={result.order_id}>
                     <div className="pending-lab-patient">

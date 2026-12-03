@@ -44,7 +44,7 @@ from backend.audit_review import (
     list_audit_events, summarize_audit_activity,
 )
 from backend.session_auth import create_session, get_session_account, revoke_session
-from backend.models import UserAccount
+from backend.models import FollowUpTask, UserAccount
 from backend.schemas import AuthAccountRead, AuthLoginRequest, AuthLoginResponse, DiagnosisCodeSearch, IndicationSelection
 from backend.patient_timeline import list_patient_timeline
 from backend.chart_history import (BackgroundRead, ImagingRead, RecordHistoryRead, SharedImagingRead,
@@ -69,7 +69,7 @@ from backend.follow_up_tasks import (
     complete_follow_up_task,
     create_follow_up_task,
     list_open_follow_up_tasks,
-    list_follow_up_tasks,
+    assignment_history, change_assignment, list_follow_up_tasks,
     list_follow_up_due_date_changes,
     reschedule_follow_up_task,
 )
@@ -151,7 +151,7 @@ from backend.schemas import (
     FollowUpTaskCreate,
     OpenFollowUpTaskRead,
     FollowUpTaskRead,
-    FollowUpTaskReschedule,
+    FollowUpAssignment, FollowUpTaskReschedule,
     FollowUpDueDateChangeRead,
     EncounterAllergyLinkCreate,
     EncounterAllergyRead,
@@ -766,6 +766,30 @@ def add_patient_follow_up_task(patient_id: int, task_data: FollowUpTaskCreate):
         session.commit()
         session.refresh(task)
         return task
+
+
+@app.get("/follow-up-tasks/{task_id}", response_model=FollowUpTaskRead)
+def read_follow_up_task(task_id: int):
+    with Session(engine) as session:
+        task = session.get(FollowUpTask, task_id)
+        if task is None:
+            raise HTTPException(404, "Follow-up task not found")
+        return task
+
+
+@app.put("/follow-up-tasks/{task_id}/assignment", response_model=FollowUpTaskRead)
+def assign_follow_up_task(task_id: int, change: FollowUpAssignment, account: UserAccount = Depends(_current_account)):
+    with Session(engine) as session:
+        task = change_assignment(session, task_id, change, account.id)
+        session.commit()
+        session.refresh(task)
+        return task
+
+
+@app.get("/follow-up-tasks/{task_id}/assignment-history")
+def read_follow_up_assignment_history(task_id: int):
+    with Session(engine) as session:
+        return assignment_history(session, task_id)
 
 
 @app.post(

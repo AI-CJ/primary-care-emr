@@ -1,15 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { CareGoal, FollowUpTask } from '../types'
+import TaskAssignment, { PrioritySelect, TeamSelect } from './TaskAssignment'
 import FollowUpDueDateHistory from './FollowUpDueDateHistory'
 import './FollowUpTasks.css'
 
 type FollowUpTasksProps = {
   patientId: number
+  selectedTask?: number | null
 }
 
-function FollowUpTasks({ patientId }: FollowUpTasksProps) {
+function FollowUpTasks({ patientId, selectedTask }: FollowUpTasksProps) {
   const [tasks, setTasks] = useState<FollowUpTask[]>([])
+  const selectedRow = useRef<HTMLLIElement>(null)
+  const focusedTask = useRef<number | null>(null)
+  useEffect(() => {
+    if (selectedTask && selectedRow.current && selectedTask !== focusedTask.current) {
+      focusedTask.current = selectedTask
+      selectedRow.current.focus()
+    }
+  }, [selectedTask, tasks])
   const [goals, setGoals] = useState<CareGoal[] | null>(null)
   const [goalsError, setGoalsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -99,6 +109,7 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
 
   async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const formData = new FormData(event.currentTarget)
     const taskTitle = title.trim()
     if (!taskTitle) {
       setActionError('Enter a task title before saving.')
@@ -117,6 +128,8 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
             title: taskTitle,
             details: details.trim() || null,
             due_date: dueDate || null,
+            team: formData.get('team') || null,
+            priority: formData.get('priority'),
             care_goal_id: selectedGoalId ? Number(selectedGoalId) : null,
           }),
         }
@@ -305,6 +318,7 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
               onChange={(event) => setDetails(event.target.value)}
             />
           </label>
+          <TeamSelect value={null}/><PrioritySelect value="routine"/>
           <label className="form-field">
             <span>Due date (optional)</span>
             <input
@@ -376,7 +390,8 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
       {!isLoading && !loadError && orderedTasks.length > 0 && (
         <ul className="follow-up-task-list">
           {orderedTasks.map((task) => (
-            <li className="follow-up-task-row" key={task.id}>
+            <li className="follow-up-task-row" key={task.id} data-task-id={task.id}
+              ref={selectedTask === task.id ? selectedRow : undefined} tabIndex={-1}>
               <div className="follow-up-task-header">
                 <strong>{task.title}</strong>
                 <span className="follow-up-task-status">
@@ -417,6 +432,8 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
               {task.cancellation_reason && (
                 <p className="follow-up-task-details">Cancellation reason: {task.cancellation_reason}</p>
               )}
+              <p>{task.team === 'clinical' ? 'Clinical team' : task.team === 'front_desk' ? 'Front desk' : 'Unassigned'} · {task.priority === 'urgent' ? 'Urgent' : 'Routine'}</p>
+              <TaskAssignment task={task} onSaved={() => setReloadCount(count => count + 1)}/>
               <FollowUpDueDateHistory taskId={task.id} taskTitle={task.title} refreshKey={reloadCount} />
               {task.status === 'open' && completingId !== task.id && cancellingId !== task.id && reschedulingId !== task.id && (
                 <button

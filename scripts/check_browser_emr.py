@@ -160,7 +160,7 @@ def run(url=URL, *, phone=None):
         expect(page.locator(".dashboard-metrics dd").first).to_have_text(re.compile(r"^[0-9]+$"), timeout=TIMEOUT)
         if os.environ.get("EMR_SCREENSHOT_DIR"):
             expect(page.locator(".dashboard-queue strong")).to_have_text(
-                [re.compile(r"^[0-9]+$")] * 6, timeout=TIMEOUT)
+                [re.compile(r"^[0-9]+$")] * 8, timeout=TIMEOUT)
         capture_reference(page, "02-staff-dashboard")
         exercise_worklist_usability(page)
         # Each dashboard tile opens its real worklist.
@@ -415,6 +415,7 @@ def run(url=URL, *, phone=None):
         expect(order).to_contain_text("Resulted")
         staff_section(page, "Dashboard")
         page.locator(".dashboard-queue").filter(has_text="Lab results to review").click()
+        page.get_by_role("searchbox", name="Search lab results").fill("Example screening panel")
         expect(page.get_by_text("Example screening panel", exact=True)).to_be_visible()
         sign_out(page)
         patient_mode(page)

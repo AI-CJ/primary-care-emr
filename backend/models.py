@@ -474,6 +474,8 @@ class FollowUpTask(Base):
     care_goal_id: Mapped[int | None] = mapped_column(
         ForeignKey("care_goals.id", ondelete="RESTRICT"), index=True, nullable=True
     )
+    team: Mapped[str | None] = mapped_column(String(20))
+    priority: Mapped[str] = mapped_column(String(20), default="routine", server_default="routine")
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     details: Mapped[str | None] = mapped_column(Text(), nullable=True)
     due_date: Mapped[date | None] = mapped_column(nullable=True)
@@ -489,6 +491,19 @@ class FollowUpTask(Base):
         DateTime(timezone=True), nullable=True
     )
     cancellation_reason: Mapped[str | None] = mapped_column(Text(), nullable=True)
+
+
+class FollowUpAssignmentChange(Base):
+    __tablename__ = "follow_up_assignment_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("follow_up_tasks.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    previous_team: Mapped[str | None] = mapped_column(String(20))
+    team: Mapped[str | None] = mapped_column(String(20))
+    previous_priority: Mapped[str] = mapped_column(String(20))
+    priority: Mapped[str] = mapped_column(String(20))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class FollowUpDueDateChange(Base):

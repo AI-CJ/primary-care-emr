@@ -70,6 +70,31 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(self.client.get("/worklists/pending-lab-orders", headers=staff).status_code, 404)
             self.assertNotIn("labs", self.client.get("/worklists/counts", headers=staff).json())
 
+    def test_assignment_changes_preserve_goal_priority_and_history(self):
+        tasks = "/worklists/open-follow-up-tasks"
+        original = self.client.get(tasks, headers=self.staff).json()[0]
+        path = f"/follow-up-tasks/{original['id']}"
+        self.assertIsNone(original["team"])
+        self.assertEqual(original["priority"], "routine")
+        change = dict(team="clinical", priority="urgent", previous_team=None, previous_priority="routine")
+        patient = self.login("jordan.lee")
+        self.assertEqual(self.client.put(path + "/assignment", headers=patient, json=change).status_code, 403)
+        self.assertEqual(self.client.get(path + "/assignment-history", headers=patient).status_code, 403)
+        for _ in range(2):
+            result = self.client.put(path + "/assignment", headers=self.staff, json=change)
+            self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["care_goal_id"], original["care_goal_id"])
+        stale = {**change, "team": "front_desk"}
+        self.assertEqual(self.client.put(path + "/assignment", headers=self.staff, json=stale).status_code, 409)
+        admin = self.login("admin")
+        changed = self.client.put(path + "/assignment", headers=admin, json={
+            **stale, "previous_team": "clinical", "previous_priority": "urgent"})
+        self.assertEqual(changed.status_code, 200, changed.text)
+        history = self.client.get(path + "/assignment-history", headers=self.staff).json()
+        self.assertEqual([(h["team"], h["actor"]) for h in history], [("front_desk", "admin"), ("clinical", "clinician")])
+        current = self.client.get(path, headers=self.staff).json()
+        self.assertEqual((current["team"], current["priority"]), ("front_desk", "urgent"))
+
     def test_summary_requires_staff_and_cannot_be_cached(self):
         for headers, status in (({}, 401), (self.login("jordan.lee"), 403),
                                 (self.staff, 200), (self.login("admin"), 200)):

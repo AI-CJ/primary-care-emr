@@ -967,9 +967,24 @@ class CareGoalProgressRead(CareGoalProgressCreate):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
 
+FollowUpTeam = Literal["clinical", "front_desk"]
+FollowUpPriority = Literal["routine", "urgent"]
+
+
+class FollowUpAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    team: FollowUpTeam | None
+    priority: FollowUpPriority
+    previous_team: FollowUpTeam | None
+    previous_priority: FollowUpPriority
+
+
 class FollowUpTaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    team: FollowUpTeam | None = None
+    priority: FollowUpPriority = "routine"
     title: str = Field(min_length=1, max_length=200)
     details: str | None = Field(default=None, max_length=2000)
     due_date: date | None = None
