@@ -618,13 +618,13 @@ def read_front_desk_counts(account: UserAccount = Depends(_current_account)):
     if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
-        return read_work_queue_counts(session, front_desk=True)
+        return read_work_queue_counts(session, role=account.workspace_role, front_desk=True)
 
 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
-def read_dashboard_work_queue_counts():
+def read_dashboard_work_queue_counts(account: UserAccount = Depends(_current_account)):
     with Session(engine) as session:
-        return read_work_queue_counts(session)
+        return read_work_queue_counts(session, role=account.workspace_role)
 
 
 @app.get(

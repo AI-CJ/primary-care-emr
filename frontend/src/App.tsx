@@ -120,6 +120,8 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     useState('')
 
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
+  const [selectedSubmission, setSelectedSubmission] = useState<number | null>(null)
+  const [unansweredOnly, setUnansweredOnly] = useState(false)
   const [billingLocation, setBillingLocation] = useState<BillingDeskLocation>({ view: 'accounts' })
   const [chartSection, setChartSection] = useState<ChartSection>('summary')
   const [allergyRevision, setAllergyRevision] = useState(0)
@@ -207,11 +209,12 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     return () => { if (signOutGuard.current === confirmNavigation) signOutGuard.current = null }
   }, [confirmNavigation, signOutGuard])
 
-  function navigate(next: StaffDestination) {
+  function navigate(next: StaffDestination, awaiting = false) {
     if (!confirmNavigation()) return
     openRequest.current += 1
     searchRequest.current += 1
     if (destination === 'billing' && next !== 'billing') setBillingLocation({ view: 'accounts' })
+    setUnansweredOnly(awaiting)
     setDestination(next)
     setSelectedPatient(null)
     setIsAddingPatient(false)
@@ -296,8 +299,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   async function openPatient(
     patientId: number,
     appointmentId: number | null = null,
-    noteAction?: 'start' | 'open',
-    noteId?: number,
+    target?: { kind: 'start' } | { kind: 'open' | 'submission'; id: number },
   ) {
     if (!confirmNavigation()) return
     const request = ++openRequest.current
@@ -320,9 +322,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       if (request !== openRequest.current) return
 
       setSelectedPatient(patient)
-      if (!noteAction && appointmentId === null) requestFocus()
+      setSelectedSubmission(target?.kind === 'submission' ? target.id : null)
+      if (!target && appointmentId === null) requestFocus()
       setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
-      setChartSection(noteAction ? 'notes'
+      setChartSection(target?.kind === 'submission' ? 'documents' : target ? 'notes'
         : appointmentId !== null ? 'appointments'
         : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
@@ -332,12 +335,12 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       setShowPortalPreview(false)
       setAppointmentToReview(appointmentId)
       setNoteToReview(
-        noteAction === 'open' && noteId !== undefined
-          ? { id: noteId, request: 1 }
+        target?.kind === 'open'
+          ? { id: target.id, request: 1 }
           : null
       )
       setNoteToStart(
-        noteAction === 'start' && appointmentId !== null
+        target?.kind === 'start' && appointmentId !== null
           ? { appointmentId, request: 1 }
           : null
       )
@@ -515,7 +518,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
                 }} />
             </>}
             {isAdmin && chartSection === 'billing' && <Billing patientId={selectedPatient.id} archived={Boolean(selectedPatient.archived_at)} />}
-            {chartSection === 'documents' && <Documents patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
+            {chartSection === 'documents' && <Documents selectedSubmission={selectedSubmission} patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
               <OutsideRecords patientId={selectedPatient.id} />
@@ -567,11 +570,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
 
-  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} chartError={error}
+  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={next => navigate(next, next === 'messages')} chartError={error}
     onOpenVisit={(patientId, appointmentId) => void openPatient(patientId, appointmentId)} />
 
-  if (destination === 'records') return <RecordQueue onOpen={id => void openPatient(id)} chartError={error}/>
-  if (destination === 'messages') return <MessageCenter staff admin={isAdmin}/>
+  if (destination === 'records') return <RecordQueue onOpen={(patient, id) => void openPatient(patient, null, { kind: 'submission', id })} chartError={error}/>
+  if (destination === 'messages') return <MessageCenter key={String(unansweredOnly)} staff admin={isAdmin} initiallyAwaiting={unansweredOnly}/>
 
   if (destination === 'requests') {
     return (
@@ -646,10 +649,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           void openPatient(patientId, appointmentId)
         }}
         onStartVisitNote={(patientId, appointmentId) => {
-          void openPatient(patientId, appointmentId, 'start')
+          void openPatient(patientId, appointmentId, { kind: 'start' })
         }}
         onOpenVisitNote={(patientId, appointmentId, noteId) => {
-          void openPatient(patientId, appointmentId, 'open', noteId)
+          void openPatient(patientId, appointmentId, { kind: 'open', id: noteId })
         }}
         patientError={error}
       />
@@ -666,10 +669,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           void openPatient(patientId, appointmentId)
         }}
         onStartVisitNote={(patientId, appointmentId) => {
-          void openPatient(patientId, appointmentId, 'start')
+          void openPatient(patientId, appointmentId, { kind: 'start' })
         }}
         onOpenVisitNote={(patientId, appointmentId, noteId) => {
-          void openPatient(patientId, appointmentId, 'open', noteId)
+          void openPatient(patientId, appointmentId, { kind: 'open', id: noteId })
         }}
         patientError={error}
       />

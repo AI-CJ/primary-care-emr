@@ -26,11 +26,15 @@ class Reply(MessageBody):
     thread_id: int = Field(gt=0)
 
 
+def staff_mailbox(role):
+    recipients = {"admin": ("office", "billing"), "clinician": ("provider",)}
+    return PortalThread.recipient.in_(recipients.get(role, ()))
+
+
 def visible(account):
     if account.account_type == "patient":
         return PortalThread.patient_id == account.patient_id
-    recipients = {"admin": ("office", "billing"), "clinician": ("provider",)}
-    return PortalThread.recipient.in_(recipients.get(account.workspace_role, ()))
+    return staff_mailbox(account.workspace_role)
 
 
 def get_thread(session, account, identifier):
@@ -40,9 +44,21 @@ def get_thread(session, account, identifier):
     return thread
 
 
+def latest_messages(mailbox):
+    return (select(PortalMessage.thread_id, func.max(PortalMessage.id).label("last_id"))
+            .join(PortalThread).where(mailbox).group_by(PortalMessage.thread_id).subquery())
+
+
+def unanswered_count(role):
+    latest = latest_messages(staff_mailbox(role))
+    return (select(func.count()).select_from(latest)
+            .join(PortalMessage, PortalMessage.id == latest.c.last_id)
+            .join(UserAccount, UserAccount.id == PortalMessage.sender_id)
+            .where(UserAccount.account_type == "patient"))
+
+
 def inbox(session, account):
-    latest = (select(PortalMessage.thread_id, func.max(PortalMessage.id).label("last_id"))
-              .join(PortalThread).where(visible(account)).group_by(PortalMessage.thread_id).subquery())
+    latest = latest_messages(visible(account))
     query = (select(PortalThread, Patient.first_name, Patient.last_name, Patient.date_of_birth, PortalMessage.sent_at, UserAccount.account_type)
              .join(latest, latest.c.thread_id == PortalThread.id).join(PortalMessage, PortalMessage.id == latest.c.last_id)
              .join(UserAccount, UserAccount.id == PortalMessage.sender_id).join(Patient, Patient.id == PortalThread.patient_id)

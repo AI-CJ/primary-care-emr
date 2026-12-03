@@ -62,13 +62,14 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
   </article>
 }
 
-export default function MessageCenter({staff = false, admin = false, active = true}: {staff?: boolean; admin?: boolean; active?: boolean}) {
+export default function MessageCenter({staff = false, admin = false, active = true, initiallyAwaiting = false}: {staff?: boolean; admin?: boolean; active?: boolean; initiallyAwaiting?: boolean}) {
   const base = staff ? '/staff/messages' : '/portal/messages'
   const [revision, setRevision] = useState(0)
   const {data, error} = useRead<Thread[]>(base, revision, active)
   const [selected, setSelected] = useState<number | null>(null)
   const [compose, setCompose] = useState(false)
   const [filter, setFilter] = useState('')
+  const [awaiting, setAwaiting] = useState(initiallyAwaiting)
   const [notice, setNotice] = useState('')
   const container = useRef<HTMLDivElement>(null)
   const focusAfterAction = useRef('')
@@ -82,7 +83,7 @@ export default function MessageCenter({staff = false, admin = false, active = tr
     }
   })
   const thread = data?.find(t => t.id === selected)
-  const rows = data?.filter(t => !filter || t.recipient === filter)
+  const rows = data?.filter(t => (!filter || t.recipient === filter) && (!awaiting || t.awaiting_staff))
   const refresh = () => setRevision(n => n + 1)
   function open(id: number | null, writing = false) {
     if (id === selected && writing === compose) return
@@ -101,10 +102,13 @@ export default function MessageCenter({staff = false, admin = false, active = tr
     {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';setCompose(false);setSelected(id);setNotice('Message sent.');refresh()}}/> :
       thread ? <><button className="comm-back" onClick={() => open(null)}>← Back to conversations</button>
         <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {focusAfterAction.current = '.comm-notice';setNotice('Reply sent.');refresh()}}/></> :
-      <>{admin && <label className="comm-filter">Mailbox<select value={filter} onChange={e => setFilter(e.target.value)}>
+      <>{staff && <label className="comm-filter">Reply status<select value={awaiting ? 'awaiting' : 'all'}
+        onChange={event => setAwaiting(event.target.value === 'awaiting')}>
+        <option value="all">All conversations</option><option value="awaiting">Awaiting staff reply</option>
+      </select></label>}{admin && <label className="comm-filter">Mailbox<select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">Office and billing</option><option value="office">Office staff</option><option value="billing">Billing</option></select></label>}
       {!data && !error && <p role="status">Loading conversations…</p>}
-      {rows?.length === 0 && <p>No conversations in this inbox yet.</p>}
+      {rows?.length === 0 && <p>{awaiting ? 'No conversations awaiting a reply.' : 'No conversations in this inbox yet.'}</p>}
       <ul className="comm-list">{rows?.map(t => <li key={t.id}><button data-thread-id={t.id} onClick={() => open(t.id)}>
         <span><strong>{t.subject}</strong><small>{staff && <>{t.patient} · <PatientDob value={t.date_of_birth} /> · </>}{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small></span>
         <span><b className="comm-status" data-waiting={t.awaiting_staff}>{t.awaiting_staff ? 'Awaiting staff reply' : 'Staff replied'}</b>

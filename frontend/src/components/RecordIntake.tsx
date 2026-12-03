@@ -95,7 +95,7 @@ export function RecordActions({id, patientId, review, onReviewed}: {id: number; 
 }
 
 type Submission = {id: number; patient_id: number; patient: string; date_of_birth: string; title: string; submitted_on: string; organization: string}
-export default function RecordQueue({onOpen, chartError}: {onOpen: (id: number) => void; chartError: string | null}) {
+export default function RecordQueue({onOpen, chartError}: {onOpen: (patientId: number, submissionId: number) => void; chartError: string | null}) {
   const [revision,setRevision] = useState(0)
   const {data,error} = useRead<Submission[]>('/staff/record-intake',revision)
   const [notice,setNotice] = useState('')
@@ -106,7 +106,7 @@ export default function RecordQueue({onOpen, chartError}: {onOpen: (id: number) 
       {!data && !error && <p>Loading submissions…</p>}{data && <p>{data.length} {data.length === 1 ? 'record' : 'records'} awaiting review</p>}
       {data?.slice(0,limit).map(r => <details key={r.id} className="intake-row"><summary><strong>{r.title}</strong>
         <small>{r.patient} · <PatientDob value={r.date_of_birth} id={'submission-dob-' + r.id} /> · Received {formatPortalDate(r.submitted_on)}</small></summary>
-        {r.organization && <p>From {r.organization}</p>}<button aria-describedby={'submission-dob-' + r.id} onClick={() => onOpen(r.patient_id)}>Open chart documents for {r.patient}</button>
+        {r.organization && <p>From {r.organization}</p>}<button aria-describedby={'submission-dob-' + r.id} onClick={() => onOpen(r.patient_id, r.id)}>Open chart documents for {r.patient}</button>
         <RecordActions patientId={r.patient_id} id={r.id} review onReviewed={() => {setNotice('Review saved for ' + r.title + '.');setRevision(n => n + 1)}}/></details>)}
       {data && data.length > limit && <button onClick={() => setLimit(n => n + 15)}>Show more submissions</button>}</div></section></main>
 }

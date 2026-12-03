@@ -111,10 +111,13 @@ def review(session, pid, identifier, data, actor):
     row.status, row.review_note, row.reviewed_by, row.reviewed_on = data.status, data.note, actor, date.today()
 
 
+def awaiting_review():
+    return (select(SubmittedRecord).join(Patient, Patient.id == SubmittedRecord.patient_id)
+            .where(SubmittedRecord.status == "received", Patient.archived_at.is_(None)))
+
+
 def queue(session):
-    rows = session.execute(select(SubmittedRecord, Patient.first_name, Patient.last_name, Patient.date_of_birth)
-            .join(Patient, Patient.id == SubmittedRecord.patient_id)
-            .where(SubmittedRecord.status == "received", Patient.archived_at.is_(None))
+    rows = session.execute(awaiting_review().add_columns(Patient.first_name, Patient.last_name, Patient.date_of_birth)
             .order_by(SubmittedRecord.submitted_on, SubmittedRecord.id))
     return [dict(id=row.id, patient_id=row.patient_id, patient=f"{first} {last}", date_of_birth=dob, title=row.title,
                  submitted_on=row.submitted_on, organization=row.organization) for row, first, last, dob in rows]

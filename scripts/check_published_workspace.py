@@ -501,7 +501,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(panel.get_by_role("button", name="Set routine", exact=True)).to_be_visible()
         staff_nav = page.get_by_role("navigation", name="Staff workspace")
         open_staff_destination(page, "Dashboard")
-        expect(page.locator(".dashboard-queue")).to_have_count(5)
+        expect(page.locator(".dashboard-queue")).to_have_count(7)
         expect(page.get_by_role("button", name=retired)).to_have_count(0)
         expect(staff_nav.get_by_role("button", name=re.compile("Pending labs|Urgent labs|Lab order tracking|Lab desk", re.I))).to_have_count(0)
         expect(page.locator(".workspace-mobile-nav option:is([value=labs], [value=desk])")).to_have_count(0)
@@ -604,7 +604,7 @@ def verify_workspace(url, revision, *, phone=None):
         statement.locator("summary").click()
         expect(statement).to_contain_text(year)
         expect(statement).to_contain_text("Closing balance")
-    expect(statement).to_contain_text("Jordan Lee · DOB 1984-03-12 · Chart #1")
+        expect(statement).to_contain_text("Maria Thompson · DOB 1957-08-24 · Chart #2")
         verify_credit_balance(page)
         assert not errors, f"Browser errors: {len(errors)}"
         assert not external, f"Unexpected external requests: {external}"

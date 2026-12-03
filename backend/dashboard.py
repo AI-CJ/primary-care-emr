@@ -5,13 +5,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.correspondence import unanswered_count
+from backend.record_intake import awaiting_review
 from backend.models import (
     AppointmentChangeRequest, CareGoal, Encounter, FollowUpTask,
-    LabOrder, LabResult, LabVisit, Patient, Referral,
+    LabOrder, LabResult, LabVisit, Patient, Referral, SubmittedRecord,
 )
 
 
 class WorkQueueCounts(BaseModel):
+    messages: int = Field(ge=0)
+    records: int = Field(ge=0)
     requests: int = Field(ge=0)
     results: int = Field(ge=0)
     followups: int = Field(ge=0)
@@ -30,7 +34,7 @@ class FrontDeskCounts(WorkQueueCounts):
     checkout_names: list[str]
 
 
-def read_work_queue_counts(session: Session, *, front_desk: bool = False) -> WorkQueueCounts:
+def read_work_queue_counts(session: Session, *, role: str = "clinician", front_desk: bool = False) -> WorkQueueCounts:
     """Use the worklists' status/archive rules in one aggregate SQL statement.
 
     Appointment requests are counted beyond the worklist's 100-row page. No
@@ -48,6 +52,8 @@ def read_work_queue_counts(session: Session, *, front_desk: bool = False) -> Wor
     ready_visits = select(LabVisit.id).join(Patient, Patient.id == LabVisit.patient_id).where(
         LabVisit.checked_out_at.is_(None), active_chart, collected, ~outstanding_draw)
     queries = {
+        "messages": unanswered_count(role),
+        "records": awaiting_review().with_only_columns(func.count(SubmittedRecord.id)),
         "checkout": ready_visits.with_only_columns(func.count(LabVisit.id)),
         "requests": select(func.count(AppointmentChangeRequest.id))
         .join(Patient, Patient.id == AppointmentChangeRequest.patient_id)

@@ -22,6 +22,15 @@ class CommunicationTests(TestCase):
             token = self.client.post("/auth/login", json={"username": name, "password": BROWSER_PASSWORD}).json()["access_token"]
             self.roles[name] = {"Authorization": "Bearer " + token}
 
+    def assert_queue_counts(self, user):
+        headers = self.roles[user]
+        path = "/admin/worklists/counts" if user == "admin" else "/worklists/counts"
+        counts = self.client.get(path, headers=headers).json()
+        threads = self.client.get("/staff/messages", headers=headers).json()
+        self.assertEqual(counts["messages"], sum(t["awaiting_staff"] for t in threads))
+        records = self.client.get("/staff/record-intake", headers=headers).json()
+        self.assertEqual(counts["records"], len(records))
+
     def post(self, path, name, payload, expected):
         res = self.client.post(path, headers=self.roles[name], json=payload)
         self.assertEqual(expected, res.status_code, res.text[:300])
@@ -38,6 +47,7 @@ class CommunicationTests(TestCase):
             self.assertEqual(self.client.get(path, headers=self.roles[other]).status_code, 404)
             self.assertEqual(self.client.get(path, headers=self.roles["jordan.lee"]).status_code, 403)
             for user in (correct, other):
+                self.assert_queue_counts(user)
                 inbox = self.client.get("/staff/messages", headers=self.roles[user]).json()
                 self.assertEqual(any(t["id"] == thread for t in inbox), user == correct)
             reply = dict(thread_id=thread, body="Fictional reply.", reference=str(uuid4()))
@@ -45,6 +55,7 @@ class CommunicationTests(TestCase):
             self.post("/portal/messages/reply", "maria.thompson", reply, 404)
             for _ in range(2):
                 self.post("/staff/messages/reply", correct, reply, 200)
+                self.assert_queue_counts(correct)
             path = f"/portal/messages/thread?thread_id={thread}"
             self.assertEqual(self.client.get(path, headers=self.roles["maria.thompson"]).status_code, 404)
             messages = self.client.get(path, headers=self.roles["jordan.lee"]).json()
@@ -77,6 +88,8 @@ class CommunicationTests(TestCase):
         docs = self.client.get("/portal/documents", headers=self.roles["jordan.lee"]).json()
         item = next(d for d in docs if d["kind"] == "Patient submissions" and d["id"] == record)
         self.assertEqual((item["status"], item["fields"]["Message from staff"]), ("Returned for clarification",review["note"]))
+        self.assert_queue_counts("clinician")
+        self.assert_queue_counts("admin")
         queue = self.client.get("/staff/record-intake", headers=self.roles["clinician"]).json()
         self.assertFalse(any(r["id"] == record for r in queue))
 
