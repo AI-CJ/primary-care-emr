@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend import medication_renewals
 from backend import lab_desk, chart_documents, correspondence, record_intake
-from backend.patient_search import match_patients
+from backend.patient_search import DirectoryPage, directory_page, match_patients
 from backend.database import engine
 from backend import billing, billing_reports, claim_work
 from backend.dashboard import FrontDeskCounts, WorkQueueCounts, read_work_queue_counts
@@ -522,6 +522,16 @@ def read_patients(search: Annotated[str | None, Query(max_length=256)] = None):
     with Session(engine) as session:
         patients = session.scalars(query).all()
         return list(patients)
+
+
+@app.get("/patients/directory", response_model=DirectoryPage)
+def read_patient_directory(
+    search: Annotated[str, Query(max_length=256)] = "",
+    page: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+):
+    with Session(engine) as session:
+        return directory_page(session, search, page, limit)
 
 
 @app.post(

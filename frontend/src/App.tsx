@@ -144,11 +144,11 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     useState(localDate)
 
   const [patients, setPatients] =
-    useState<Patient[]>([])
+    useState<Pick<Patient, 'id' | 'first_name' | 'last_name' | 'preferred_name' | 'date_of_birth' | 'archived_at'>[]>([])
   const [directoryPage, setDirectoryPage] = useState(0)
   const directoryPageSize = 25
   const pageStart = directoryPage * directoryPageSize
-  const visiblePatients = patients.slice(pageStart, pageStart + directoryPageSize)
+  const [directoryTotal, setDirectoryTotal] = useState(0)
 
   const [
     selectedPatient,
@@ -345,11 +345,8 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     const request = ++searchRequest.current
 
     try {
-      const response = await apiFetch(
-        `${API_BASE_URL}/patients?search=${encodeURIComponent(
-          query
-        )}`
-      )
+      const params = new URLSearchParams({ search: query, page: String(page), limit: String(directoryPageSize) })
+      const response = await apiFetch(API_BASE_URL + '/patients/directory?' + params)
 
       if (request !== searchRequest.current) return
       if (!response.ok) {
@@ -358,13 +355,13 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
         return
       }
 
-      const data: Patient[] =
-        await response.json()
+      const data: { items: typeof patients; total: number; page: number } = await response.json()
 
       if (request === searchRequest.current) {
         directoryQuery.current = query
-        setDirectoryPage(Math.min(page, Math.max(0, Math.ceil(data.length / directoryPageSize) - 1)))
-        setPatients(data)
+        setDirectoryPage(data.page)
+        setDirectoryTotal(data.total)
+        setPatients(data.items)
       }
     } catch (requestError) {
       if (request !== searchRequest.current) return
@@ -837,7 +834,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
           <span>Patient</span><span>Date of birth</span><span>Chart status</span><span></span>
         </div>}
         <ul className="patient-list" aria-label="Patient directory" hidden={isSearching || Boolean(error)}>
-          {visiblePatients.map((patient) => (
+          {patients.map((patient) => (
             <li key={patient.id}>
               <button
                 className="patient-result"
@@ -866,17 +863,17 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
         </ul>
         {!isSearching && !error && <div className="directory-pagination">
           <p className="directory-status" role="status">
-            {patients.length} {patients.length === 1 ? 'patient' : 'patients'} found
-            {patients.length > directoryPageSize && (
-              <> · Showing {pageStart + 1}–{Math.min(pageStart + directoryPageSize, patients.length)}</>
+            {directoryTotal} {directoryTotal === 1 ? 'patient' : 'patients'} found
+            {directoryTotal > directoryPageSize && (
+              <> · Showing {pageStart + 1}–{pageStart + patients.length}</>
             )}
           </p>
-          {patients.length > directoryPageSize && <nav aria-label="Patient directory pages">
+          {directoryTotal > directoryPageSize && <nav aria-label="Patient directory pages">
             <button type="button" className="secondary-action-button"
-              disabled={directoryPage === 0} onClick={() => setDirectoryPage(page => page - 1)}>Previous</button>
+              disabled={directoryPage === 0} onClick={() => void searchPatients(directoryQuery.current, directoryPage - 1)}>Previous</button>
             <button type="button" className="secondary-action-button"
-              disabled={pageStart + directoryPageSize >= patients.length}
-              onClick={() => setDirectoryPage(page => page + 1)}>Next</button>
+              disabled={pageStart + directoryPageSize >= directoryTotal}
+              onClick={() => void searchPatients(directoryQuery.current, directoryPage + 1)}>Next</button>
           </nav>}
         </div>}
       </section>
