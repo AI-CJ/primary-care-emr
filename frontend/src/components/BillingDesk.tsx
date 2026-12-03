@@ -67,8 +67,9 @@ function AgingTable({ rows, order, onSort, onOpen }: {
     <thead><tr>{sortFields.map(({ field, label, short }) => {
       const active = field === order.sort
       const direction = order.direction === 'asc' ? 'ascending' : 'descending'
-      return <th scope="col" key={field} aria-sort={active ? direction : undefined}
+      return <th scope="col" key={field} aria-label={'Sort by ' + label.toLowerCase()} aria-sort={active ? direction : undefined}
         className={ages.some(age => age === field) ? 'aging-bucket' : undefined}>
+        <span className="account-column-label">{short}</span>
         <button type="button" aria-label={'Sort by ' + label.toLowerCase()} onClick={() => onSort(field)}>
           {short} <span aria-hidden="true">{active ? (order.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
         </button>
@@ -117,10 +118,16 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
     setDraft(defaultFilters())
     onNavigate({ view: 'accounts' })
   }
+  const balances: Record<string, string> = { owed: 'Amount owed', credit: 'Account credit', settled: 'Zero balance', unposted: 'No posted activity' }
+  const applied = [balances[filter.show], filter.age !== 'all' && filter.age + ' days',
+    filter.charts !== 'all' && (filter.charts === 'active' ? 'Active charts' : 'Archived charts'),
+    filter.as_of !== localDate() && 'As of ' + formatPortalDate(filter.as_of)].filter(Boolean)
   return <section className="billing-panel" aria-label="Patient accounts worklist"><h2>Patient accounts</h2>
     <form data-view-filter className="account-filters" onSubmit={apply}>
       <label className="account-search">Patient name or chart number<input name="search" type="search" value={draft.search}
         maxLength={120} onChange={e => setDraft({ ...draft, search: e.target.value })}/></label>
+      <details className="secondary-account-filters"><summary>More filters ({applied.length} active)<span className="applied-account-filters">{applied.length ? applied.join(' · ') : 'All accounts'}</span></summary>
+        <div className="account-filter-fields">
       <label>Balance filter<select name="show" value={draft.show} onChange={e => setDraft({ ...draft, show: e.target.value })}>
         <option value="owed">Amount owed</option><option value="all">All accounts</option>
         <option value="credit">Account credit</option><option value="settled">Zero balance</option>
@@ -131,6 +138,8 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
         <option value="all">All charts</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
       <label>Aging date<input type="date" name="as_of" required value={draft.as_of} max={localDate()}
         onChange={e => setDraft({ ...draft, as_of: e.target.value })}/></label>
+        </div>
+      </details>
       <div className="account-filter-actions"><button type="submit">Find accounts</button>
         <button type="button" onClick={reset}>Reset view</button></div>
     </form>
@@ -192,17 +201,9 @@ export default function BillingDesk({ onOpen, chartError, location, onNavigate }
     '/admin/billing/reconciliation?' + new URLSearchParams({start: today, end: today}), revision,
   )
   const {data, error} = useBillingRead<Application[]>('/admin/billing/applications', revision)
-  return <main className="search-page"><section className="search-panel billing"><header className="billing-desk-masthead">
-    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1><time dateTime={today}>{formatPortalDate(today)}</time></div>
-    {totals && <dl className="billing-desk-totals"><div><dt>Patient receivables</dt><dd>{money(totals.receivable_cents)}</dd></div>
-      <div><dt>Account credits</dt><dd>{money(totals.credit_cents)}</dd></div></dl>}
-    {totalsError && <p role="alert">{totalsError}</p>}
+  return <main className="search-page"><section className="search-panel billing billing-workspace"><header className="billing-desk-masthead">
+    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1></div>
     <button onClick={() => setRevision(n => n + 1)}>Refresh</button></header>
-    {view === 'accounts' && <nav className="bill-priority" aria-label="Billing follow-up">
-      <button onClick={() => onNavigate({ view: 'claims', filter: 'denied' })}><b>{claims ? claims.filter(c => c.stage === 'denied').length : '—'}</b>Denials to resolve</button>
-      <button onClick={() => onNavigate({ view: 'installments' })}><b>{plans ? plans.filter(p => p.past_due_cents > 0).length : '—'}</b>Plans past due</button>
-      <a href="#assistance-review-title"><b>{data?.length ?? '—'}</b>Assistance reviews</a>
-    </nav>}
     <div className="bill-actions" role="group" aria-label="Billing views">
       <button aria-pressed={view === 'accounts'} onClick={() => { if (view !== 'accounts') onNavigate({ view: 'accounts' }) }}>Account worklist</button>
       <button aria-pressed={view === 'report'} onClick={() => onNavigate({ view: 'report' })}>Reconciliation</button>
@@ -220,5 +221,18 @@ export default function BillingDesk({ onOpen, chartError, location, onNavigate }
           <span>{a.follow_up} · Submitted {formatPortalDate(a.submitted_on)}
             {a.due_on && ' · Reply due ' + formatPortalDate(a.due_on)}</span></div>)}
       </section></>}
+    <section className="billing-panel" aria-label="Practice billing overview">
+      <h2>Practice billing overview</h2><time dateTime={today}>{formatPortalDate(today)}</time>
+      {totals && <dl className="billing-desk-totals">
+        <div><dt>Patient receivables</dt><dd>{money(totals.receivable_cents)}</dd></div>
+        <div><dt>Account credits</dt><dd>{money(totals.credit_cents)}</dd></div>
+      </dl>}
+      {totalsError && <p role="alert">{totalsError}</p>}
+      {view === 'accounts' && <nav className="bill-priority" aria-label="Billing follow-up">
+        <button onClick={() => onNavigate({ view: 'claims', filter: 'denied' })}><b>{claims ? claims.filter(c => c.stage === 'denied').length : '—'}</b>Denials to resolve</button>
+        <button onClick={() => onNavigate({ view: 'installments' })}><b>{plans ? plans.filter(p => p.past_due_cents > 0).length : '—'}</b>Plans past due</button>
+        <a href="#assistance-review-title"><b>{data?.length ?? '—'}</b>Assistance reviews</a>
+      </nav>}
+    </section>
   </section></main>
 }

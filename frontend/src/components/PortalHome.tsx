@@ -1,3 +1,5 @@
+import clinicWelcome from '../assets/practice-welcome.webp'
+import { useBillingRead } from '../billingData'
 import { groupPortalLabOrders, reportDay } from '../portalLabGroups'
 import { useEffect, useId, useState } from 'react'
 import { apiFetch, API_BASE_URL } from '../api'
@@ -50,8 +52,10 @@ function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen:
   </section>
 }
 
-export default function PortalHome({ onNavigate, onReport, patientId, active = true }: { onNavigate: (section: PortalSection) => void; onReport: (id?: number) => void; patientId?: number; active?: boolean }) {
+export default function PortalHome({ onNavigate, onReport, onThread, patientId, active = true }: { onNavigate: (section: PortalSection) => void; onReport: (id?: number) => void; onThread?: (id: number) => void; patientId?: number; active?: boolean }) {
   const taskId = useId()
+  const inbox = useBillingRead<{ id: number; subject: string; awaiting_staff: boolean }[]>('/portal/messages', 0, active && patientId === undefined)
+  const reply = inbox.data?.find(thread => !thread.awaiting_staff)
   const [result, setResult] = useState<AppointmentState>({ status: 'loading' })
   const [refresh, setRefresh] = useState(0)
   useEffect(() => {
@@ -78,12 +82,6 @@ export default function PortalHome({ onNavigate, onReport, patientId, active = t
   const first = todayOpen[0] ?? next
 
   return <>
-    {patientId === undefined && <nav className="portal-shortcuts" aria-label="Patient shortcuts">
-      {actions.filter(action => ['messages', 'documents', 'billing'].includes(action.section)).map(action =>
-        <button key={action.section} type="button" aria-label={'Open ' + action.title} onClick={() => onNavigate(action.section)}>
-          <WorkspaceIcon name={action.icon} size={21} />{action.title}
-        </button>)}
-    </nav>}
     <div className="portal-home">
     <div className="portal-feed">
     <section className="portal-next-visit" aria-labelledby="portal-next-visit-title">
@@ -105,6 +103,15 @@ export default function PortalHome({ onNavigate, onReport, patientId, active = t
       </div>
       <button className="next-visit-action" type="button" onClick={() => onNavigate('visits')}>View appointments <span aria-hidden="true">→</span></button>
     </section>
+    {onThread && reply && <button type="button" className="portal-reply-shortcut"
+      onClick={() => onThread(reply.id)}>Care team replied · {reply.subject}</button>}
+    {patientId === undefined && <nav className="portal-shortcuts" aria-label="Patient shortcuts">
+      {actions.filter(action => ['messages', 'documents', 'billing'].includes(action.section)).map(action =>
+        <button key={action.section} type="button" aria-label={'Open ' + action.title} onClick={() => onNavigate(action.section)}>
+          <WorkspaceIcon name={action.icon} size={21} />{action.title}
+        </button>)}
+    </nav>}
+    {patientId === undefined && <img className="portal-home-photo" src={clinicWelcome} alt="" loading="lazy" />}
     {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={onReport} />}
     </div>
     <div className="portal-directory"><h2 className="portal-home-heading">Your health at a glance</h2>

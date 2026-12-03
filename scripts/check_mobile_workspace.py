@@ -142,8 +142,11 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
             expect(page.locator(".session-account strong")).to_have_text(patient["name"])
             dob = page.locator(".session-account time").get_attribute("datetime")
             assert dob == patient["date_of_birth"]
-            expect(page.locator(".portal-eyebrow time")).to_have_attribute("datetime", dob)
+            expect(page.locator(".session-account time")).to_have_count(1)
             if patient == patients[0]:
+                page.evaluate("scrollTo(0, 0)")
+                expect(page.locator(".portal-next-visit time").first).to_be_in_viewport(ratio=1)
+                expect(page.locator(".next-visit-action")).to_be_in_viewport(ratio=1)
                 capture("Patient home")
                 home = page.get_by_role("navigation", name="Patient portal sections")
                 for section in PATIENT_HOME_SECTIONS:
@@ -152,11 +155,14 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     expect(heading).to_have_text(section)
                     capture("Patient " + section, heading)
                     home.get_by_label("Portal section").select_option(label="Home")
-                    expect(page.locator(".portal-welcome")).to_be_visible()
+                    expect(page.get_by_role("heading", name="Your patient portal", exact=True)).to_be_visible()
             button("Open Billing", page.get_by_role("navigation", name="Patient shortcuts")).tap()
             balance = page.locator(".bill-balance")
-            expect(balance).to_contain_text(patient["name"])
-            expect(balance.locator("time")).to_have_attribute("datetime", dob)
+            expect(balance).to_be_visible()
+            identity = page.locator(".session-account")
+            expect(identity).to_contain_text(patient["name"])
+            expect(identity.locator("time")).to_have_attribute("datetime", dob)
+            expect(balance.locator("time")).to_have_count(0)
             button("Sign out").tap()
             expect(choices.get_by_role("button")).to_have_count(6)
             expect(page.locator(".session-account time")).to_have_count(0)
@@ -186,6 +192,12 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                         expect(tab).to_have_attribute("aria-pressed", "true")
                         capture("Billing " + label, billing_views)
                         if label == "Account worklist":
+                            page.evaluate("scrollTo(0, 0)")
+                            expect(page.get_by_label("Balance filter")).to_be_hidden()
+                            first_account = page.get_by_role("table", name="Patient account aging").locator("tbody tr").first
+                            expect(first_account).to_be_in_viewport(ratio=1)
+                            expect(first_account.get_by_role("button").first).to_be_in_viewport(ratio=1)
+                            expect(first_account.locator("time").first).to_be_in_viewport(ratio=1)
                             field = page.get_by_label("Sort accounts by")
                             field.select_option("oldest")
                             expect(page.get_by_role("status").filter(has_text="Oldest open charge")).to_be_visible()

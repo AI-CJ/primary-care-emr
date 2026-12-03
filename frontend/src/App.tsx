@@ -995,7 +995,7 @@ function App() {
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey={`patient:${account.id}`} onReady={focusRevealedPage}>
-            <PatientPortal displayName={account.display_name} dateOfBirth={account.date_of_birth} goHomeRef={portalHomeAction} />
+            <PatientPortal goHomeRef={portalHomeAction} />
           </ScreenBoundary>
         : <StaffApp key={account.id} homeAction={staffHomeAction} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>

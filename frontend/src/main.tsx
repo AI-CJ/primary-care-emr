@@ -28,7 +28,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <a className="skip-link" href="#root" onClick={skipToMain}>Skip to main content</a>
     <aside className="legal-notice" role="note" aria-label="Legal notice">
-      <p><strong>NOTICE:</strong> For educational use only. All provided patient records are fictional. Not approved for clinical use, diagnosis, or treatment. Do not enter real patient information or personal credentials. No orders, referrals, or messages are sent to external clinical services. {BROWSER_MODE && 'Changes stay in this tab and are lost on refresh, close, or reset.'}</p>
+      <details><summary>Educational use only · Fictional records{BROWSER_MODE && ' · This tab resets on refresh'}</summary>
+        <p>For educational use only. All provided patient records are fictional. Not approved for clinical use, diagnosis, or treatment.
+          Do not enter real patient information or personal credentials. No orders, referrals, or messages are sent to external clinical services.
+          {BROWSER_MODE && ' Changes stay in this tab and are lost on refresh, close, or reset.'}</p>
+      </details>
       {BROWSER_MODE && <button type="button" onClick={() => void resetDemo()}>Demo reset</button>}
     </aside>
     <App />

@@ -1,6 +1,4 @@
-import PatientDob from './PatientDob'
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import clinicWelcome from '../assets/practice-welcome.webp'
 import PracticeContacts from './PracticeContacts'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
@@ -25,9 +23,7 @@ import './PatientPortalPreview.css'
 const MessageCenter = lazy(() => import('./MessageCenter'))
 const Billing = lazy(() => import('./Billing'))
 
-export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
-  displayName?: string | null
-  dateOfBirth?: string | null
+export default function PatientPortal({ goHomeRef }: {
   goHomeRef: RefObject<(() => void) | null>
 }) {
   const scope = useRef<HTMLElement>(null)
@@ -87,10 +83,8 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
   return (
     <main ref={scope} className="portal-preview patient-workspace">
       <div className={section === 'home' ? 'portal-shell' : 'portal-shell portal-reading-room'}>
-        <header className={section === 'home' ? 'portal-header portal-welcome' : 'portal-header'}>
-          <div>{section !== 'billing' && <p className="portal-eyebrow">{displayName ? <>{displayName} · <PatientDob value={dateOfBirth} /></> : 'Primary care'}</p>}
-          <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1></div>
-          {section === 'home' && <img className="portal-welcome-photo" src={clinicWelcome} alt="" />}
+        <header className={section === 'home' ? 'portal-header portal-home-title' : 'portal-header'}>
+          <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1>
         </header>
         {section !== 'home' && navigation}
         <div className="portal-reading-content">
@@ -98,7 +92,7 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
           <h2 ref={sectionHeading} tabIndex={-1}>{portalSections.find((item) => item.id === section)?.label}</h2>
           <p>{portalSectionDescriptions[section]}</p>
         </div>}
-        {section === 'home' && <><PortalHome onNavigate={navigate} onReport={openReport} /><PracticeContacts /></>}
+        {section === 'home' && <><PortalHome onNavigate={navigate} onReport={openReport} onThread={thread => openMessage({ thread, composing: false })} /><PracticeContacts /></>}
         {section === 'health' && <div className="portal-grid">
           <PortalProblemList />
           <PortalMedications onThread={thread => openMessage({ thread, composing: false })}

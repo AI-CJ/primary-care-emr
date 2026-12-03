@@ -110,6 +110,11 @@ def remit_denied_claim(page):
     expect(case.get_by_role("list", name="Claim history")).to_contain_text("admin")
 
 
+def expand_account_filters(worklist):
+    if not worklist.get_by_label("Balance filter").is_visible():
+        worklist.locator(".secondary-account-filters summary").click()
+
+
 def verify_installments(page, account):
     page.get_by_role("button", name="Account worklist", exact=True).click()
     account_list = page.get_by_role("region", name="Patient accounts worklist")
@@ -242,6 +247,7 @@ def verify_billing(page):
     page.keyboard.press("Enter")
     expect(breakdown.locator("dd")).to_have_text(buckets)
     page.set_viewport_size(original_viewport)
+    expand_account_filters(worklist)
     worklist.get_by_label("Balance filter").select_option("all")
     worklist.get_by_role("button", name="Find accounts").click()
     worklist.get_by_role("button", name="Open billing for Jordan Lee").click()
@@ -307,6 +313,7 @@ def verify_account_controls(page, worklist):
                for value in rows.locator(".account-total strong").all_text_contents()]
     assert amounts == sorted(amounts, reverse=True)
     prior_count = worklist.get_by_role("status").inner_text().split(" matching ")[0]
+    expand_account_filters(worklist)
     worklist.get_by_label("Aging bucket").select_option("91+")
     worklist.get_by_label("Chart status").select_option("active")
     worklist.get_by_role("button", name="Find accounts").click()
@@ -331,6 +338,7 @@ def verify_account_controls(page, worklist):
     page.keyboard.press("Enter")
     expect(worklist.get_by_role("status")).to_contain_text("Oldest open charge, Newest first")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Account worklist overflow"
+    expand_account_filters(worklist)
     worklist.get_by_label("Balance filter").select_option("unposted")
     worklist.get_by_role("button", name="Find accounts").click()
     expect(worklist.get_by_text("No accounts match these filters.")).to_be_visible()
@@ -373,6 +381,7 @@ def verify_credit_balance(page):
     entry.get_by_role("button", name="Post transaction").click()
     expect(account.get_by_role("heading", name="Account credit")).to_be_visible()
     back.click()
+    expand_account_filters(worklist)
     worklist.get_by_label("Balance filter").select_option("credit")
     worklist.get_by_role("button", name="Find accounts").click()
     row = worklist.get_by_role("row").filter(has=page.get_by_role("button", name="Open billing for Jordan Lee"))
@@ -546,7 +555,6 @@ def verify_workspace(url, revision, *, phone=None):
         shortcuts = page.get_by_role("navigation", name="Patient shortcuts")
         for title in ("Messages", "Documents", "Billing"):
             button = shortcuts.get_by_role("button", name="Open " + title, exact=True)
-            expect(button).to_be_in_viewport(ratio=1)
             button.click()
             expect(page.get_by_role("heading", name=title, exact=True).first).to_be_visible()
             nav.get_by_label("Portal section").select_option("home")
