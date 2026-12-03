@@ -158,6 +158,7 @@ def verify_billing(page):
     statement.locator("summary").click()
     expect(statement).to_contain_text("Health plan payment")
     expect(statement).to_contain_text("Closing balance")
+    expect(statement).to_contain_text("Jordan Lee · DOB 1984-03-12 · Chart #1")
     categories.select_option("Itemized receipt")
     receipt = account.locator(".bill-document").first
     receipt.locator("summary").click()
@@ -170,12 +171,13 @@ def verify_billing(page):
     with page.expect_download() as downloaded:
         annual.get_by_role("button", name="Download text copy").click()
     content = downloaded.value.path().read_text()
-    assert "Jordan Lee" in content and "Total patient payments: $20.00" in content
+    assert "Jordan Lee · DOB 1984-03-12 · Chart #1" in content and "Total patient payments: $20.00" in content
     # Inspect the print tree without opening an OS print dialog in headless CI.
     page.evaluate("window.print = () => { window.printedAccount = document.querySelector('.billing-printout')?.innerText }")
     annual.get_by_role("button", name="Print or save PDF").click()
     page.wait_for_function("window.printedAccount?.includes('Jordan Lee')")
     page.emulate_media(media="print")
+    expect(page.locator(".billing-printout")).to_contain_text("Jordan Lee · DOB 1984-03-12 · Chart #1")
     expect(page.locator(".billing-printout")).to_contain_text("Total patient payments")
     expect(page.locator("#root")).to_be_hidden()
     page.emulate_media(media="screen")
@@ -466,7 +468,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(page.get_by_role("button", name="Audit activity", exact=True)).to_have_count(0)
         page.get_by_role("button", name=re.compile("Find a patient")).click()
         expect(page.get_by_text("400 patients found", exact=False)).to_be_visible(timeout=TIMEOUT)
-        page.get_by_role("searchbox", name="Search patients").fill("Jordan")
+        page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
         page.get_by_role("button", name="Search", exact=True).click()
         page.get_by_role("button", name=re.compile("Lee, Jordan")).click()
         expect(page.get_by_role("heading", name="Jordan Lee", exact=True)).to_be_visible()
@@ -511,7 +513,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(returned).to_have_count(0)
 
         open_staff_destination(page, "Patients")
-        page.get_by_role("searchbox", name="Search patients").fill("Jordan")
+        page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
         page.get_by_role("button", name="Search", exact=True).click()
         page.get_by_role("button", name=re.compile("Lee, Jordan")).click()
         page.get_by_role("button", name="Labs & referrals", exact=True).click()
@@ -600,6 +602,7 @@ def verify_workspace(url, revision, *, phone=None):
         statement.locator("summary").click()
         expect(statement).to_contain_text(year)
         expect(statement).to_contain_text("Closing balance")
+    expect(statement).to_contain_text("Jordan Lee · DOB 1984-03-12 · Chart #1")
         verify_credit_balance(page)
         assert not errors, f"Browser errors: {len(errors)}"
         assert not external, f"Unexpected external requests: {external}"

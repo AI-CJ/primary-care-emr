@@ -121,7 +121,7 @@ def exercise_workspace_navigation(page, *, phone=None):
 
             for chart_view in ("Edit Patient", "Preview Patient Portal", "Documents"):
                 open_staff_destination(page, "Patients")
-                page.get_by_role("searchbox", name="Search patients").fill("Jordan")
+                page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
                 page.get_by_role("button", name="Search", exact=True).click()
                 page.get_by_role("button", name="Lee, Jordan", exact=False).click()
                 page.get_by_role("button", name=chart_view, exact=True).click()

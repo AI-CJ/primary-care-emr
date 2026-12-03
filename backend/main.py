@@ -9,10 +9,11 @@ from fastapi.routing import APIRoute
 from starlette.routing import Match
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend import lab_desk, chart_documents, correspondence, record_intake
+from backend.patient_search import match_patients
 from backend.database import engine
 from backend import billing, billing_reports, claim_work
 from backend.dashboard import FrontDeskCounts, WorkQueueCounts, read_work_queue_counts
@@ -507,16 +508,8 @@ def read_root():
     response_model=list[PatientRead],
 )
 def read_patients(search: Annotated[str | None, Query(max_length=256)] = None):
-    query = select(Patient)
-
-    if search and search.strip():
-        terms = search.lower().replace(",", " ").split()
-        if not terms:
-            return []
-        names = (Patient.first_name, Patient.middle_name, Patient.preferred_name, Patient.last_name)
-        for term in dict.fromkeys(terms):
-            query = query.where(or_(*(func.lower(name).contains(term, autoescape=True) for name in names)))
-
+    names = (Patient.first_name, Patient.middle_name, Patient.preferred_name, Patient.last_name)
+    query = match_patients(select(Patient), search or "", names)
     query = query.order_by(
         Patient.last_name,
         Patient.first_name,

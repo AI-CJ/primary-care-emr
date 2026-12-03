@@ -136,12 +136,12 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
         capture("Patient sign in")
         for patient in patients:
             choice = button("Sign in as " + patient["name"], choices)
-            expect(choice).to_have_accessible_description("Chart #" + str(patient["chart"]))
+            expect(choice).to_have_accessible_description(f"DOB {patient['date_of_birth']} · Chart #{patient['chart']}")
             assert choice.bounding_box()["height"] >= 44
             choice.tap()
             expect(page.locator(".session-account strong")).to_have_text(patient["name"])
             dob = page.locator(".session-account time").get_attribute("datetime")
-            assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob)
+            assert dob == patient["date_of_birth"]
             expect(page.locator(".portal-eyebrow time")).to_have_attribute("datetime", dob)
             if patient == patients[0]:
                 capture("Patient home")
@@ -195,7 +195,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                             button("Run report", report).tap()
                             expect(report.get_by_text("Closing net balance", exact=True)).to_be_visible()
                 if name == "Patients":
-                    search = page.get_by_role("searchbox", name="Search patients")
+                    search = page.get_by_role("searchbox", name="Name or chart number")
                     search.fill("Jordan Lee")
                     button("Search").tap()
                     page.get_by_role("button", name=re.compile("Lee, Jordan")).tap()

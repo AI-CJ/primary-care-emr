@@ -16,9 +16,13 @@ type Posting = { operator?: string; can_reverse?: boolean; target_charge_id?: nu
 type Account = { charge_costs: ChargeCost[]; unapplied_credit_cents: number; plans: Plan[]; charges?: Charge[]; activity: Posting[]; patient_id: number; patient_name: string; date_of_birth: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
 const cents = (value: FormDataEntryValue | null) => Math.round(Number(value) * 100)
 
+function documentIdentity(account: Account) {
+  return `${account.patient_name} · DOB ${account.date_of_birth} · Chart #${account.patient_id}`
+}
+
 function download(doc: Document, account: Account) {
   const body = ['Primary Care EMR · Patient accounts', 'Fictional demonstration record', doc.title,
-    account.patient_name + ' · Chart #' + account.patient_id, formatPortalDate(doc.day), '',
+    documentIdentity(account), formatPortalDate(doc.day), '',
     ...Object.entries(doc.fields).map(([name,value]) => name + ': ' + value)].join('\r\n')
   const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
   const a = document.createElement('a')
@@ -82,6 +86,7 @@ function BillingDocuments({ account }: { account: Account }) {
     </select></label></div></header>
     {visible.length === 0 && <p>No documents in this category.</p>}
     {visible.slice(0, limit).map(d => <details key={d.kind + d.id} className="bill-document"><summary><strong>{d.title}</strong><small>{formatPortalDate(d.day)}</small></summary>
+      <p>{documentIdentity(account)}</p>
       <dl>{Object.entries(d.fields).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <div className="bill-actions"><button type="button" onClick={() => setPrintDocument(d)}>Print or save PDF</button>
         <button type="button" onClick={() => download(d, account)}>Download text copy</button></div>
@@ -89,7 +94,7 @@ function BillingDocuments({ account }: { account: Account }) {
     {visible.length > limit && <button type="button" onClick={() => setLimit(limit + rowsPerPage)}>Show more documents</button>}
     {printDocument && createPortal(<article className="billing-printout">
       <p>Primary Care EMR · Patient accounts</p><h1>{printDocument.title}</h1>
-      <p>{account.patient_name} · Chart #{account.patient_id}<br/>{formatPortalDate(printDocument.day)}</p>
+      <p>{documentIdentity(account)}<br/>{formatPortalDate(printDocument.day)}</p>
       <dl>{Object.entries(printDocument.fields).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       <p>Fictional demonstration record</p>
     </article>, document.body)}
@@ -228,7 +233,7 @@ export default function Billing({ patientId, archived = false, active = true }: 
     {error && <p role="alert">{error} <button onClick={() => setRevision(n => n+1)}>Retry billing</button></p>}
     {!account && !error && <p role="status">Loading account…</p>}
     {notice && <p role="status">{notice}</p>}{actionError && <p role="alert">{actionError} <button type="button" onClick={() => { setActionError(''); setRevision(n => n + 1) }}>Refresh billing</button></p>}
-    {account && <><div className={patientId === undefined ? 'patient-billing-overview' : ''}><div className="bill-balance"><div><small>{account.patient_name} · <PatientDob value={account.date_of_birth} /></small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
+    {account && <><div className={patientId === undefined ? 'patient-billing-overview' : ''}><div className="bill-balance"><div>{patientId !== undefined && <small>{account.patient_name} · <PatientDob value={account.date_of_birth} /></small>}<h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
       <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
       <VisitCosts charges={account.charge_costs} unapplied={account.unapplied_credit_cents} /></div>
       <div className="bill-columns"><div><AccountActivity activity={account.activity} base={base} save={save} busy={busy} editable={patientId !== undefined && !archived}/>

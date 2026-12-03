@@ -26,7 +26,7 @@ def sign_in(page, account):
 def search(page, name):
     if page.get_by_role("heading", name="Dashboard", exact=True).is_visible():
         staff_section(page, "Patients")
-    page.get_by_role("searchbox", name="Search patients").fill(name)
+    page.get_by_role("searchbox", name="Name or chart number").fill(name)
     page.get_by_role("button", name="Search", exact=True).click()
 
 

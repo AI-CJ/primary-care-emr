@@ -685,7 +685,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     <main className="search-page directory-page">
       <section className="search-panel directory-panel">
         <div className="search-panel-header">
-          <div><p className="workspace-eyebrow">Patient registry</p><h1>Patient Search</h1><p className="workspace-description">Find a patient by name or open their chart from the directory.</p></div>
+          <div><p className="workspace-eyebrow">Patient registry</p><h1>Patient Search</h1><p className="workspace-description">Find a patient by name or chart number.</p></div>
 
           <button className="add-patient-button" type="button" onClick={() => { setIsAddingPatient(true); requestFocus() }}>
             + Add Patient
@@ -704,13 +704,13 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           <input
             className="search-input"
             type="search"
-            aria-label="Search patients"
+            aria-label="Name or chart number"
             maxLength={256}
             value={search}
             onChange={(event) =>
               setSearch(event.target.value)
             }
-            placeholder="Search patients"
+            placeholder="Name or chart number"
           />
 
           {search && <button className="secondary-action-button directory-clear" type="button"

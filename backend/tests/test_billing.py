@@ -211,6 +211,30 @@ class PatientAccountsTests(TestCase):
         self.assertEqual(ids(sort="balance", page=2)[-1], 100)
         self.assertEqual(ids(show="owed", as_of=(today - timedelta(days=110)).isoformat()), [111])
 
+    def test_directory_and_accounts_match_exact_chart_or_name(self):
+        from sqlalchemy.orm import Session
+        from backend.main import engine
+        from backend.models import Patient
+
+        with Session(engine) as session, session.begin():
+            for chart_id, year in ((131, 1975), (1310, 1985)):
+                session.add(Patient(id=chart_id, first_name="Robin", last_name="Taylor",
+                                    date_of_birth=date(year, 2, 3), sex_at_birth="unknown"))
+
+        for path in ("/patients", "/admin/billing/accounts"):
+            def lookup(query):
+                response = self.client.get(path, headers=self.admin, params={"search": query, "show": "all"})
+                self.assertEqual(response.status_code, 200, response.text)
+                data = response.json()
+                rows = data if path == "/patients" else data["items"]
+                return {row.get("id", row.get("patient_id")): row["date_of_birth"] for row in rows}
+
+            for term in ("131", "#131", "000131", "#000131"):
+                self.assertEqual(lookup(term), {131: "1975-02-03"})
+            self.assertEqual(lookup("13"), {})
+            self.assertEqual(lookup("9" * 100), {})
+            self.assertEqual(lookup("Taylor, Robin"), {131: "1975-02-03", 1310: "1985-02-03"})
+
     def test_signed_visit_denial_resubmission_and_payer_remittance(self):
         root = "/admin/billing/claims"
         case = next(c for c in self.client.get(root, headers=self.admin).json() if c["patient_id"] == 1)

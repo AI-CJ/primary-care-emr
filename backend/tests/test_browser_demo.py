@@ -105,6 +105,7 @@ class BrowserDemoTests(unittest.IsolatedAsyncioTestCase):
                     _, account = await self.request("GET", "/auth/me", token)
                     self.assertEqual((account["account_type"], account["patient_id"], account["display_name"]),
                                      ("patient", choice["chart"], choice["name"]))
+                    self.assertEqual(account["date_of_birth"], choice["date_of_birth"])
                     status, _ = await self.request("GET", "/patients", token)
                     self.assertEqual(status, 403)
                 token = await self.login("clinician")

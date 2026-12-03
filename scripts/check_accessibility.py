@@ -397,7 +397,7 @@ def run():
                               .get_by_role("button", name="Dashboard", exact=True))
         keyboard_click(page, page.get_by_role("button", name=re.compile("Find a patient")))
         expect(page.get_by_role("heading", name="Patient Search", exact=True)).to_be_focused()
-        search = page.get_by_role("searchbox", name="Search patients")
+        search = page.get_by_role("searchbox", name="Name or chart number")
         assert_field_boundary(search)
         assert_visible_keyboard_focus(search)
         search.fill("Jordan")
