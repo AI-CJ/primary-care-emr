@@ -72,7 +72,7 @@ function ActiveCareGoalsWorklist({
         aria-labelledby="active-care-goals-heading"
       >
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>

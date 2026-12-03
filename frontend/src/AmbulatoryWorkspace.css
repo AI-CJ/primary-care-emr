@@ -22,13 +22,6 @@
   .role-workspace .dashboard-columns { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; }
 }
 @media (min-width: 861px) {
-  .staff-workspace:has(.chart-workbench) { display: block; }
-  .staff-workspace:has(.chart-workbench) .workspace-sidebar { padding: 5px 18px; }
-  .staff-workspace:has(.chart-workbench) .workspace-sidebar-heading,
-  .staff-workspace:has(.chart-workbench) .workspace-nav-group p { display: none; }
-  .staff-workspace:has(.chart-workbench) .workspace-nav { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; position: static; }
-  .staff-workspace:has(.chart-workbench) .workspace-nav-group { display: flex; flex-wrap: wrap; gap: 2px; padding: 0; margin: 0; border: none; }
-  .staff-workspace:has(.chart-workbench) .workspace-nav button { width: auto; font-size: .78rem; gap: 5px; min-height: 38px; padding: .4rem .6rem; }
   .chart-workbench { display: grid; grid-template-columns: clamp(190px, 17vw, 245px) minmax(0, 1fr); gap: 12px 22px; align-items: start; }
   .chart-workbench > .back-button { grid-column: 1 / -1; justify-self: start; margin: 0; }
   .patient-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; overscroll-behavior: contain; padding: 1px; }

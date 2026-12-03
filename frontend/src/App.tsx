@@ -23,7 +23,6 @@ import './AmbulatoryWorkspace.css'
 import { BrandMark } from './components/BrandArtwork'
 import ScreenBoundary from './components/ScreenBoundary'
 import StaffDashboard from './components/StaffDashboard'
-import type { PortalSection } from './portalNavigation'
 
 const AppointmentChangeRequestsWorklist = lazy(() => import('./components/AppointmentChangeRequestsWorklist'))
 const ActiveCareGoalsWorklist = lazy(() => import('./components/ActiveCareGoalsWorklist'))
@@ -831,7 +830,7 @@ function App() {
   const focusAfterTransition = useRef(false)
   const [signingOut, setSigningOut] = useState(false)
   const [homeRevision, setHomeRevision] = useState(0)
-  const [portalSection, setPortalSection] = useState<PortalSection>('home')
+  const portalHomeAction = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const sessionEnded = () => {
@@ -856,8 +855,11 @@ function App() {
 
   function goHome() {
     if (signOutGuard.current && !signOutGuard.current()) return
+    if (account?.account_type === 'patient') {
+      portalHomeAction.current?.()
+      return
+    }
     focusAfterTransition.current = true
-    setPortalSection('home')
     setHomeRevision(current => current + 1)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
@@ -891,7 +893,6 @@ function App() {
         }}
         onSignedIn={(signedIn) => {
           focusAfterTransition.current = true
-          setPortalSection('home')
           setAccount(signedIn)
         }}
       />
@@ -913,7 +914,7 @@ function App() {
       </header>
       {account.account_type === 'patient'
         ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
-            <PatientPortal displayName={account.display_name} dateOfBirth={account.date_of_birth} section={portalSection} onNavigate={setPortalSection} />
+            <PatientPortal displayName={account.display_name} dateOfBirth={account.date_of_birth} goHomeRef={portalHomeAction} />
           </ScreenBoundary>
         : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>

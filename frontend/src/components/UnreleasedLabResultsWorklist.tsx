@@ -179,7 +179,7 @@ function UnreleasedLabResultsWorklist({
     <main className="search-page">
       <section className="search-panel schedule-panel" aria-labelledby="unreleased-labs-heading">
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>

@@ -1,10 +1,11 @@
 import PatientDob from './PatientDob'
-import { lazy, useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import clinicWelcome from '../assets/practice-welcome.webp'
 import PracticeContacts from './PracticeContacts'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
-import { type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
+import { useSessionHistory } from '../useSessionHistory'
+import { portalHome, type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
 import PortalAppointments from './PortalAppointments'
 import PortalHome from './PortalHome'
 import PortalProblemList from './PortalProblemList'
@@ -24,35 +25,48 @@ import './PatientPortalPreview.css'
 const MessageCenter = lazy(() => import('./MessageCenter'))
 const Billing = lazy(() => import('./Billing'))
 
-export default function PatientPortal({ section, onNavigate, displayName, dateOfBirth }: {
+export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
   displayName?: string | null
   dateOfBirth?: string | null
-  section: PortalSection
-  onNavigate: (next: PortalSection) => void
+  goHomeRef: RefObject<(() => void) | null>
 }) {
+  const scope = useRef<HTMLElement>(null)
+  function mayLeaveMessage() {
+    const form = scope.current?.querySelector<HTMLFormElement>('.correspondence-form[data-unsaved="true"]')
+    return !form || !form.getClientRects().length || window.confirm('Discard this message draft?')
+  }
+  const history = useSessionHistory(portalHome, mayLeaveMessage)
+  const { section, messages } = history.route
   const [visited, setVisited] = useState<PortalSection[]>(['home'])
   const pageHeading = useRef<HTMLHeadingElement>(null)
   const sectionHeading = useRef<HTMLHeadingElement>(null)
-  const moveFocus = useRef(false)
+  const previousSection = useRef(section)
 
   useEffect(() => {
-    if (!moveFocus.current) return
-    moveFocus.current = false
+    if (previousSection.current === section) return
+    previousSection.current = section
     const heading = section === 'home' ? pageHeading.current : sectionHeading.current
     heading?.focus()
   }, [section])
 
   function navigate(next: PortalSection) {
     if (next === section) return
-    moveFocus.current = true
-    onNavigate(next)
+    if (section === 'messages' && !mayLeaveMessage()) return
+    history.navigate({ section: next, messages: section === 'messages' ? portalHome.messages : messages })
     setVisited((current) => current.includes(next) ? current : [...current, next])
   }
 
+  useLayoutEffect(() => {
+    goHomeRef.current = () => {
+      if (section === 'home') pageHeading.current?.focus()
+      else navigate('home')
+    }
+    return () => { goHomeRef.current = null }
+  })
   const navigation = <SectionNavigation label="Patient portal sections" compactLabel="Portal section" options={portalSections} current={section} onChange={navigate} />
 
   return (
-    <main className="portal-preview patient-workspace">
+    <main ref={scope} className="portal-preview patient-workspace">
       <div className={section === 'home' ? 'portal-shell' : 'portal-shell portal-reading-room'}>
         <header className={section === 'home' ? 'portal-header portal-welcome' : 'portal-header'}>
           <div>{section !== 'billing' && <p className="portal-eyebrow">{displayName ? <>{displayName} · <PatientDob value={dateOfBirth} /></> : 'Primary care'}</p>}
@@ -83,7 +97,8 @@ export default function PatientPortal({ section, onNavigate, displayName, dateOf
           <ImagingHistory />
         </div>}
         {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /><PracticeContacts /></div>}
-        {visited.includes('messages') && <div hidden={section !== 'messages'}><MessageCenter active={section === 'messages'}/></div>}
+        {visited.includes('messages') && <div hidden={section !== 'messages'}><MessageCenter active={section === 'messages'} location={messages}
+          onNavigate={(next, replace) => history.navigate({ section: 'messages', messages: next }, replace)}/></div>}
         {visited.includes('documents') && <div hidden={section !== 'documents'}>
           <Documents active={section === 'documents'} />
         </div>}

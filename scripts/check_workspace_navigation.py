@@ -31,6 +31,32 @@ def verify_home_destinations(nav):
         expect(nav.get_by_role("button", name=name, exact=True)).to_be_visible()
 
 
+def check_portal_history(page):
+    page.get_by_role("button", name="Workspace home", exact=True).click()
+    open_portal_destination(page, "Messages")
+    new_message = page.get_by_role("button", name="New message", exact=True)
+    new_message.click()
+    page.go_back()
+    expect(new_message).to_be_focused()
+    page.go_forward()
+    body = page.get_by_label("Your message")
+    position = page.evaluate("history.state.position")
+    body.fill("Keep this unsent question.")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.go_back()
+    expect(body).to_have_value("Keep this unsent question.")
+    # Wait for the cancelled traversal to return to the composer entry.
+    page.wait_for_function("expected => history.state?.position === expected", arg=position)
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.go_back()
+    expect(new_message).to_be_focused()
+    page.go_back()
+    expect(page.get_by_role("heading", name="Your patient portal", level=1)).to_be_focused()
+    page.go_forward()
+    expect(new_message).to_be_visible()
+    assert set(page.evaluate("Object.keys(history.state)")) == {"emrSession", "position"}
+
+
 def exercise_workspace_navigation(page, *, phone=None):
     home = page.get_by_role("button", name="Workspace home", exact=True)
 
@@ -41,6 +67,7 @@ def exercise_workspace_navigation(page, *, phone=None):
         expect(page.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
 
     # The calling workflow is signed into Jordan's portal.
+    check_portal_history(page)
     page.set_viewport_size({"width": 320, "height": 800})
     return_home("Your patient portal")
     portal_nav = page.get_by_role("navigation", name="Patient portal sections")

@@ -1,3 +1,4 @@
+import type { MessageLocation } from '../portalNavigation'
 import PatientDob from './PatientDob'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
@@ -62,19 +63,32 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
   </article>
 }
 
-export default function MessageCenter({staff = false, admin = false, active = true, initiallyAwaiting = false}: {staff?: boolean; admin?: boolean; active?: boolean; initiallyAwaiting?: boolean}) {
+export default function MessageCenter({staff = false, admin = false, active = true, initiallyAwaiting = false, location, onNavigate}: {location?: MessageLocation; onNavigate?: (view: MessageLocation, replace: boolean) => void; staff?: boolean; admin?: boolean; active?: boolean; initiallyAwaiting?: boolean}) {
   const base = staff ? '/staff/messages' : '/portal/messages'
   const [revision, setRevision] = useState(0)
   const {data, error} = useRead<Thread[]>(base, revision, active)
-  const [selected, setSelected] = useState<number | null>(null)
-  const [compose, setCompose] = useState(false)
+  const [local, setLocal] = useState<MessageLocation>({ thread: null, composing: false })
+  const { thread: selected, composing: compose } = location ?? local
+  function move(thread: number | null, composing: boolean, replace = false) {
+    const next = { thread, composing }
+    if (onNavigate) onNavigate(next, replace)
+    else setLocal(next)
+  }
   const [filter, setFilter] = useState('')
   const [awaiting, setAwaiting] = useState(initiallyAwaiting)
   const [notice, setNotice] = useState('')
   const container = useRef<HTMLDivElement>(null)
   const focusAfterAction = useRef('')
+  const previousView = useRef({ selected, compose })
   useLayoutEffect(() => {
+    const previous = previousView.current
+    previousView.current = { selected, compose }
     if (!active) { focusAfterAction.current = ''; return }
+    if (!focusAfterAction.current && (previous.selected !== selected || previous.compose !== compose)) {
+      if (compose) focusAfterAction.current = 'select[name="recipient"]'
+      else if (selected !== null) focusAfterAction.current = '.conversation h3'
+      else focusAfterAction.current = previous.selected ? '[data-thread-id="' + previous.selected + '"]' : '.new-message'
+    }
     if (!focusAfterAction.current) return
     const target = container.current?.querySelector<HTMLElement>(focusAfterAction.current)
     if (target) {
@@ -92,14 +106,14 @@ export default function MessageCenter({staff = false, admin = false, active = tr
     else if (id !== null) focusAfterAction.current = '.conversation h3'
     else if (selected !== null) focusAfterAction.current = '[data-thread-id="' + selected + '"]'
     else focusAfterAction.current = '.new-message'
-    setSelected(id); setCompose(writing); setNotice('')
+    move(id, writing); setNotice('')
   }
   const inner = <div className="comm-workspace" ref={container}>
     <div className="comm-toolbar"><div><h3>{staff ? 'Team inbox' : 'Your conversations'}</h3><p>{staff ? (admin ? 'Office and billing messages' : 'Messages to the provider') : 'Send a non-urgent question to the practice.'}</p></div>
       <div className="comm-actions">{!staff && <button className="new-message" onClick={() => open(null,true)}>New message</button>}
         <button onClick={refresh}>Refresh inbox</button></div></div>
     {error && <p role="alert">{error}</p>}{notice && <p className="comm-notice" role="status" tabIndex={-1}>{notice}</p>}
-    {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';setCompose(false);setSelected(id);setNotice('Message sent.');refresh()}}/> :
+    {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';move(id, false, true);setNotice('Message sent.');refresh()}}/> :
       thread ? <><button className="comm-back" onClick={() => open(null)}>← Back to conversations</button>
         <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {focusAfterAction.current = '.comm-notice';setNotice('Reply sent.');refresh()}}/></> :
       <>{staff && <label className="comm-filter">Reply status<select value={awaiting ? 'awaiting' : 'all'}

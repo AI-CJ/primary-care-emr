@@ -112,7 +112,7 @@ function OpenFollowUpTasksWorklist({
         aria-labelledby="open-follow-up-tasks-heading"
       >
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>
