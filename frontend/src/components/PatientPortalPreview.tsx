@@ -141,7 +141,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
           <div className="portal-grid" key={section}>
             {section === 'health' && <>
               <PortalProblemList problems={overview.problems} />
-              <PortalMedications medications={overview.medications} />
+              <PortalMedications key={patient.id} patientId={patient.id} medications={overview.medications} />
               <PortalAllergies allergies={overview.allergies} />
               <PortalVitals key={patient.id} patientId={patient.id} />
             </>}

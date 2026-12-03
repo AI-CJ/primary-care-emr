@@ -916,6 +916,25 @@ class PortalMessage(Base):
     body: Mapped[str] = mapped_column(String(4000))
 
 
+class MedicationRenewal(Base):
+    __tablename__ = "medication_renewals"
+    __table_args__ = (
+        Index("uq_medication_renewal_pending", "medication_id", unique=True,
+              postgresql_where=text("review_message_id IS NULL"), sqlite_where=text("review_message_id IS NULL")),
+    )
+    thread_id: Mapped[int] = mapped_column(ForeignKey("portal_threads.id"), primary_key=True)
+    medication_id: Mapped[int] = mapped_column(ForeignKey("medications.id"))
+    medication_label: Mapped[str] = mapped_column(String(320))
+    review_message_id: Mapped[int | None] = mapped_column(ForeignKey("portal_messages.id"))
+
+
+class RenewalAttempt(Base):
+    __tablename__ = "medication_renewal_attempts"
+    account_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"), primary_key=True)
+    reference: Mapped[str] = mapped_column(String(36), primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("medication_renewals.thread_id"))
+
+
 class SubmittedRecord(Base):
     __tablename__ = "submitted_records"
     __table_args__ = (UniqueConstraint("patient_id", "reference", name="uq_submitted_record_reference"),

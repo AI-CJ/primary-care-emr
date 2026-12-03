@@ -5,7 +5,7 @@ import PracticeContacts from './PracticeContacts'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { useSessionHistory } from '../useSessionHistory'
-import { portalHome, type PortalSection, portalSections, portalSectionDescriptions } from '../portalNavigation'
+import { portalHome, type PortalSection, type MessageLocation, portalSections, portalSectionDescriptions } from '../portalNavigation'
 import PortalAppointments from './PortalAppointments'
 import PortalHome from './PortalHome'
 import PortalProblemList from './PortalProblemList'
@@ -56,6 +56,11 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
     setVisited((current) => current.includes(next) ? current : [...current, next])
   }
 
+  function openMessage(messages: MessageLocation) {
+    history.navigate({ ...history.route, section: 'messages', messages })
+    setVisited(current => current.includes('messages') ? current : [...current, 'messages'])
+  }
+
   function openReport(reportId?: number) {
     history.navigate({ ...history.route, section: 'results', source: undefined, reportId })
   }
@@ -96,7 +101,8 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
         {section === 'home' && <><PortalHome onNavigate={navigate} onReport={openReport} /><PracticeContacts /></>}
         {section === 'health' && <div className="portal-grid">
           <PortalProblemList />
-          <PortalMedications />
+          <PortalMedications onThread={thread => openMessage({ thread, composing: false })}
+            onQuestion={subject => openMessage({ thread: null, composing: true, subject })} />
           <PortalAllergies />
           <PortalVitals />
         </div>}
@@ -107,10 +113,7 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
             onPage={offset => history.navigate({ ...history.route, source: undefined, visitsOffset: offset })} />}
         </div>}
         {section === 'results' && <div className="portal-grid portal-results-grid">
-          <PortalLabResults reportId={history.route.reportId} onList={() => openReport()} onAsk={report => {
-            history.navigate({ ...history.route, section: 'messages', messages: { thread: null, composing: true, report } })
-            setVisited(current => current.includes('messages') ? current : [...current, 'messages'])
-          }} />
+          <PortalLabResults reportId={history.route.reportId} onList={() => openReport()} onAsk={report => openMessage({ thread: null, composing: true, report })} />
           <PortalReferrals focusId={history.route.source?.kind === 'referral' ? history.route.source.id : undefined} offset={history.route.referralsOffset ?? 0}
             onPage={offset => history.navigate({ ...history.route, source: undefined, referralsOffset: offset })} />
           <ImagingHistory />

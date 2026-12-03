@@ -1,3 +1,5 @@
+import MedicationRenewal, { type Renewal } from './MedicationRenewal'
+import { useBillingRead } from '../billingData'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import type { PortalMedicationSummary } from '../types'
@@ -7,17 +9,28 @@ import { groupPortalMedications } from '../portalMedicationGroups'
 type PortalMedicationsProps = {
   // Staff preview passes chart-scoped summaries; patient sign-in never supplies a patient ID.
   medications?: PortalMedicationSummary[]
+  patientId?: number
+  onThread?: (id: number) => void
+  onQuestion?: (subject: string) => void
 }
 
 function PrescriptionDate({ date }: { date?: string | null }) {
   return <span>Prescribed {date ? <time dateTime={date}>{formatPortalDate(date)}</time> : 'date not recorded'}</span>
 }
 
-export default function PortalMedications({ medications }: PortalMedicationsProps) {
+export default function PortalMedications({ medications, patientId, onThread, onQuestion }: PortalMedicationsProps) {
   const [loaded, setLoaded] = useState<PortalMedicationSummary[] | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refreshCount, setRefreshCount] = useState(0)
+
+  const renewalPath = patientId === undefined ? '/portal/medication-renewals' : `/patients/${patientId}/portal-preview/medication-renewals`
+  const renewals = useBillingRead<Renewal[]>(renewalPath, refreshCount)
+  function renewal(item: PortalMedicationSummary) {
+    if (!renewals.data) return null
+    return <MedicationRenewal medicationId={item.id} active={item.status === 'active'}
+      records={renewals.data.filter(record => record.medication_id === item.id)} onOpen={onThread} />
+  }
 
   useEffect(() => {
     if (medications !== undefined) return
@@ -79,6 +92,8 @@ export default function PortalMedications({ medications }: PortalMedicationsProp
         </div>
       )}
 
+      {renewals.error && <p role="alert">Renewal status could not be loaded. <button type="button"
+        onClick={() => setRefreshCount(count => count + 1)}>Try again</button></p>}
       {showRecords && (
         <>
           <h3 className="portal-subheading">Current medications ({active.length})</h3>
@@ -93,6 +108,7 @@ export default function PortalMedications({ medications }: PortalMedicationsProp
                   {medication.dose && <span>Dose: {medication.dose}</span>}
                   {medication.frequency && <span>How often: {medication.frequency}</span>}
                   {medication.instructions && <span>Instructions: {medication.instructions}</span>}
+                  {renewal(medication)}
                 </li>
               ))}
             </ul>
@@ -106,6 +122,9 @@ export default function PortalMedications({ medications }: PortalMedicationsProp
                     <strong>{medication.name}{medication.strength ? ' · ' + medication.strength : ''}</strong>
                     <PrescriptionDate date={medication.prescribed_on} />
                     <span>Status: {medication.status === 'completed' ? 'Completed' : 'Discontinued'}</span>
+                    {renewal(medication)}
+                    {onQuestion && <button type="button" className="secondary-action-button"
+                      onClick={() => onQuestion(('Question about ' + medication.name).slice(0, 120))}>Ask about this medication</button>}
                     {medication.start_date && (
                       <span>Recorded start: <time dateTime={medication.start_date}>
                         {medication.start_date}

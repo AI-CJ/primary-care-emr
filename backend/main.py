@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import medication_renewals
 from backend import lab_desk, chart_documents, correspondence, record_intake
 from backend.patient_search import match_patients
 from backend.database import engine
@@ -260,13 +261,14 @@ def _current_patient_account(account: UserAccount = Depends(_current_account)) -
 _PUBLIC_PATHS = {"/", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 _AUTH_PATHS = {"/auth/login", "/auth/me", "/auth/logout"}
 _PATIENT_GET_PATHS = {
-    "/portal/appointments", "/portal/problems", "/portal/medications",
+    "/portal/appointments", "/portal/problems", "/portal/medications", "/portal/medication-renewals",
     "/portal/allergies", "/portal/vitals", "/portal/care-goals", "/portal/care-plan",
     "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
     "/portal/records/file", "/portal/messages", "/portal/messages/thread",
     "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
+    ("POST", "/portal/medication-renewals"),
     ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"), ("POST", "/portal/billing/assistance/reply"),
     ("POST", "/portal/records"), ("POST", "/portal/messages"), ("POST", "/portal/messages/reply"),
     ("PUT", "/portal/communication-preferences"),
@@ -1009,6 +1011,26 @@ def read_patient_medications(patient_id: int):
 
         medications = session.scalars(query).all()
         return [MedicationRead.model_validate(item) for item in medications]
+
+
+@app.get("/portal/medication-renewals")
+def patient_medication_renewals(account=Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return medication_renewals.list_renewals(session, account.patient_id)
+
+
+@app.get("/patients/{patient_id}/portal-preview/medication-renewals")
+def preview_medication_renewals(patient_id: int):
+    with Session(engine) as session:
+        if session.get(Patient, patient_id) is None:
+            raise HTTPException(404, "Patient not found")
+        return medication_renewals.list_renewals(session, patient_id)
+
+
+@app.post("/portal/medication-renewals", status_code=201)
+def request_medication_renewal(data: medication_renewals.RequestRenewal, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        return {"id": medication_renewals.request_renewal(session, account, data)}
 
 
 @app.get(

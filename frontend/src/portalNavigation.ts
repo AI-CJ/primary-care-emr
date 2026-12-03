@@ -4,7 +4,7 @@ import type { SectionOption } from './components/SectionNavigation'
 export type PortalSection = 'home' | 'messages' | 'billing' | 'documents' | 'health' | 'immunizations' | 'visits' | 'results' | 'care' | 'preferences'
 
 export type ReportContext = { orderId: number; name: string; reportedAt: string }
-export type MessageLocation = { thread: number | null; composing: boolean; report?: ReportContext }
+export type MessageLocation = { thread: number | null; composing: boolean; report?: ReportContext; subject?: string }
 export type PortalLocation = { section: PortalSection; messages: MessageLocation; visitsOffset?: number; referralsOffset?: number; source?: PlanSource; reportId?: number }
 export const portalHome: PortalLocation = { section: 'home', messages: { thread: null, composing: false } }
 

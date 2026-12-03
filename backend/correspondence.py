@@ -7,7 +7,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
-from backend.models import Encounter, LabOrder, LabResult, Patient, PortalMessage, PortalThread, UserAccount
+from backend.medication_renewals import renewal_status
+from backend.models import MedicationRenewal, Encounter, LabOrder, LabResult, Patient, PortalMessage, PortalThread, UserAccount
 from backend.patient_lifecycle import lock_active_patient
 
 
@@ -105,6 +106,10 @@ def read_messages(session, thread, account):
         messages.append(item)
     if messages and thread.lab_order_id is not None:
         messages[0]["report"] = released_report(session, thread.patient_id, thread.lab_order_id)
+    renewal = session.get(MedicationRenewal, thread.id)
+    if messages and renewal:
+        response = next((m["body"] for m in messages if m["id"] == renewal.review_message_id), None)
+        messages[0]["renewal"] = renewal_status(renewal, response)
     return messages
 
 
@@ -134,6 +139,12 @@ def send(session, account, data):
                               recipient=data.recipient, lab_order_id=order_id)
         session.add(thread)
         session.flush()
-    session.add(PortalMessage(thread_id=thread.id, sender_id=account.id, body=data.body,
-                              reference=str(data.reference), sent_at=datetime.now(timezone.utc)))
+    message = PortalMessage(thread_id=thread.id, sender_id=account.id, body=data.body,
+                            reference=str(data.reference), sent_at=datetime.now(timezone.utc))
+    session.add(message)
+    if not new and account.account_type == "staff" and account.workspace_role == "clinician":
+        renewal = session.get(MedicationRenewal, thread.id)
+        if renewal and renewal.review_message_id is None:
+            session.flush()
+            renewal.review_message_id = message.id
     return thread.id
