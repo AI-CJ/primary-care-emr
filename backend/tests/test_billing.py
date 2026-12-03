@@ -48,6 +48,43 @@ class PatientAccountsTests(TestCase):
             self.assertEqual(self.client.get("/admin/billing/applications",headers=who).status_code, 403)
         self.assertFalse(any(d["kind"] in docs for d in self.client.get("/patients/1/documents",headers=self.clinician).json()))
 
+    def test_advance_credit_follows_charges_across_service_dates(self):
+        def post(kind, cents, service_on, **extra):
+            payload = dict(kind=kind, amount_cents=cents, description="Test posting",
+                           service_on=service_on, reference=str(uuid4()), **extra)
+            for _ in range(2):
+                response = self.client.post("/patients/1/billing/entries", headers=self.admin, json=payload)
+                self.assertEqual(response.status_code, 204, response.text)
+            return self.get_account()["activity"][0]["id"]
+
+        advance = post("payment", 10000, "2025-01-01")
+        first = post("charge", 10000, "2025-02-01")
+        patient = self.get_account()
+        staff = self.client.get("/patients/1/billing", headers=self.admin).json()
+        self.assertEqual(patient["charge_costs"], staff["charge_costs"])
+        self.assertEqual(staff["charges"], [])
+        self.assertEqual(patient["charge_costs"][0]["due_cents"], 0)
+        self.assertEqual(patient["charge_costs"][0]["applied"]["payment"], 10000)
+        statement = next(row for row in patient["documents"] if row["kind"] == "Billing statement")
+        self.assertEqual(statement["fields"]["Closing balance"], "$0.00")
+
+        second = post("charge", 5000, "2025-02-01")
+        post("insurance", 2000, "2025-02-01", target_charge_id=second)
+        post("adjustment", 500, "2025-02-01")
+        patient = self.get_account()
+        costs = {row["id"]: row for row in patient["charge_costs"]}
+        self.assertEqual(set(costs), {first, second})
+        self.assertEqual(sum(row["due_cents"] for row in costs.values()), 2500)
+        post("payment", 3000, "2025-03-01")
+        self.assertEqual(self.get_account()["unapplied_credit_cents"], 500)
+        reverse = self.client.post(f"/patients/1/billing/entries/{advance}/reversal", headers=self.admin,
+                                   json=dict(reason="Posted in error", reference=str(uuid4())))
+        self.assertEqual(reverse.status_code, 204)
+        patient = self.get_account()
+        self.assertEqual(patient["balance_cents"], 9500)
+        self.assertEqual(sum(row["due_cents"] for row in patient["charge_costs"]), 9500)
+        self.assertEqual(patient["unapplied_credit_cents"], 0)
+
     def test_coverage_revision_and_assistance_decision(self):
         coverage = dict(payer="Demo plan", member_id="DEMO-1", subscriber="Jordan Lee", relationship="self",
                         effective_on=date.today().isoformat(), revision=0)

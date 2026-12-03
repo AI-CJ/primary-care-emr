@@ -2,32 +2,45 @@ import { useState } from 'react'
 import { money } from '../billingData'
 import { formatPortalDate } from '../portalAppointments'
 
-type Entry = { type: string; service_on: string; change_cents: number; description: string }
+export type ChargeCost = {
+  id: number
+  service_on: string
+  description: string
+  billed_cents: number
+  due_cents: number
+  applied: Partial<Record<'insurance' | 'payment' | 'adjustment' | 'assistance', number>>
+}
 
-export default function VisitCosts({entries}: {entries: Entry[]}) {
-  const [choice, setChoice] = useState('')
-  if (!entries.length) return null
-  const dates = [...new Set(entries.map(e => e.service_on))].sort().reverse()
-  const day = dates.includes(choice) ? choice : dates[0]
-  const lines = entries.filter(row => row.service_on === day)
-  const total = (kind: string) => lines.filter(row => row.type.startsWith(kind)).reduce((sum, r) => sum + r.change_cents, 0)
-  const billed = total('Charge')
-  const net = lines.reduce((sum, r) => sum + r.change_cents, 0)
+export default function VisitCosts({charges, unapplied}: {charges: ChargeCost[]; unapplied: number}) {
+  const [selected, setSelected] = useState<number | null>(null)
+  const ordered = [...charges].sort((a, b) => b.service_on.localeCompare(a.service_on) || b.id - a.id)
+  const charge = ordered.find(item => item.id === selected) ?? ordered[0]
+  if (!charge && !unapplied) return null
+
+  const applied = charge?.applied ?? {}
   const parts = [
-    {key: 'payer', label: 'Insurance paid', cents: -total('Insurance payment')},
-    {key: 'credit', label: 'Discounts and assistance', cents: -total('Adjustment') - total('Financial assistance')},
-    {key: 'payment', label: 'You paid', cents: -total('Patient payment')},
-    {key: 'due', label: net < 0 ? 'Credit on this service date' : 'Remaining for this date', cents: Math.abs(net)},
+    {key: 'payer', label: 'Insurance paid', cents: applied.insurance ?? 0},
+    {key: 'credit', label: 'Discounts and assistance', cents: (applied.adjustment ?? 0) + (applied.assistance ?? 0)},
+    {key: 'payment', label: 'Patient payments applied', cents: applied.payment ?? 0},
+    {key: 'due', label: 'Remaining on this charge', cents: charge?.due_cents ?? 0},
   ]
-  const description = lines.find(row => row.type === 'Charge')?.description
-  return <section className="visit-costs" aria-label="Cost breakdown by service date">
+  return <section className="visit-costs" aria-label="Cost breakdown by charge">
     <div className="visit-cost-heading"><h3>Where your payments went</h3>
-      <label>Service date<select value={day} onChange={e => setChoice(e.target.value)}>{dates.map(value =>
-        <option value={value} key={value}>{formatPortalDate(value)}</option>)}</select></label></div>
-    {description && <p>{description}</p>}
-    <div className="visit-cost-ruler"><span>Charges for this date</span><b>{money(billed)}</b></div>
-    <div className="visit-cost-band" aria-hidden="true">{parts.filter(v => v.cents > 0).map(v =>
-      <i data-kind={v.key} key={v.key} style={{flexGrow:v.cents}}/>)}</div>
-    <ul>{parts.map(v => <li key={v.key}><i aria-hidden="true" data-kind={v.key}/><span>{v.label}</span><b>{money(v.cents || 0)}</b></li>)}</ul>
+      {charge && <label>Charge by service date
+        <select value={charge.id} onChange={event => setSelected(Number(event.target.value))}>
+          {ordered.map(item => <option key={item.id} value={item.id}>
+            {formatPortalDate(item.service_on)} · {item.description} (#{item.id})
+          </option>)}
+        </select>
+      </label>}
+    </div>
+    {charge && <>
+      <div className="visit-cost-ruler"><span>Charge amount</span><b>{money(charge.billed_cents)}</b></div>
+      <div className="visit-cost-band" aria-hidden="true">{parts.filter(part => part.cents > 0).map(part =>
+        <i data-kind={part.key} key={part.key} style={{flexGrow: part.cents}}/>)}</div>
+      <ul>{parts.map(part => <li key={part.key}><i aria-hidden="true" data-kind={part.key}/>
+        <span>{part.label}</span><b>{money(part.cents)}</b></li>)}</ul>
+    </>}
+    {unapplied > 0 && <p>Unapplied account credit: {money(unapplied)}</p>}
   </section>
 }

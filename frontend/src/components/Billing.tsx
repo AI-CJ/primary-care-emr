@@ -6,14 +6,14 @@ import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
 import { money, useBillingRead, usePostingReference } from '../billingData'
 import { Allocate, PaymentPlans, Reverse, type Charge, type Plan, type Save } from './PaymentPlans'
-import VisitCosts from './VisitCosts'
+import VisitCosts, { type ChargeCost } from './VisitCosts'
 import './Billing.css'
 
 type Insurance = { payer: string; member_id: string; group_number: string; subscriber: string; relationship: string; effective_on: string; revision: number }
 type Application = { messages: { body: string; from_staff: boolean; due_on: string | null; sent_on: string; operator?: string }[]; id: number; submitted_on: string; household_size: number; annual_income: number; note: string; status: string; decision_note: string | null; award_cents: number }
 type Document = { kind: string; id: number; day: string; title: string; fields: Record<string,string> }
 type Posting = { operator?: string; can_reverse?: boolean; target_charge_id?: number | null; id: number; type: string; description: string; posted_on: string; service_on: string; change_cents: number; balance_cents: number }
-type Account = { plans: Plan[]; charges?: Charge[]; activity: Posting[]; patient_id: number; patient_name: string; date_of_birth: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
+type Account = { charge_costs: ChargeCost[]; unapplied_credit_cents: number; plans: Plan[]; charges?: Charge[]; activity: Posting[]; patient_id: number; patient_name: string; date_of_birth: string; balance_cents: number | null; insurance: Insurance | null; documents: Document[]; applications: Application[] }
 const cents = (value: FormDataEntryValue | null) => Math.round(Number(value) * 100)
 
 function download(doc: Document, account: Account) {
@@ -230,7 +230,7 @@ export default function Billing({ patientId, archived = false, active = true }: 
     {notice && <p role="status">{notice}</p>}{actionError && <p role="alert">{actionError} <button type="button" onClick={() => { setActionError(''); setRevision(n => n + 1) }}>Refresh billing</button></p>}
     {account && <><div className={patientId === undefined ? 'patient-billing-overview' : ''}><div className="bill-balance"><div><small>{account.patient_name} · <PatientDob value={account.date_of_birth} /></small><h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
       <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
-      {patientId === undefined && <VisitCosts entries={account.activity}/>}</div>
+      <VisitCosts charges={account.charge_costs} unapplied={account.unapplied_credit_cents} /></div>
       <div className="bill-columns"><div><AccountActivity activity={account.activity} base={base} save={save} busy={busy} editable={patientId !== undefined && !archived}/>
         {patientId !== undefined && !archived && <Allocate charges={account.charges ?? []} plans={account.plans} base={base} save={save} busy={busy}/>}
         <PaymentPlans plans={account.plans}/><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
