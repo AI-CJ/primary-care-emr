@@ -32,6 +32,7 @@ type PortalOverview = {
 
 function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
   const [section, setSection] = useState<PortalSection>('health')
+  const [hasOpenedHome, setHasOpenedHome] = useState(false)
   const [visitsOffset, setVisitsOffset] = useState(0)
   const [referralsOffset, setReferralsOffset] = useState(0)
   const [reportId, setReportId] = useState<number>()
@@ -41,6 +42,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
 
   function navigate(next: PortalSection) {
     if (next === section) return
+    if (next === 'home') setHasOpenedHome(true)
     setReportId(undefined)
     setSource(undefined)
     moveFocus.current = true
@@ -136,7 +138,19 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
         </h2>
 
         {section === 'documents' && <Documents patientId={patient.id} />}
-        {section === 'home' && <PortalHome patientId={patient.id} onNavigate={navigate} onReport={id => { navigate('results'); setReportId(id) }} />}
+        {hasOpenedHome && (
+          <div hidden={section !== 'home'}>
+            <PortalHome
+              key={patient.id}
+              patientId={patient.id}
+              onNavigate={navigate}
+              onReport={id => {
+                navigate('results')
+                setReportId(id)
+              }}
+            />
+          </div>
+        )}
         {section !== 'home' && !isLoading && overview && (
           <div className="portal-grid" key={section}>
             {section === 'health' && <>

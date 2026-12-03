@@ -114,7 +114,7 @@ export default function PortalHome({ onNavigate, onReport, onThread, patientId, 
     {patientId === undefined && <img className="portal-home-photo" src={clinicWelcome} alt="" loading="lazy" />}
     {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={onReport} />}
     </div>
-    <div className="portal-directory"><h2 className="portal-home-heading">Your health at a glance</h2>
+    <div className="portal-directory"><h2 className="portal-home-heading">Explore your portal</h2>
     <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing', 'messages'].includes(action.section)).map(action =>
       <button className="portal-task" type="button" key={action.section}
         aria-labelledby={taskId + action.section + "-title"} aria-describedby={taskId + action.section + "-description"}

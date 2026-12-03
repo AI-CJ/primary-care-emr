@@ -65,7 +65,7 @@ export default function PortalAppointmentChangeRequests() {
       setData((current) => current ? { ...current, requests: [request, ...current.requests] } : current)
       setAppointmentId('')
       setKind('reschedule')
-      setNotice('Request sent for staff review. Your scheduled visit has not changed.')
+      setNotice('Your request is awaiting review. Your appointment remains scheduled.')
     } catch (reason) {
       setActionError(reason instanceof TypeError ? 'Unable to reach the server. Try again.'
         : reason instanceof Error ? reason.message : 'Unable to submit the request.')
@@ -109,7 +109,7 @@ export default function PortalAppointmentChangeRequests() {
               <option value="cancel">Cancel</option>
             </select>
             <button className="portal-primary-action" type="submit"
-              disabled={!selected || saving}>{saving ? 'Sending...' : 'Send request'}</button>
+              disabled={!selected || saving}>{saving ? 'Sending...' : kind === 'cancel' ? 'Request cancellation' : 'Request reschedule'}</button>
           </form>
         )}
         {actionError && <p role="alert">{actionError}</p>}
@@ -127,7 +127,7 @@ export default function PortalAppointmentChangeRequests() {
                 <span>Sent <time dateTime={request.created_at}>
                   {new Date(request.created_at).toLocaleString()}
                 </time></span>
-                <span>{request.status === 'pending' ? 'Awaiting staff review'
+                <span>{request.status === 'pending' ? 'Awaiting review'
                   : 'Reviewed by staff (change not confirmed)'}</span>
               </li>)}
             </ul>
