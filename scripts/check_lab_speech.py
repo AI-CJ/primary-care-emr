@@ -31,6 +31,24 @@ def await_speech(trace, offset, expected, *, timeout=12):
     raise AssertionError(f"Orca did not announce {expected!r}. Heard {lines!r}")
 
 
+def tab_to_first_patient(page, trace, patient, name):
+    # Enter the loaded queue as a keyboard user. Let Orca catch up with the
+    # page transition at the pager before measuring speech for the first row.
+    search = page.get_by_role("searchbox", name="Search lab results")
+    next_page = page.get_by_role("navigation", name="Lab review pages").get_by_role("button", name="Next")
+    search.click()
+    expect(search).to_be_focused()
+    offset = trace.seek(0, 2)
+    key("Tab")
+    expect(next_page).to_be_focused()
+    await_speech(trace, offset, ["Next"])
+    offset = trace.seek(0, 2)
+    key("Tab")
+    expect(patient).to_be_focused()
+    await_speech(trace, offset, [name])
+    return offset
+
+
 def check_row(page, trace):
     row = page.locator(".pending-lab-row").first
     expect(row).to_be_visible()
@@ -40,10 +58,7 @@ def check_row(page, trace):
     test = row.locator(".pending-lab-title strong").inner_text()
     review = row.get_by_role("button", name=f"Review result: {test} for {name}", exact=True)
 
-    # Start at the first patient's chart control, then use native browse-mode keys.
-    offset = trace.seek(0, 2)
-    patient.focus()
-    await_speech(trace, offset, [name])
+    offset = tab_to_first_patient(page, trace, patient, name)
     for _ in range(8):
         try:
             lines = await_speech(trace, offset, [name, dob, test], timeout=1)
@@ -57,7 +72,7 @@ def check_row(page, trace):
     print("Orca reading the first lab row:", " | ".join(lines), flush=True)
 
     # Return to the chart control so Tab takes the documented path to review.
-    patient.focus()
+    tab_to_first_patient(page, trace, patient, name)
     offset = trace.seek(0, 2)
     key("Tab")
     expect(review).to_be_focused()
