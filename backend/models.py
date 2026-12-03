@@ -901,6 +901,7 @@ class PortalThread(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
     recipient: Mapped[str] = mapped_column(String(12))
+    lab_order_id: Mapped[int | None] = mapped_column(ForeignKey("lab_orders.id", ondelete="RESTRICT"))
     subject: Mapped[str] = mapped_column(String(120))
 
 

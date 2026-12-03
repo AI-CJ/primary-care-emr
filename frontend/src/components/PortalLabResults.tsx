@@ -1,27 +1,34 @@
+import type { ReportContext } from '../portalNavigation'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { PortalLabOrder } from '../types'
-import { groupPortalLabOrders, type ReleasedOrder } from '../portalLabGroups'
+import { groupPortalLabOrders, reportDay, type ReleasedOrder } from '../portalLabGroups'
 import { formatPortalDate } from '../portalAppointments'
 import { portalLabOrdersPath } from '../portalLabOrderRoutes'
 
 type PortalLabResultsProps = {
   // Staff preview supplies a chart ID. Patient sign-in uses the session-scoped route.
+  reportId?: number
+  onAsk?: (context: ReportContext) => void
+  onList: () => void
   patientId?: number
 }
 
-function ReleasedResults({ records }: { records: ReleasedOrder[] }) {
+function ReleasedResults({ records, onAsk }: { records: ReleasedOrder[]; onAsk?: PortalLabResultsProps['onAsk'] }) {
   return <ul className="portal-records portal-released-results">{records.map(order =>
     <li key={order.id}>
       <strong>{order.test_name}</strong>
       <span className="portal-record-status">Shared by the clinic</span>
-      <span>Reported <time dateTime={order.result.reported_at}>{formatPortalDate(order.result.reported_at.slice(0,10))}</time></span>
+      <span>Reported <time dateTime={order.result.reported_at}>{formatPortalDate(reportDay(order.result.reported_at))}</time></span>
       <span>Collected <time dateTime={order.result.collected_on}>{formatPortalDate(order.result.collected_on)}</time></span>
       <div className="portal-result-text"><strong>Result as recorded</strong><p>{order.result.result_text}</p></div>
+      {onAsk && <button type="button" className="secondary-action-button" onClick={() => onAsk({
+        orderId: order.id, name: order.test_name, reportedAt: order.result.reported_at,
+      })}>Ask about this result</button>}
     </li>)}</ul>
 }
 
-function PortalLabResults({ patientId }: PortalLabResultsProps) {
+function PortalLabResults({ patientId, reportId, onAsk, onList }: PortalLabResultsProps) {
   const [orders, setOrders] = useState<PortalLabOrder[] | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -63,6 +70,16 @@ function PortalLabResults({ patientId }: PortalLabResultsProps) {
 
   const { recent: recentResults, older: olderResults, pending: pendingRequests, awaitingRelease, cancelled: cancelledRequests } = groupPortalLabOrders(orders ?? [])
 
+  if (reportId !== undefined && !isLoading && !error) {
+    const selected = [...recentResults, ...olderResults].find(order => order.id === reportId)
+    return <section className="portal-card" aria-labelledby="report-heading">
+      <h2 id="report-heading">Shared lab report</h2>
+      {selected ? <ReleasedResults records={[selected]} onAsk={onAsk} /> :
+        <p role="status">This report is no longer available in your shared results.</p>}
+      <button type="button" className="secondary-action-button" onClick={onList}>View all lab results</button>
+    </section>
+  }
+
   return (
     <section className="portal-card" aria-labelledby="portal-lab-results">
       <h2 id="portal-lab-results">My lab requests and results</h2>
@@ -90,10 +107,10 @@ function PortalLabResults({ patientId }: PortalLabResultsProps) {
       {!isLoading && !error && recentResults.length > 0 && (
         <div className="portal-lab-group">
           <h3>Results shared by your clinic ({recentResults.length + olderResults.length})</h3>
-          <ReleasedResults records={recentResults} />
+          <ReleasedResults records={recentResults} onAsk={onAsk} />
           {olderResults.length > 0 && <details>
             <summary>Earlier results ({olderResults.length})</summary>
-            <ReleasedResults records={olderResults} />
+            <ReleasedResults records={olderResults} onAsk={onAsk} />
           </details>}
         </div>
       )}

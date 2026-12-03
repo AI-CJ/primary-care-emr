@@ -34,12 +34,14 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
   const [section, setSection] = useState<PortalSection>('health')
   const [visitsOffset, setVisitsOffset] = useState(0)
   const [referralsOffset, setReferralsOffset] = useState(0)
+  const [reportId, setReportId] = useState<number>()
   const [source, setSource] = useState<PlanSource>()
   const sectionHeading = useRef<HTMLHeadingElement>(null)
   const moveFocus = useRef(false)
 
   function navigate(next: PortalSection) {
     if (next === section) return
+    setReportId(undefined)
     setSource(undefined)
     moveFocus.current = true
     setSection(next)
@@ -134,7 +136,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
         </h2>
 
         {section === 'documents' && <Documents patientId={patient.id} />}
-        {section === 'home' && <PortalHome patientId={patient.id} onNavigate={navigate} />}
+        {section === 'home' && <PortalHome patientId={patient.id} onNavigate={navigate} onReport={id => { navigate('results'); setReportId(id) }} />}
         {section !== 'home' && !isLoading && overview && (
           <div className="portal-grid" key={section}>
             {section === 'health' && <>
@@ -148,7 +150,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
               <PortalVisits focusId={source?.kind === 'visit' ? source.id : undefined} patientId={patient.id} offset={visitsOffset} onPage={setVisitsOffset} />
             </>}
             {section === 'results' && <>
-              <PortalLabResults key={patient.id} patientId={patient.id} />
+              <PortalLabResults reportId={reportId} onList={() => setReportId(undefined)} key={patient.id} patientId={patient.id} />
               <PortalReferrals focusId={source?.kind === 'referral' ? source.id : undefined} patientId={patient.id} offset={referralsOffset} onPage={setReferralsOffset} />
               <ImagingHistory key={patient.id} patientId={patient.id} />
             </>}

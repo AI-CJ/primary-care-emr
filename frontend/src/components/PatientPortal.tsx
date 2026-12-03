@@ -52,8 +52,12 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
   function navigate(next: PortalSection) {
     if (next === section) return
     if (section === 'messages' && !mayLeaveMessage()) return
-    history.navigate({ ...history.route, section: next, source: undefined, messages: section === 'messages' ? portalHome.messages : messages })
+    history.navigate({ ...history.route, section: next, source: undefined, reportId: undefined, messages: section === 'messages' ? portalHome.messages : messages })
     setVisited((current) => current.includes(next) ? current : [...current, next])
+  }
+
+  function openReport(reportId?: number) {
+    history.navigate({ ...history.route, section: 'results', source: undefined, reportId })
   }
 
   function openSource(source: PlanSource) {
@@ -61,7 +65,7 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
     const destination = visits ? 'visits' : 'results'
     const size = visits ? 5 : 3
     history.record({ ...history.route, source }, true)
-    history.navigate({ ...history.route, section: destination, source,
+    history.navigate({ ...history.route, section: destination, source, reportId: undefined,
       [visits ? 'visitsOffset' : 'referralsOffset']: Math.floor(source.index / size) * size })
     setVisited(current => current.includes(destination) ? current : [...current, destination])
   }
@@ -89,7 +93,7 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
           <h2 ref={sectionHeading} tabIndex={-1}>{portalSections.find((item) => item.id === section)?.label}</h2>
           <p>{portalSectionDescriptions[section]}</p>
         </div>}
-        {section === 'home' && <><PortalHome onNavigate={navigate} /><PracticeContacts /></>}
+        {section === 'home' && <><PortalHome onNavigate={navigate} onReport={openReport} /><PracticeContacts /></>}
         {section === 'health' && <div className="portal-grid">
           <PortalProblemList />
           <PortalMedications />
@@ -103,7 +107,10 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
             onPage={offset => history.navigate({ ...history.route, source: undefined, visitsOffset: offset })} />}
         </div>}
         {section === 'results' && <div className="portal-grid portal-results-grid">
-          <PortalLabResults />
+          <PortalLabResults reportId={history.route.reportId} onList={() => openReport()} onAsk={report => {
+            history.navigate({ ...history.route, section: 'messages', messages: { thread: null, composing: true, report } })
+            setVisited(current => current.includes('messages') ? current : [...current, 'messages'])
+          }} />
           <PortalReferrals focusId={history.route.source?.kind === 'referral' ? history.route.source.id : undefined} offset={history.route.referralsOffset ?? 0}
             onPage={offset => history.navigate({ ...history.route, source: undefined, referralsOffset: offset })} />
           <ImagingHistory />

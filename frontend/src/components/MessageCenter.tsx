@@ -1,4 +1,5 @@
-import type { MessageLocation } from '../portalNavigation'
+import { reportDay } from '../portalLabGroups'
+import type { MessageLocation, ReportContext } from '../portalNavigation'
 import PatientDob from './PatientDob'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
@@ -9,10 +10,11 @@ import './Communication.css'
 const teams = { office: 'Office staff', provider: 'Your provider', billing: 'Billing' }
 type Team = keyof typeof teams
 type Thread = { id: number; subject: string; patient: string; date_of_birth: string; recipient: Team; awaiting_staff: boolean; updated_at: string }
-type Item = { id: number; author?: string; patient_sender: boolean; sent_at: string; body: string }
+type SharedReport = { kind: 'lab_report'; order_id: number; test_name: string; reported_at: string; collected_on: string; result_text: string }
+type Item = { report?: SharedReport | null; id: number; author?: string; patient_sender: boolean; sent_at: string; body: string }
 const when = (value: string) => new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
 
-function Composer({base, thread, onSent, onCancel}: {base: string; thread?: Thread; onSent: (id: number) => void; onCancel?: () => void}) {
+function Composer({base, thread, report, onSent, onCancel}: {base: string; report?: ReportContext; thread?: Thread; onSent: (id: number) => void; onCancel?: () => void}) {
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
@@ -24,7 +26,7 @@ function Composer({base, thread, onSent, onCancel}: {base: string; thread?: Thre
     const form = event.currentTarget
     const fields = new FormData(form)
     const body = String(fields.get('body')).trim()
-    const data = thread ? {thread_id: thread.id, body} : {recipient: fields.get('recipient'), subject: String(fields.get('subject')).trim(), body}
+    const data = thread ? {thread_id: thread.id, body} : {recipient: report ? 'provider' : fields.get('recipient'), report: report ? { kind: 'lab_report', order_id: report.orderId } : undefined, subject: String(fields.get('subject')).trim(), body}
     running.current = true; setBusy(true); setError('')
     try {
       const response = await apiFetch(API_BASE_URL + base + (thread ? '/reply' : ''), {method:'POST', headers:{'Content-Type':'application/json'},
@@ -37,9 +39,10 @@ function Composer({base, thread, onSent, onCancel}: {base: string; thread?: Thre
   }
   return <form className="correspondence-form" data-unsaved={dirty || undefined} onChange={() => setDirty(true)} onSubmit={submit}>
     <fieldset disabled={busy}><legend>{thread ? 'Reply to this conversation' : 'New message'}</legend>
-      {!thread && <><label>Send to<select name="recipient" required defaultValue=""><option value="" disabled>Choose a recipient</option>
+      {!thread && <>{report && <p>Attached report: {report.name} · {reportDay(report.reportedAt)}</p>}
+        <label>Send to<select name="recipient" required disabled={Boolean(report)} defaultValue={report ? 'provider' : ''}><option value="" disabled>Choose a recipient</option>
         {Object.entries(teams).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label>Subject<input name="subject" maxLength={120} required/></label></>}
+        <label>Subject<input name="subject" defaultValue={report ? ('Question about ' + report.name).slice(0, 120) : ''} maxLength={120} required/></label></>}
       <label>{thread ? 'Your reply' : 'Your message'}<textarea name="body" maxLength={4000} rows={4} required/></label>
       <div className="comm-actions"><button>{thread ? 'Send reply' : 'Send message'}</button>
         {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}</div>
@@ -53,6 +56,10 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
   const team = thread.recipient === 'provider' && staff ? 'Provider' : teams[thread.recipient]
   return <article className="conversation" aria-label="Open conversation"><h3 tabIndex={-1}>{thread.subject}</h3><p>{thread.patient} · <PatientDob value={thread.date_of_birth} /> · {team}</p>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading conversation…</p>}
+    {data?.[0] && 'report' in data[0] && (data[0].report ? <details className="portal-result-text">
+      <summary>{data[0].report.test_name} · {reportDay(data[0].report.reported_at)}</summary>
+      <p>Collected {data[0].report.collected_on}</p><p>{data[0].report.result_text}</p>
+    </details> : <p>The attached report is no longer available.</p>)}
     <ol className="message-history">{data?.map(item => <li key={item.id} data-own={item.patient_sender !== staff}>
       <header><strong>{item.patient_sender ? (staff ? 'Patient' : 'You') : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
       <p>{item.body}</p></li>)}</ol>
@@ -85,7 +92,7 @@ export default function MessageCenter({staff = false, admin = false, active = tr
     previousView.current = { selected, compose }
     if (!active) { focusAfterAction.current = ''; return }
     if (!focusAfterAction.current && (previous.selected !== selected || previous.compose !== compose)) {
-      if (compose) focusAfterAction.current = 'select[name="recipient"]'
+      if (compose) focusAfterAction.current = location?.report ? 'textarea[name="body"]' : 'select[name="recipient"]'
       else if (selected !== null) focusAfterAction.current = '.conversation h3'
       else focusAfterAction.current = previous.selected ? '[data-thread-id="' + previous.selected + '"]' : '.new-message'
     }
@@ -113,7 +120,7 @@ export default function MessageCenter({staff = false, admin = false, active = tr
       <div className="comm-actions">{!staff && <button className="new-message" onClick={() => open(null,true)}>New message</button>}
         <button onClick={refresh}>Refresh inbox</button></div></div>
     {error && <p role="alert">{error}</p>}{notice && <p className="comm-notice" role="status" tabIndex={-1}>{notice}</p>}
-    {compose ? <Composer base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';move(id, false, true);setNotice('Message sent.');refresh()}}/> :
+    {compose ? <Composer key={location?.report?.orderId ?? 'general'} report={location?.report} base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';move(id, false, true);setNotice('Message sent.');refresh()}}/> :
       thread ? <><button className="comm-back" onClick={() => open(null)}>← Back to conversations</button>
         <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {focusAfterAction.current = '.comm-notice';setNotice('Reply sent.');refresh()}}/></> :
       <>{staff && <label className="comm-filter">Reply status<select value={awaiting ? 'awaiting' : 'all'}

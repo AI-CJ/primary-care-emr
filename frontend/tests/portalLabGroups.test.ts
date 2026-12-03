@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groupPortalLabOrders } from '../src/portalLabGroups.ts'
+import { groupPortalLabOrders, reportDay } from '../src/portalLabGroups.ts'
 import type { PortalLabOrder } from '../src/types.ts'
 
 function order(id: number, status: PortalLabOrder['status'], released = false): PortalLabOrder {
@@ -28,4 +28,14 @@ test('only resulted orders with a returned result are classified as released', (
 
 test('empty list stays empty', () => {
   assert.deepEqual(groupPortalLabOrders([]), { recent: [], older: [], pending: [], awaitingRelease: [], cancelled: [] })
+})
+
+test('report links use the same calendar day and chronology for SQLite and PostgreSQL timestamps', () => {
+  const old = order(4, 'resulted', true)
+  const latest = order(2, 'resulted', true)
+  old.result!.reported_at = '2026-11-01T23:30:00'
+  latest.result!.reported_at = '2026-11-01T19:00:00-05:00'
+  assert.equal(reportDay(latest.result!.reported_at), '2026-11-02')
+  assert.equal(reportDay('2026-11-02T00:00:00'), '2026-11-02')
+  assert.deepEqual(groupPortalLabOrders([old, latest]).recent.map(item => item.id), [2, 4])
 })
