@@ -114,15 +114,7 @@ from backend.lab_orders import (
     release_lab_result,
     update_lab_order_indications,
 )
-from backend.referrals import (
-    cancel_referral,
-    complete_referral,
-    create_referral,
-    list_referrals,
-    list_patient_referrals,
-    list_portal_preview_referrals,
-    list_pending_referrals,
-)
+from backend.referral_routes import register_referral_routes
 from backend.scheduling import (
     cancel_appointment,
     check_in_appointment,
@@ -184,13 +176,6 @@ from backend.schemas import (
     PatientLabOrderRead,
     PortalLabOrderSummary,
     UnreleasedLabResultRead,
-    ReferralCancel,
-    ReferralComplete,
-    ReferralCreate,
-    ReferralRead,
-    PatientReferralRead,
-    PortalReferralSummary,
-    PendingReferralRead,
     MedicationCreate,
     MedicationRead,
     PortalMedicationSummary,
@@ -201,7 +186,6 @@ from backend.schemas import (
     PatientTimelineEntry,
     ProblemCreate,
     ProblemRead,
-    ScheduleEntryRead,
     DailyScheduleEntryRead,
     SchedulePatientRead,
     VitalCreate,
@@ -2001,106 +1985,7 @@ def release_order_result(order_id: int):
         return result
 
 
-@app.get(
-    "/worklists/pending-referrals",
-    response_model=list[PendingReferralRead],
-)
-def read_pending_referrals():
-    with Session(engine) as session:
-        return [
-            PendingReferralRead(
-                **ReferralRead.model_validate(referral).model_dump(),
-                patient_id=patient.id,
-                patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
-                date_of_birth=patient.date_of_birth,
-                visit_date=visit_date,
-            )
-            for referral, visit_date, patient in list_pending_referrals(session)
-        ]
-
-
-@app.get(
-    "/patients/{patient_id}/portal-preview/referrals",
-    response_model=list[PortalReferralSummary],
-)
-def read_portal_preview_referrals(
-    patient_id: int,
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=3, ge=1, le=100),
-):
-    with Session(engine) as session:
-        return list_portal_preview_referrals(session, patient_id, offset=offset, limit=limit)
-
-
-@app.get("/portal/referrals", response_model=list[PortalReferralSummary])
-def read_portal_referrals(
-    account: UserAccount = Depends(_current_patient_account),
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=3, ge=1, le=100),
-):
-    with Session(engine) as session:
-        return list_portal_preview_referrals(session, account.patient_id, offset=offset, limit=limit)
-
-
-@app.get(
-    "/patients/{patient_id}/referrals",
-    response_model=list[PatientReferralRead],
-)
-def read_patient_referrals(patient_id: int):
-    with Session(engine) as session:
-        return [
-            PatientReferralRead(
-                **ReferralRead.model_validate(referral).model_dump(),
-                visit_date=visit_date,
-            )
-            for referral, visit_date in list_patient_referrals(session, patient_id)
-        ]
-
-
-@app.get(
-    "/encounters/{encounter_id}/referrals",
-    response_model=list[ReferralRead],
-)
-def read_encounter_referrals(encounter_id: int):
-    with Session(engine) as session:
-        return list_referrals(session, encounter_id)
-
-
-@app.post(
-    "/encounters/{encounter_id}/referrals",
-    response_model=ReferralRead,
-    status_code=201,
-)
-def add_encounter_referral(encounter_id: int, referral_data: ReferralCreate):
-    with Session(engine) as session:
-        referral = create_referral(session, encounter_id, referral_data)
-        session.commit()
-        session.refresh(referral)
-        return referral
-
-
-@app.post(
-    "/referrals/{referral_id}/cancel",
-    response_model=ReferralRead,
-)
-def cancel_referral_request(referral_id: int, cancellation: ReferralCancel):
-    with Session(engine) as session:
-        referral = cancel_referral(session, referral_id, cancellation)
-        session.commit()
-        session.refresh(referral)
-        return referral
-
-
-@app.post(
-    "/referrals/{referral_id}/complete",
-    response_model=ReferralRead,
-)
-def complete_referral_request(referral_id: int, follow_up: ReferralComplete):
-    with Session(engine) as session:
-        referral = complete_referral(session, referral_id, follow_up)
-        session.commit()
-        session.refresh(referral)
-        return referral
+register_referral_routes(app, lambda: Session(engine), _current_patient_account)
 
 
 def appointment_notes(session, appointment_ids):

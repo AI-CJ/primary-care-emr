@@ -168,7 +168,7 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
                 409,
             )
             self.assertEqual(
-                client.post(f"/patients/99999/archive", headers=admin).status_code,
+                client.post("/patients/99999/archive", headers=admin).status_code,
                 404,
             )
             self.assertEqual(

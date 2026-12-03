@@ -14,7 +14,7 @@ from backend.lab_orders import (
     read_lab_result,
     record_lab_result,
 )
-from backend.models import Base, Encounter, LabResult, Patient
+from backend.models import Base, Encounter, Patient
 from backend.schemas import LabOrderCreate, LabOrderRead, LabResultCreate, LabResultRead
 
 
