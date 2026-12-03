@@ -8,7 +8,7 @@ const statusLabels: Record<PortalReferralSummary['status'], string> = {
   cancelled: 'Cancelled',
 }
 
-export default function PortalReferrals({ patientId, offset, onPage }: HistoryPageProps) {
+export default function PortalReferrals({ patientId, offset, onPage, focusId }: HistoryPageProps) {
   return (
     <section className="portal-card" aria-labelledby="portal-referrals">
       <h2 id="portal-referrals">My referrals</h2>
@@ -17,7 +17,7 @@ export default function PortalReferrals({ patientId, offset, onPage }: HistoryPa
       </p>
 
       <PortalHistoryPage<PortalReferralSummary> path={portalReferralsPath(patientId)} noun="referrals"
-        size={3} offset={offset} onPage={onPage} empty="No specialist referrals are recorded in your chart.">
+        size={3} offset={offset} onPage={onPage} focusId={focusId} empty="No specialist referrals are recorded in your chart.">
         {referral => <>
           <strong>{referral.specialty}</strong>
           <span>Status: {statusLabels[referral.status]}</span>

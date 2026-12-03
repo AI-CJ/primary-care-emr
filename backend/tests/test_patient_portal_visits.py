@@ -95,6 +95,26 @@ class PatientPortalVisitTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
+    def test_care_plan_shares_only_signed_instructions_even_without_goals(self):
+        with patch("backend.main.engine", self.engine), TestClient(app) as client:
+            patient = self.login(client, "avery.portal")
+            staff = self.login(client, "clinic.staff", "Fictional staff password!")
+            path = f"/patients/{self.patient_id}/portal-preview/care-plan"
+            response = client.get(f"/portal/care-plan?patient_id={self.other_id}", headers=patient)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(client.get(path, headers=staff).json(), response.json())
+            plan = response.json()
+            self.assertEqual(plan["goals"], [])
+            self.assertEqual(len(plan["instructions"]), 1)
+            self.assertEqual(plan["instructions"][0]["patient_instructions"], "Bring fictional readings next time")
+            self.assertEqual(plan["instructions"][0]["id"], plan["latest_visit"]["id"])
+            self.assertEqual(plan["instructions"][0]["history_index"], 0)
+            for private in ("Draft-only", "Another patient", "Private clinical", "subjective"):
+                self.assertNotIn(private, response.text)
+            self.assertEqual(client.get(path, headers=patient).status_code, 403)
+            self.assertEqual(client.get("/portal/care-plan", headers=staff).status_code, 403)
+            self.assertEqual(client.get("/portal/care-plan").status_code, 401)
+
     def test_older_pages_match_staff_preview_and_keep_patient_scope(self):
         with patch("backend.main.engine", self.engine), TestClient(app) as client:
             patient = self.login(client, "avery.portal")

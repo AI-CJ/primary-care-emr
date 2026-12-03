@@ -3,6 +3,7 @@ import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 
 export type HistoryPageProps = {
   patientId?: number
+  focusId?: number
   offset: number
   onPage: (offset: number) => void
 }
@@ -11,6 +12,7 @@ interface Props<T> {
   path: string
   noun: string
   size: number
+  focusId?: number
   offset: number
   onPage: (offset: number) => void
   empty: string
@@ -18,7 +20,7 @@ interface Props<T> {
 }
 
 export default function PortalHistoryPage<T extends { id: number }>({
-  path, noun, size, offset, onPage, empty, children,
+  path, noun, size, offset, onPage, empty, children, focusId,
 }: Props<T>) {
   // One extra record answers whether an older page exists without a second count query.
   const url = API_BASE_URL + path + '?' + new URLSearchParams({
@@ -45,6 +47,10 @@ export default function PortalHistoryPage<T extends { id: number }>({
     return () => controller.abort()
   }, [url, attempt])
 
+  useEffect(() => {
+    if (focusId && result?.url === url) document.getElementById(`portal-${noun}-${focusId}`)?.focus()
+  }, [focusId, noun, result, url])
+
   if (!result || result.url !== url) return <p role="status">Loading {noun}...</p>
   if (result.error) return <>
     <p role="alert">{result.error}</p>
@@ -55,7 +61,7 @@ export default function PortalHistoryPage<T extends { id: number }>({
   return <>
     {rows.length > 0 ? <>
       <p role="status">Showing {noun} {offset + 1}–{offset + rows.length}</p>
-      <ul className="portal-records">{rows.map(row => <li key={row.id}>{children(row)}</li>)}</ul>
+      <ul className="portal-records">{rows.map(row => <li key={row.id} id={`portal-${noun}-${row.id}`} tabIndex={-1}>{children(row)}</li>)}</ul>
     </> : <p>{offset ? 'No older records on this page.' : empty}</p>}
     {(offset > 0 || result.rows.length > size) && <nav aria-label={noun + ' history pages'}>
       <button type="button" className="secondary-action-button" disabled={!offset}

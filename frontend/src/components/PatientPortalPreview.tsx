@@ -1,7 +1,7 @@
 import PatientDob from './PatientDob'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
-import type { Patient, PortalAllergySummary, PortalCareGoalSummary, PortalMedicationSummary, PortalProblemSummary } from '../types'
+import type { Patient, PortalAllergySummary, PortalMedicationSummary, PortalProblemSummary } from '../types'
 import './PatientPortalPreview.css'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
@@ -14,7 +14,7 @@ import PortalLabResults from './PortalLabResults'
 import PortalReferrals from './PortalReferrals'
 import { ImagingHistory } from './ChartHistory'
 import Immunizations from './Immunizations'
-import PortalCareGoals from './PortalCareGoals'
+import PortalCarePlan, { type PlanSource } from './PortalCarePlan'
 import PortalProblemList from './PortalProblemList'
 import PortalMedications from './PortalMedications'
 import PortalAllergies from './PortalAllergies'
@@ -28,18 +28,19 @@ type PortalOverview = {
   problems: PortalProblemSummary[]
   medications: PortalMedicationSummary[]
   allergies: PortalAllergySummary[]
-  careGoals: PortalCareGoalSummary[]
 }
 
 function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
   const [section, setSection] = useState<PortalSection>('health')
   const [visitsOffset, setVisitsOffset] = useState(0)
   const [referralsOffset, setReferralsOffset] = useState(0)
+  const [source, setSource] = useState<PlanSource>()
   const sectionHeading = useRef<HTMLHeadingElement>(null)
   const moveFocus = useRef(false)
 
   function navigate(next: PortalSection) {
     if (next === section) return
+    setSource(undefined)
     moveFocus.current = true
     setSection(next)
   }
@@ -73,14 +74,13 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
       setOverview(null)
 
       try {
-        const [problems, medications, allergies, careGoals] = await Promise.all([
+        const [problems, medications, allergies] = await Promise.all([
           loadRecords<PortalProblemSummary[]>('portal-preview/problems'),
           loadRecords<PortalMedicationSummary[]>('portal-preview/medications'),
           loadRecords<PortalAllergySummary[]>('portal-preview/allergies'),
-          loadRecords<PortalCareGoalSummary[]>('portal-preview/care-goals'),
         ])
         if (!controller.signal.aborted) {
-          setOverview({ problems, medications, allergies, careGoals })
+          setOverview({ problems, medications, allergies })
         }
       } catch (requestError) {
         if (!controller.signal.aborted) {
@@ -145,15 +145,21 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
             </>}
             {section === 'visits' && <>
               <PortalAppointments key={patient.id} patientId={patient.id} />
-              <PortalVisits patientId={patient.id} offset={visitsOffset} onPage={setVisitsOffset} />
+              <PortalVisits focusId={source?.kind === 'visit' ? source.id : undefined} patientId={patient.id} offset={visitsOffset} onPage={setVisitsOffset} />
             </>}
             {section === 'results' && <>
               <PortalLabResults key={patient.id} patientId={patient.id} />
-              <PortalReferrals patientId={patient.id} offset={referralsOffset} onPage={setReferralsOffset} />
+              <PortalReferrals focusId={source?.kind === 'referral' ? source.id : undefined} patientId={patient.id} offset={referralsOffset} onPage={setReferralsOffset} />
               <ImagingHistory key={patient.id} patientId={patient.id} />
             </>}
             {section === 'immunizations' && <Immunizations key={patient.id} patientId={patient.id} />}
-            {section === 'care' && <PortalCareGoals goals={overview.careGoals} />}
+            {section === 'care' && <PortalCarePlan key={patient.id} patientId={patient.id} onSource={next => {
+              const visits = next.kind === 'visit'
+              navigate(visits ? 'visits' : 'results')
+              setSource(next)
+              if (visits) setVisitsOffset(Math.floor(next.index / 5) * 5)
+              else setReferralsOffset(Math.floor(next.index / 3) * 3)
+            }} />}
           </div>
         )}
       </div>

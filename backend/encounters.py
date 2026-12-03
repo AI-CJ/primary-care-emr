@@ -12,7 +12,7 @@ from backend.schemas import EncounterAddendumCreate, EncounterCreate, EncounterU
 
 
 def list_portal_preview_visits(
-    session: Session, patient_id: int, *, offset: int = 0, limit: int = 5
+    session: Session, patient_id: int, *, offset: int = 0, limit: int | None = 5
 ) -> list[PortalVisitSummary]:
     """Return finalized visit headers without clinical note text."""
     if session.get(Patient, patient_id) is None:

@@ -1,9 +1,10 @@
+import type { PlanSource } from './components/PortalCarePlan'
 import type { SectionOption } from './components/SectionNavigation'
 
 export type PortalSection = 'home' | 'messages' | 'billing' | 'documents' | 'health' | 'immunizations' | 'visits' | 'results' | 'care' | 'preferences'
 
 export type MessageLocation = { thread: number | null; composing: boolean }
-export type PortalLocation = { section: PortalSection; messages: MessageLocation; visitsOffset?: number; referralsOffset?: number }
+export type PortalLocation = { section: PortalSection; messages: MessageLocation; visitsOffset?: number; referralsOffset?: number; source?: PlanSource }
 export const portalHome: PortalLocation = { section: 'home', messages: { thread: null, composing: false } }
 
 export const portalSections: SectionOption<PortalSection>[] = [
@@ -27,7 +28,7 @@ export const portalSectionDescriptions: Record<PortalSection, string> = {
   immunizations: 'Review your recorded vaccination history and documented dates.',
   visits: 'Review scheduled appointments, visit summaries and appointment change requests.',
   results: 'Find test results shared by the clinic, lab requests and specialist referrals.',
-  care: 'Follow your care goals and progress.',
+  care: 'Review visit instructions, shared referrals and progress on your goals.',
   billing: 'Review your balance, manage insurance and get help with visit costs.',
   preferences: 'Choose how you prefer to receive clinic updates.',
 }

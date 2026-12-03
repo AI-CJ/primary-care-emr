@@ -13,7 +13,7 @@ import PortalMedications from './PortalMedications'
 import PortalAllergies from './PortalAllergies'
 import PortalVitals from './PortalVitals'
 import PortalVisits from './PortalVisits'
-import PortalCareGoals from './PortalCareGoals'
+import PortalCarePlan, { type PlanSource } from './PortalCarePlan'
 import PortalLabResults from './PortalLabResults'
 import PortalReferrals from './PortalReferrals'
 import { ImagingHistory } from './ChartHistory'
@@ -52,8 +52,18 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
   function navigate(next: PortalSection) {
     if (next === section) return
     if (section === 'messages' && !mayLeaveMessage()) return
-    history.navigate({ ...history.route, section: next, messages: section === 'messages' ? portalHome.messages : messages })
+    history.navigate({ ...history.route, section: next, source: undefined, messages: section === 'messages' ? portalHome.messages : messages })
     setVisited((current) => current.includes(next) ? current : [...current, next])
+  }
+
+  function openSource(source: PlanSource) {
+    const visits = source.kind === 'visit'
+    const destination = visits ? 'visits' : 'results'
+    const size = visits ? 5 : 3
+    history.record({ ...history.route, source }, true)
+    history.navigate({ ...history.route, section: destination, source,
+      [visits ? 'visitsOffset' : 'referralsOffset']: Math.floor(source.index / size) * size })
+    setVisited(current => current.includes(destination) ? current : [...current, destination])
   }
 
   useLayoutEffect(() => {
@@ -89,13 +99,13 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
         {visited.includes('visits') && <div className="portal-grid portal-visits-grid" hidden={section !== 'visits'}>
           {section === 'visits' && <PortalAppointments />}
           <PortalAppointmentChangeRequests />
-          {section === 'visits' && <PortalVisits offset={history.route.visitsOffset ?? 0}
-            onPage={offset => history.navigate({ ...history.route, visitsOffset: offset })} />}
+          {section === 'visits' && <PortalVisits focusId={history.route.source?.kind === 'visit' ? history.route.source.id : undefined} offset={history.route.visitsOffset ?? 0}
+            onPage={offset => history.navigate({ ...history.route, source: undefined, visitsOffset: offset })} />}
         </div>}
         {section === 'results' && <div className="portal-grid portal-results-grid">
           <PortalLabResults />
-          <PortalReferrals offset={history.route.referralsOffset ?? 0}
-            onPage={offset => history.navigate({ ...history.route, referralsOffset: offset })} />
+          <PortalReferrals focusId={history.route.source?.kind === 'referral' ? history.route.source.id : undefined} offset={history.route.referralsOffset ?? 0}
+            onPage={offset => history.navigate({ ...history.route, source: undefined, referralsOffset: offset })} />
           <ImagingHistory />
         </div>}
         {visited.includes('billing') && <div hidden={section !== 'billing'}><Billing active={section === 'billing'} /><PracticeContacts /></div>}
@@ -106,7 +116,7 @@ export default function PatientPortal({ goHomeRef, displayName, dateOfBirth }: {
         </div>}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">
-          <PortalCareGoals />
+          <PortalCarePlan onSource={openSource} returnSource={history.route.source} />
         </div>}
         {visited.includes('preferences') && <div className="portal-grid" hidden={section !== 'preferences'}>
           <PortalCommunicationPreferences />

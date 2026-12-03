@@ -53,6 +53,7 @@ from backend.portal_medications import list_portal_preview_medications
 from backend.portal_problems import list_portal_preview_problems
 from backend.portal_allergies import list_portal_preview_allergies
 from backend.portal_vitals import list_portal_preview_vitals
+from backend.portal_care_plan import PortalCarePlan, read_care_plan
 from backend.portal_care_goals import list_portal_preview_care_goals
 from backend.portal_appointments import list_portal_preview_appointments
 from backend.care_goals import (
@@ -260,7 +261,7 @@ _PUBLIC_PATHS = {"/", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc
 _AUTH_PATHS = {"/auth/login", "/auth/me", "/auth/logout"}
 _PATIENT_GET_PATHS = {
     "/portal/appointments", "/portal/problems", "/portal/medications",
-    "/portal/allergies", "/portal/vitals", "/portal/care-goals",
+    "/portal/allergies", "/portal/vitals", "/portal/care-goals", "/portal/care-plan",
     "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
     "/portal/records/file", "/portal/messages", "/portal/messages/thread",
     "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
@@ -643,6 +644,18 @@ def read_active_care_goals():
             )
             for goal, patient in list_active_care_goals(session)
         ]
+
+
+@app.get("/patients/{patient_id}/portal-preview/care-plan", response_model=PortalCarePlan)
+def read_portal_preview_care_plan(patient_id: int):
+    with Session(engine) as session:
+        return read_care_plan(session, patient_id)
+
+
+@app.get("/portal/care-plan", response_model=PortalCarePlan)
+def read_patient_care_plan(account: UserAccount = Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return read_care_plan(session, account.patient_id)
 
 
 @app.get(
