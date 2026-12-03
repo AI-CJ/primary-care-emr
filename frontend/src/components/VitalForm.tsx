@@ -1,3 +1,4 @@
+import { localDate } from '../date'
 import { CM_PER_INCH, KG_PER_POUND, displayMeasurement, storedMeasurement } from '../vitalUnits'
 import { useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -31,13 +32,6 @@ const numericFields: {
   { name: 'weight_kg', inputName: 'weight_lb', label: 'Weight (pounds)', min: '0', max: String(1000 / KG_PER_POUND), step: 'any', metricPerUnit: KG_PER_POUND },
 ]
 
-function localToday(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return now.getFullYear() + '-' + month + '-' + day
-}
-
 function optionalNumber(formData: FormData, name: string): number | null {
   const value = String(formData.get(name) ?? '').trim()
   return value === '' ? null : Number(value)
@@ -46,7 +40,7 @@ function optionalNumber(formData: FormData, name: string): number | null {
 function VitalForm({ patientId, vital, onSaved, onCancel }: VitalFormProps) {
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const today = localToday()
+  const today = localDate()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

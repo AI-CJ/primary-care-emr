@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
+from backend.encounters import bump_draft_revision
 from backend.models import Encounter, Patient, Referral
 from backend.patient_lifecycle import lock_active_patient
 from backend.schemas import PortalReferralSummary, ReferralCancel, ReferralComplete, ReferralCreate
@@ -45,7 +46,7 @@ def list_patient_referrals(
 
 
 def list_portal_preview_referrals(
-    session: Session, patient_id: int
+    session: Session, patient_id: int, *, offset: int = 0, limit: int | None = 3
 ) -> list[PortalReferralSummary]:
     """Show recent referral status without staff-only clinical details."""
     if session.get(Patient, patient_id) is None:
@@ -63,7 +64,8 @@ def list_portal_preview_referrals(
         .join(Encounter, Referral.encounter_id == Encounter.id)
         .where(Encounter.patient_id == patient_id, Encounter.finalized_at.is_not(None))
         .order_by(Referral.requested_at.desc(), Referral.id.desc())
-        .limit(3)
+        .offset(offset)
+        .limit(limit)
     )
     return [
         PortalReferralSummary(
@@ -123,6 +125,7 @@ def create_referral(
         status="requested",
         **referral_data.model_dump(),
     )
+    encounter.revision += 1
     session.add(referral)
     session.flush()
     return referral
@@ -156,6 +159,7 @@ def cancel_referral(
         )
 
     # A pending request may be withdrawn after its visit note is finalized.
+    bump_draft_revision(session, referral.encounter_id)
     referral.status = "cancelled"
     referral.cancelled_at = datetime.now(timezone.utc)
     referral.cancellation_reason = cancellation.reason
@@ -180,6 +184,7 @@ def complete_referral(
         )
 
     # Follow-up can be recorded after the original visit note is finalized.
+    bump_draft_revision(session, referral.encounter_id)
     referral.status = "completed"
     referral.completed_at = datetime.now(timezone.utc)
     referral.seen_on = follow_up.seen_on

@@ -1,3 +1,4 @@
+import { appointmentNoteAction } from '../appointmentNote'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { localDate } from '../date'
@@ -221,12 +222,12 @@ function ClinicSchedule({
     <main className="search-page">
       <section className="search-panel schedule-panel">
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
 
         <header className="schedule-header">
           <div>
-            <h1>Clinic Schedule</h1>
+            <h1>Clinic schedule</h1>
             <p>Review appointments, check in arrivals, complete visits, and open visit notes.</p>
           </div>
         </header>
@@ -355,13 +356,13 @@ function ClinicSchedule({
                               disabled={pendingCompleteId !== null}
                               onClick={() => onStartVisitNote(patient.id, appointment.id)}
                             >
-                              Start Visit Note
+                              Start visit note
                             </button>
                           ) : (
                             <button
                               type="button"
                               className="secondary-action-button"
-                              aria-label={`Open visit note #${appointment.visit_note_id} for ${patient.preferred_name || patient.first_name} ${patient.last_name}`}
+                              aria-label={`${appointmentNoteAction(appointment)} #${appointment.visit_note_id} for ${patient.preferred_name || patient.first_name} ${patient.last_name}`}
                               disabled={pendingCompleteId !== null}
                               onClick={() => {
                                 if (appointment.visit_note_id !== null) {
@@ -369,7 +370,7 @@ function ClinicSchedule({
                                 }
                               }}
                             >
-                              Open Visit Note
+                              {appointmentNoteAction(appointment)}
                             </button>
                           )}
                           {appointment.status === 'checked_in' &&

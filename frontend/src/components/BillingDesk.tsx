@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { money, useBillingRead } from '../billingData'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
-import ClaimWork, { type Visit, type ClaimLocation } from './ClaimWork'
+import ClaimWork, { type ClaimLocation } from './ClaimWork'
 import './Billing.css'
 
 const ages = ['0-30', '31-60', '61-90', '91+'] as const
@@ -34,26 +34,40 @@ type Application = { follow_up: string; due_on: string | null; id: number; patie
 type Installment = { patient_id: number; patient: string; date_of_birth: string; charge_id: number; due_on: string; due_cents: number; remaining_cents: number; past_due_cents: number }
 
 const defaultFilters = () => ({ search: '', show: 'owed', age: 'all', charts: 'all', as_of: localDate() })
-type AccountsLocation = { view: 'accounts'; filter?: ReturnType<typeof defaultFilters>; order?: AccountOrder; page?: number }
-type InstallmentsLocation = { view: 'installments'; all?: boolean; limit?: number }
+type AccountsLocation = { view: 'accounts'; assistancePage?: number; filter?: ReturnType<typeof defaultFilters>; order?: AccountOrder; page?: number }
+type InstallmentsLocation = { view: 'installments'; all?: boolean; page?: number }
 export type BillingDeskLocation = AccountsLocation | InstallmentsLocation | ClaimLocation | { view: 'report' }
 
-function Installments({ rows, error, location, onNavigate, onOpen }: {
-  rows: Installment[] | null; error: string; location: InstallmentsLocation
+type Page<T> = { items: T[]; page: number; total: number }
+type Overview = { denied: number; past_due: number; assistance: number; receivable_cents: number; credit_cents: number }
+
+function BillingPages({ page, total, onPage, label }: { page: number; total: number; onPage: (page: number) => void; label: string }) {
+  if (total <= 8) return null
+  return <nav className="bill-actions" aria-label={label}>
+    <button disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
+    <span>Page {page + 1} of {Math.ceil(total / 8)}</span>
+    <button disabled={(page + 1) * 8 >= total} onClick={() => onPage(page + 1)}>Next</button>
+  </nav>
+}
+
+function Installments({ revision, location, onNavigate, onOpen }: {
+  revision: number; location: InstallmentsLocation
   onNavigate: (next: InstallmentsLocation) => void; onOpen: (id: number) => void
 }) {
-  const { all = false, limit = 8 } = location
-  const visible = rows?.filter(row => all || row.past_due_cents > 0)
+  const { all = false, page = 0 } = location
+  const query = new URLSearchParams({ all_plans: String(all), page: String(page) })
+  const { data, error } = useBillingRead<Page<Installment>>('/admin/billing/installments/page?' + query, revision)
   return <section className="billing-panel" aria-label="Installment follow-up"><h2>Installment follow-up</h2>
     <div className="bill-actions"><button aria-pressed={!all} onClick={() => onNavigate({ view: 'installments', all: false })}>Past due</button>
       <button aria-pressed={all} onClick={() => onNavigate({ view: 'installments', all: true })}>All open plans</button></div>
     {error && <p role="alert">{error}</p>}
-    {visible ? <><p role="status">{visible.length} matching plans</p><ul className="bill-account-list">
-      {visible.slice(0,limit).map(row => <li key={row.charge_id}><div><button aria-describedby={'plan-dob-' + row.charge_id} onClick={() => onOpen(row.patient_id)}>{row.patient}</button>
+    {data ? <><p role="status">{data.total} matching plans</p><ul className="bill-account-list">
+      {data.items.map(row => <li key={row.charge_id}><div><button aria-describedby={'plan-dob-' + row.charge_id} onClick={() => onOpen(row.patient_id)}>{row.patient}</button>
         <small><PatientDob value={row.date_of_birth} id={'plan-dob-' + row.charge_id} /> · Charge #{row.charge_id} · {money(row.remaining_cents)} remaining</small></div>
         <div><strong>{row.past_due_cents ? money(row.past_due_cents) + ' past due' : money(row.due_cents) + ' next installment'}</strong>
         <small>Due {formatPortalDate(row.due_on)}</small></div></li>)}</ul>
-      {visible.length > limit && <button onClick={() => onNavigate({ ...location, limit: limit + 8 })}>Show more plans</button>}</> : !error && <p>Loading installment plans…</p>}
+      <BillingPages label="Installment pages" page={data.page} total={data.total}
+        onPage={page => onNavigate({ ...location, page })} /></> : !error && <p>Loading installment plans…</p>}
   </section>
 }
 
@@ -67,8 +81,9 @@ function AgingTable({ rows, order, onSort, onOpen }: {
     <thead><tr>{sortFields.map(({ field, label, short }) => {
       const active = field === order.sort
       const direction = order.direction === 'asc' ? 'ascending' : 'descending'
-      return <th scope="col" key={field} aria-sort={active ? direction : undefined}
+      return <th scope="col" key={field} aria-label={'Sort by ' + label.toLowerCase()} aria-sort={active ? direction : undefined}
         className={ages.some(age => age === field) ? 'aging-bucket' : undefined}>
+        <span className="account-column-label">{short}</span>
         <button type="button" aria-label={'Sort by ' + label.toLowerCase()} onClick={() => onSort(field)}>
           {short} <span aria-hidden="true">{active ? (order.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
         </button>
@@ -117,10 +132,16 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
     setDraft(defaultFilters())
     onNavigate({ view: 'accounts' })
   }
+  const balances: Record<string, string> = { owed: 'Amount owed', credit: 'Account credit', settled: 'Zero balance', unposted: 'No posted activity' }
+  const applied = [balances[filter.show], filter.age !== 'all' && filter.age + ' days',
+    filter.charts !== 'all' && (filter.charts === 'active' ? 'Active charts' : 'Archived charts'),
+    filter.as_of !== localDate() && 'As of ' + formatPortalDate(filter.as_of)].filter(Boolean)
   return <section className="billing-panel" aria-label="Patient accounts worklist"><h2>Patient accounts</h2>
     <form data-view-filter className="account-filters" onSubmit={apply}>
       <label className="account-search">Patient name or chart number<input name="search" type="search" value={draft.search}
         maxLength={120} onChange={e => setDraft({ ...draft, search: e.target.value })}/></label>
+      <details className="secondary-account-filters"><summary>More filters ({applied.length} active)<span className="applied-account-filters">{applied.length ? applied.join(' · ') : 'All accounts'}</span></summary>
+        <div className="account-filter-fields">
       <label>Balance filter<select name="show" value={draft.show} onChange={e => setDraft({ ...draft, show: e.target.value })}>
         <option value="owed">Amount owed</option><option value="all">All accounts</option>
         <option value="credit">Account credit</option><option value="settled">Zero balance</option>
@@ -131,6 +152,8 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
         <option value="all">All charts</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
       <label>Aging date<input type="date" name="as_of" required value={draft.as_of} max={localDate()}
         onChange={e => setDraft({ ...draft, as_of: e.target.value })}/></label>
+        </div>
+      </details>
       <div className="account-filter-actions"><button type="submit">Find accounts</button>
         <button type="button" onClick={reset}>Reset view</button></div>
     </form>
@@ -184,41 +207,50 @@ export default function BillingDesk({ onOpen, chartError, location, onNavigate }
   location: BillingDeskLocation; onNavigate: (next: BillingDeskLocation) => void
 }) {
   const [revision, setRevision] = useState(0)
-  const {data: claims, error: claimError} = useBillingRead<Visit[]>('/admin/billing/claims', revision)
-  const {data: plans, error: planError} = useBillingRead<Installment[]>('/admin/billing/installments', revision)
   const { view } = location
   const today = localDate()
-  const {data: totals, error: totalsError} = useBillingRead<Report>(
-    '/admin/billing/reconciliation?' + new URLSearchParams({start: today, end: today}), revision,
-  )
-  const {data, error} = useBillingRead<Application[]>('/admin/billing/applications', revision)
-  return <main className="search-page"><section className="search-panel billing"><header className="billing-desk-masthead">
-    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1><time dateTime={today}>{formatPortalDate(today)}</time></div>
-    {totals && <dl className="billing-desk-totals"><div><dt>Patient receivables</dt><dd>{money(totals.receivable_cents)}</dd></div>
-      <div><dt>Account credits</dt><dd>{money(totals.credit_cents)}</dd></div></dl>}
-    {totalsError && <p role="alert">{totalsError}</p>}
+  const {data: totals, error: totalsError} = useBillingRead<Overview>('/admin/billing/overview', revision)
+  const assistancePage = location.view === 'accounts' ? location.assistancePage ?? 0 : 0
+  const {data, error} = useBillingRead<Page<Application>>('/admin/billing/applications/page?page=' + assistancePage, revision, view === 'accounts')
+  return <main className="search-page"><section className="search-panel billing billing-workspace"><header className="billing-desk-masthead">
+    <div><p className="workspace-eyebrow">Practice administration</p><h1>Billing</h1></div>
+    <select className="billing-mobile-view" aria-label="Billing view" value={view}
+      onChange={event => onNavigate({ view: event.target.value as BillingDeskLocation['view'] })}>
+      <option value="accounts">Account worklist</option><option value="report">Reconciliation</option>
+      <option value="claims">Encounter claims</option><option value="installments">Installments</option>
+    </select>
     <button onClick={() => setRevision(n => n + 1)}>Refresh</button></header>
-    {view === 'accounts' && <nav className="bill-priority" aria-label="Billing follow-up">
-      <button onClick={() => onNavigate({ view: 'claims', filter: 'denied' })}><b>{claims ? claims.filter(c => c.stage === 'denied').length : '—'}</b>Denials to resolve</button>
-      <button onClick={() => onNavigate({ view: 'installments' })}><b>{plans ? plans.filter(p => p.past_due_cents > 0).length : '—'}</b>Plans past due</button>
-      <a href="#assistance-review-title"><b>{data?.length ?? '—'}</b>Assistance reviews</a>
-    </nav>}
     <div className="bill-actions" role="group" aria-label="Billing views">
       <button aria-pressed={view === 'accounts'} onClick={() => { if (view !== 'accounts') onNavigate({ view: 'accounts' }) }}>Account worklist</button>
       <button aria-pressed={view === 'report'} onClick={() => onNavigate({ view: 'report' })}>Reconciliation</button>
       <button aria-pressed={view === 'claims'} onClick={() => { if (view !== 'claims') onNavigate({ view: 'claims' }) }}>Encounter claims</button>
       <button aria-pressed={view === 'installments'} onClick={() => { if (view !== 'installments') onNavigate({ view: 'installments' }) }}>Installments</button></div>
     {chartError && <p role="alert">{chartError}</p>}
-    {view === 'claims' ? <ClaimWork onOpenAccount={onOpen} data={claims} error={claimError} location={location} onNavigate={onNavigate} refresh={() => setRevision(n => n + 1)} />
-      : view === 'installments' ? <Installments location={location} onNavigate={onNavigate} rows={plans} error={planError} onOpen={onOpen}/>
+    {view === 'claims' ? <ClaimWork onOpenAccount={onOpen} revision={revision} location={location} onNavigate={onNavigate} refresh={() => setRevision(n => n + 1)} />
+      : view === 'installments' ? <Installments location={location} onNavigate={onNavigate} revision={revision} onOpen={onOpen}/>
       : view === 'report' ? <Reconciliation revision={revision} /> : <><Accounts location={location} onNavigate={onNavigate} revision={revision} onOpen={onOpen} />
       <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
         {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
-        {data?.length === 0 && <p>No applications awaiting review.</p>}
-        {data?.map(a => <div className="bill-queue-row" key={a.id}><div><button aria-describedby={'assistance-dob-' + a.id} onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
+        {data?.total === 0 && <p>No applications awaiting review.</p>}
+        {data?.items.map(a => <div className="bill-queue-row" key={a.id}><div><button aria-describedby={'assistance-dob-' + a.id} onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
           <small><PatientDob value={a.date_of_birth} id={'assistance-dob-' + a.id} /></small></div>
           <span>{a.follow_up} · Submitted {formatPortalDate(a.submitted_on)}
             {a.due_on && ' · Reply due ' + formatPortalDate(a.due_on)}</span></div>)}
+        {data && <BillingPages label="Assistance pages" page={data.page} total={data.total}
+          onPage={assistancePage => onNavigate({ ...location, assistancePage })} />}
       </section></>}
+    <section className="billing-panel" aria-label="Practice billing overview">
+      <h2>Practice billing overview</h2><time dateTime={today}>{formatPortalDate(today)}</time>
+      {totals && <dl className="billing-desk-totals">
+        <div><dt>Patient receivables</dt><dd>{money(totals.receivable_cents)}</dd></div>
+        <div><dt>Account credits</dt><dd>{money(totals.credit_cents)}</dd></div>
+      </dl>}
+      {totalsError && <p role="alert">{totalsError}</p>}
+      {view === 'accounts' && <nav className="bill-priority" aria-label="Billing follow-up">
+        <button onClick={() => onNavigate({ view: 'claims', filter: 'denied' })}><b>{totals?.denied ?? '—'}</b>Denials to resolve</button>
+        <button onClick={() => onNavigate({ view: 'installments' })}><b>{totals?.past_due ?? '—'}</b>Plans past due</button>
+        <a href="#assistance-review-title"><b>{totals?.assistance ?? '—'}</b>Assistance reviews</a>
+      </nav>}
+    </section>
   </section></main>
 }

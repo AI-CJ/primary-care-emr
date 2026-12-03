@@ -150,6 +150,36 @@ def assert_solid_contrast(locator, minimum=4.5):
     print(f"Computed solid contrast: {ratio:.2f}:1")
 
 
+def check_lab_review_reading_order(page):
+    staff = page.get_by_role("navigation", name="Staff workspace")
+    keyboard_click(page, staff.get_by_role("button", name="Lab results to review"))
+    row = page.locator(".pending-lab-row").first
+    expect(row).to_be_visible()
+    patient = row.locator(".schedule-patient-link")
+    name = patient.inner_text()
+    test = row.locator(".pending-lab-title strong").inner_text()
+    review_label = f"Review result: {test} for {name}"
+    review = row.get_by_role("button", name=review_label, exact=True)
+    dob = row.locator(".identity-dob").inner_text()
+    expect(patient).to_have_accessible_description(dob)
+
+    nodes = ax_nodes(page)
+    chart_index = next(index for index, node in enumerate(nodes)
+                       if ax_value(node, "role") == "button" and ax_value(node, "name") == name
+                       and ax_value(node, "description") == dob)
+    review_index = next(index for index, node in enumerate(nodes)
+                        if ax_value(node, "role") == "button" and ax_value(node, "name") == review_label)
+    assert any(ax_value(node, "name") == test for node in nodes[chart_index + 1:review_index])
+    patient.focus()
+    page.keyboard.press("Tab")
+    expect(review).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(row.get_by_role("checkbox")).to_be_visible()
+    expect(row.get_by_role("button", name=f"Release {test} to {name}'s portal")).to_be_disabled()
+    keyboard_click(page, staff.get_by_role("button", name="Dashboard", exact=True))
+    print("Lab review exposes patient, DOB and test before the review control.")
+
+
 def check_inline_editors(page):
     """Use real chart controls without losing the keyboard's place on replacement."""
     lifecycle = page.get_by_role("region", name="Active chart", exact=True)
@@ -336,10 +366,10 @@ def check_reduced_motion_navigation(page):
       };
     }""")
     staff = page.get_by_role("navigation", name="Staff workspace")
-    keyboard_click(page, staff.get_by_role("button", name="Clinic Schedule", exact=True))
+    keyboard_click(page, staff.get_by_role("button", name="Clinic schedule", exact=True))
     keyboard_click(page, page.get_by_role("button", name="Jordan Lee", exact=True))
     expect(page.locator(".appointment-row-review")).to_be_focused()
-    keyboard_click(page, page.get_by_role("button", name=re.compile("^Open visit note #")).first)
+    keyboard_click(page, page.get_by_role("button", name=re.compile("^View signed note #")).first)
     expect(page.locator(".encounter-row-review .encounter-details > summary")).to_be_focused()
     calls = page.evaluate("window.__emrScrollCalls")
     assert len(calls) >= 2 and "smooth" not in calls, (
@@ -391,13 +421,14 @@ def run():
         keyboard_click(page, page.get_by_role("button", name="Sign in as Administrator"))
         expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_focused(timeout=TIMEOUT)
         inspect_screen(page, "Staff dashboard")
+        check_lab_review_reading_order(page)
         assert_exposed(page, "navigation", "Staff workspace")
         check_forced_colors_navigation(page)
         assert_solid_contrast(page.get_by_role("navigation", name="Staff workspace")
                               .get_by_role("button", name="Dashboard", exact=True))
         keyboard_click(page, page.get_by_role("button", name=re.compile("Find a patient")))
         expect(page.get_by_role("heading", name="Patient Search", exact=True)).to_be_focused()
-        search = page.get_by_role("searchbox", name="Search patients")
+        search = page.get_by_role("searchbox", name="Name or chart number")
         assert_field_boundary(search)
         assert_visible_keyboard_focus(search)
         search.fill("Jordan")

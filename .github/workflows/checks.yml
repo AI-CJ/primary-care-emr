@@ -195,7 +195,7 @@ jobs:
 
   interactive-browser-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       VITE_EMR_BROWSER: "1"
     steps:
@@ -228,10 +228,42 @@ jobs:
         run: |
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps chromium
-      - name: Test browser-only clinical workflows and reset
+      - name: Prepare screen-reader desktop
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update -qq
+          packages=(orca at-spi2-core openbox pulseaudio pulseaudio-utils speech-dispatcher-espeak-ng xdotool xauth xvfb)
+          # Download APT's selected, verified packages concurrently on slow runner mirrors.
+          mkdir audio-packages
+          cd audio-packages
+          apt-get --simulate --no-install-recommends install "${packages[@]}" |
+            awk '$1 == "Inst" {print $2}' | xargs -r -n 1 -P 12 apt-get -qq download
+          find . -maxdepth 1 -name "*.deb" -exec sudo install -m 0644 -t /var/cache/apt/archives/ {} +
+          sudo apt-get install --no-download -y --no-install-recommends "${packages[@]}"
+      - name: Read a lab result with Orca
         run: |
           mkdir -p /tmp/emr-pages
           ln -s "$PWD/frontend/dist" /tmp/emr-pages/primary-care-emr
+          python -m http.server 4174 --bind 127.0.0.1 --directory /tmp/emr-pages >/tmp/emr-orca-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          timeout 4m xvfb-run -a dbus-run-session -- bash -eu -o pipefail -c '
+            dbus-update-activation-environment DISPLAY XAUTHORITY
+            gsettings set org.gnome.desktop.interface toolkit-accessibility true
+            pulseaudio --start --exit-idle-time=-1
+            pactl info
+            openbox >/dev/null 2>&1 &
+            orca --version
+            orca --enable=speech --disable=braille --debug --debug-file=/tmp/emr-orca.log &
+            reader_pid=$!
+            trap "kill $reader_pid" EXIT
+            if ! python -m scripts.check_lab_speech /tmp/emr-orca.log; then
+              tail -n 25 /tmp/emr-orca.log
+              exit 1
+            fi
+          '
+      - name: Test browser-only clinical workflows and reset
+        run: |
           python -m http.server 4174 --bind 127.0.0.1 --directory /tmp/emr-pages > /tmp/emr-browser.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT

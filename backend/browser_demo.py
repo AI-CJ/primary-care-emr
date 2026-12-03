@@ -83,6 +83,7 @@ def seed_patient_logins(session, hashes, *, reference_charts):
         patient = session.get(Patient, choice["chart"])
         if patient is None or f"{patient.first_name} {patient.last_name}" != choice["name"]:
             raise ValueError(f"Demo login does not match chart #{choice['chart']}")
+        patient.date_of_birth = date.fromisoformat(choice["date_of_birth"])
         _seed_account(session, choice["username"], hashes, account_type="patient", patient_id=patient.id)
 
 

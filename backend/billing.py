@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.models import AssistanceApplication, AssistanceMessage, BillingEntry, FinancialDocument, InsuranceCoverage, InstallmentPlan, Patient, UserAccount
-from backend.receivables import open_charges
+from backend.receivables import allocate_charges, open_charges
 from backend.patient_lifecycle import lock_active_patient
 
 
@@ -150,7 +150,13 @@ def account(session: Session, pid: int, *, staff=False):
         docs.append(dict(kind="Shared document", id=d.id, day=d.issued_on, title=d.title, fields={"Details": d.body}))
     applications = session.scalars(select(AssistanceApplication).where(AssistanceApplication.patient_id == pid)
                                   .order_by(AssistanceApplication.id.desc()))
-    charges, _ = open_charges(entries)
+    allocations, unapplied = allocate_charges(entries)
+    charges = {item.entry.id: (item.entry, item.due) for item in allocations if item.due}
+    costs = [
+        dict(id=item.entry.id, service_on=item.entry.service_on, description=item.entry.description,
+             billed_cents=item.entry.amount_cents, due_cents=item.due, applied=dict(item.applied))
+        for item in allocations
+    ]
     plans = session.scalars(select(InstallmentPlan).where(InstallmentPlan.patient_id == pid).order_by(InstallmentPlan.id))
     plan_rows = [schedule(plan, charges.get(plan.charge_id, (None, 0))[1]) for plan in plans]
     extra = {}
@@ -170,7 +176,7 @@ def account(session: Session, pid: int, *, staff=False):
     for message, username in session.execute(correspondence):
         messages[message.application_id].append({"from_staff": message.from_staff, "body": message.body,
             "sent_on": message.sent_on, "due_on": message.due_on, **({"operator": username} if staff else {})})
-    return {**extra, "plans": plan_rows, "patient_name": f"{patient.first_name} {patient.last_name}", "patient_id": pid,
+    return {**extra, "charge_costs": costs, "unapplied_credit_cents": unapplied, "plans": plan_rows, "patient_name": f"{patient.first_name} {patient.last_name}", "patient_id": pid,
             "date_of_birth": patient.date_of_birth, "balance_cents": activity[0]["balance_cents"] if activity else None, "activity": activity,
             "insurance": CoverageForm.model_validate(coverage, from_attributes=True) if coverage else None,
             "documents": sorted(docs, key=lambda d: (d["day"], d["id"]), reverse=True),
@@ -200,13 +206,13 @@ def apply(session, pid, data):
                                       status="pending", award_cents=0))
 
 
-def pending(session):
-    rows = session.execute(select(AssistanceApplication, Patient).join(Patient, Patient.id == AssistanceApplication.patient_id)
+def pending(session, *, offset=0, limit=None):
+    rows = list(session.execute(select(AssistanceApplication, Patient).join(Patient, Patient.id == AssistanceApplication.patient_id)
                            .where(AssistanceApplication.status == "pending", Patient.archived_at.is_(None))
-                           .order_by(AssistanceApplication.submitted_on, AssistanceApplication.id))
+                           .order_by(AssistanceApplication.submitted_on, AssistanceApplication.id).offset(offset).limit(limit)))
     latest = {}
     for message in session.scalars(select(AssistanceMessage).join(AssistanceApplication)
-                                .where(AssistanceApplication.status == "pending").order_by(AssistanceMessage.sequence)):
+                                .where(AssistanceMessage.application_id.in_([application.id for application, _ in rows])).order_by(AssistanceMessage.sequence)):
         latest[message.application_id] = message
     return [{"id": a.id, "follow_up": ("Awaiting patient reply" if latest[a.id].from_staff else "Patient replied")
                 if a.id in latest else "New application",

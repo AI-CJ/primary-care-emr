@@ -68,7 +68,7 @@ export default function AppointmentChangeRequestsWorklist({
     <main className="search-page">
       <section className="search-panel schedule-panel" aria-labelledby="change-worklist-heading">
         <button type="button" className="back-button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>

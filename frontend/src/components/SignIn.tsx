@@ -22,7 +22,7 @@ type SignInProps = {
   onSignedIn: (account: SignedInAccount) => void
 }
 
-const patientChoices = demoPatients.map(patient => ({ ...patient, description: 'Chart #' + patient.chart }))
+const patientChoices = demoPatients.map(patient => ({ ...patient, description: `DOB ${patient.date_of_birth} · Chart #${patient.chart}` }))
 const staffChoices = [
   { username: 'admin', name: 'Administrator', description: 'Scheduling, patient accounts, blood draws and lab checkout' },
   { username: 'clinician', name: 'Clinician', description: 'Patient care and clinic work queues' },

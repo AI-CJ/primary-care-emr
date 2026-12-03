@@ -1,3 +1,6 @@
+import clinicWelcome from '../assets/practice-welcome.webp'
+import { useResource } from '../useResource'
+import { groupPortalLabOrders, reportDay } from '../portalLabGroups'
 import { useEffect, useId, useState } from 'react'
 import { apiFetch, API_BASE_URL } from '../api'
 import { localDate } from '../date'
@@ -19,7 +22,7 @@ const actions: { section: PortalSection; title: string; description: string; ico
   { section: 'preferences', title: 'Settings', description: 'Choose how you receive clinic updates', icon: 'settings' },
 ]
 
-function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen: () => void }) {
+function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen: (id?: number) => void }) {
   const [latest, setLatest] = useState<PortalLabOrder | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   useEffect(() => {
@@ -30,8 +33,7 @@ function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen:
         const response = await apiFetch(API_BASE_URL + path, { signal: controller.signal })
         if (!response.ok) throw new Error()
         const orders: PortalLabOrder[] = await response.json()
-        const shared = orders.filter(order => order.result !== null)
-          .sort((a, b) => b.result!.reported_at.localeCompare(a.result!.reported_at) || b.id - a.id)
+        const shared = groupPortalLabOrders(orders).recent
         if (!controller.signal.aborted) { setLatest(shared[0] ?? null); setStatus('ready') }
       } catch {
         if (!controller.signal.aborted) setStatus('error')
@@ -44,14 +46,16 @@ function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen:
     <p className="portal-next-label"><WorkspaceIcon name="results" size={20} /> Latest shared result</p>
     {status === 'ready' && latest?.result ? <>
       <h3>{latest.test_name}</h3>
-      <p>Reported <time dateTime={latest.result.reported_at}>{formatPortalDate(latest.result.reported_at.slice(0, 10))}</time></p>
+      <p>Reported <time dateTime={latest.result.reported_at}>{formatPortalDate(reportDay(latest.result.reported_at))}</time></p>
     </> : <p>{status === 'loading' ? 'Loading shared results…' : status === 'error' ? 'Results could not be loaded.' : 'No results have been shared yet.'}</p>}
-    <button type="button" className="secondary-action-button" onClick={onOpen}>View test results</button>
+    <button type="button" className="secondary-action-button" onClick={() => onOpen(latest?.id)}>{latest?.result ? 'View this result' : 'View test results'}</button>
   </section>
 }
 
-export default function PortalHome({ onNavigate, patientId, active = true }: { onNavigate: (section: PortalSection) => void; patientId?: number; active?: boolean }) {
+export default function PortalHome({ onNavigate, onReport, onThread, patientId, active = true }: { onNavigate: (section: PortalSection) => void; onReport: (id?: number) => void; onThread?: (id: number) => void; patientId?: number; active?: boolean }) {
   const taskId = useId()
+  const inbox = useResource<{ id: number; subject: string; awaiting_staff: boolean }[]>('/portal/messages', 0, 'Messages could not be loaded.', active && patientId === undefined)
+  const reply = inbox.data?.find(thread => !thread.awaiting_staff)
   const [result, setResult] = useState<AppointmentState>({ status: 'loading' })
   const [refresh, setRefresh] = useState(0)
   useEffect(() => {
@@ -78,12 +82,6 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
   const first = todayOpen[0] ?? next
 
   return <>
-    {patientId === undefined && <nav className="portal-shortcuts" aria-label="Patient shortcuts">
-      {actions.filter(action => ['messages', 'documents', 'billing'].includes(action.section)).map(action =>
-        <button key={action.section} type="button" aria-label={'Open ' + action.title} onClick={() => onNavigate(action.section)}>
-          <WorkspaceIcon name={action.icon} size={21} />{action.title}
-        </button>)}
-    </nav>}
     <div className="portal-home">
     <div className="portal-feed">
     <section className="portal-next-visit" aria-labelledby="portal-next-visit-title">
@@ -105,9 +103,18 @@ export default function PortalHome({ onNavigate, patientId, active = true }: { o
       </div>
       <button className="next-visit-action" type="button" onClick={() => onNavigate('visits')}>View appointments <span aria-hidden="true">→</span></button>
     </section>
-    {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={() => onNavigate('results')} />}
+    {onThread && reply && <button type="button" className="portal-reply-shortcut"
+      onClick={() => onThread(reply.id)}>Care team replied · {reply.subject}</button>}
+    {patientId === undefined && <nav className="portal-shortcuts" aria-label="Patient shortcuts">
+      {actions.filter(action => ['messages', 'documents', 'billing'].includes(action.section)).map(action =>
+        <button key={action.section} type="button" aria-label={'Open ' + action.title} onClick={() => onNavigate(action.section)}>
+          <WorkspaceIcon name={action.icon} size={21} />{action.title}
+        </button>)}
+    </nav>}
+    {patientId === undefined && <img className="portal-home-photo" src={clinicWelcome} alt="" loading="lazy" />}
+    {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={onReport} />}
     </div>
-    <div className="portal-directory"><h2 className="portal-home-heading">Your health at a glance</h2>
+    <div className="portal-directory"><h2 className="portal-home-heading">Explore your portal</h2>
     <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing', 'messages'].includes(action.section)).map(action =>
       <button className="portal-task" type="button" key={action.section}
         aria-labelledby={taskId + action.section + "-title"} aria-describedby={taskId + action.section + "-description"}

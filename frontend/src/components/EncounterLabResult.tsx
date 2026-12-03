@@ -1,3 +1,4 @@
+import { localDate } from '../date'
 import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { LabOrder, LabResult } from '../types'
@@ -22,12 +23,7 @@ function EncounterLabResult({ order, visitDate, canRelease, onRecorded }: Encoun
   const [isReleasing, setIsReleasing] = useState(false)
   const [releaseReviewed, setReleaseReviewed] = useState(false)
   const [releaseMessage, setReleaseMessage] = useState<string | null>(null)
-  const now = new Date()
-  const latestCollectionDate = [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-')
+  const latestCollectionDate = localDate()
 
   useEffect(() => {
     if (order.status !== 'resulted') return

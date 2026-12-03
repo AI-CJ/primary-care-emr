@@ -1,7 +1,7 @@
 import PatientDob from './PatientDob'
 import { useEffect, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
-import type { Patient, PortalAllergySummary, PortalCareGoalSummary, PortalMedicationSummary, PortalProblemSummary } from '../types'
+import type { Patient, PortalAllergySummary, PortalMedicationSummary, PortalProblemSummary } from '../types'
 import './PatientPortalPreview.css'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
@@ -14,7 +14,7 @@ import PortalLabResults from './PortalLabResults'
 import PortalReferrals from './PortalReferrals'
 import { ImagingHistory } from './ChartHistory'
 import Immunizations from './Immunizations'
-import PortalCareGoals from './PortalCareGoals'
+import PortalCarePlan, { type PlanSource } from './PortalCarePlan'
 import PortalProblemList from './PortalProblemList'
 import PortalMedications from './PortalMedications'
 import PortalAllergies from './PortalAllergies'
@@ -28,16 +28,23 @@ type PortalOverview = {
   problems: PortalProblemSummary[]
   medications: PortalMedicationSummary[]
   allergies: PortalAllergySummary[]
-  careGoals: PortalCareGoalSummary[]
 }
 
 function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
   const [section, setSection] = useState<PortalSection>('health')
+  const [hasOpenedHome, setHasOpenedHome] = useState(false)
+  const [visitsOffset, setVisitsOffset] = useState(0)
+  const [referralsOffset, setReferralsOffset] = useState(0)
+  const [reportId, setReportId] = useState<number>()
+  const [source, setSource] = useState<PlanSource>()
   const sectionHeading = useRef<HTMLHeadingElement>(null)
   const moveFocus = useRef(false)
 
   function navigate(next: PortalSection) {
     if (next === section) return
+    if (next === 'home') setHasOpenedHome(true)
+    setReportId(undefined)
+    setSource(undefined)
     moveFocus.current = true
     setSection(next)
   }
@@ -71,14 +78,13 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
       setOverview(null)
 
       try {
-        const [problems, medications, allergies, careGoals] = await Promise.all([
+        const [problems, medications, allergies] = await Promise.all([
           loadRecords<PortalProblemSummary[]>('portal-preview/problems'),
           loadRecords<PortalMedicationSummary[]>('portal-preview/medications'),
           loadRecords<PortalAllergySummary[]>('portal-preview/allergies'),
-          loadRecords<PortalCareGoalSummary[]>('portal-preview/care-goals'),
         ])
         if (!controller.signal.aborted) {
-          setOverview({ problems, medications, allergies, careGoals })
+          setOverview({ problems, medications, allergies })
         }
       } catch (requestError) {
         if (!controller.signal.aborted) {
@@ -99,7 +105,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
 
   return (
     <main className="portal-preview patient-workspace">
-      <div className="portal-shell">
+      <div className={section === 'home' ? 'portal-shell' : 'portal-shell preview-reading-room'}>
         <button type="button" className="back-button" onClick={onBack}>
           ← Back to staff chart
         </button>
@@ -109,6 +115,13 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
           <p><PatientDob value={patient.date_of_birth} /> · Chart #{patient.id}</p>
         </header>
         <p className="portal-help">Staff preview of the patient view. You remain signed in as staff.</p>
+
+        {section !== 'home' && <SectionNavigation label="Patient portal preview sections" compactLabel="Preview section"
+          options={portalSections.filter((option) => !['preferences', 'billing', 'messages'].includes(option.id))}
+          current={section} onChange={navigate} />}
+        <h2 className="portal-section-heading" tabIndex={-1} ref={sectionHeading}>
+          {portalSections.find(option => option.id === section)?.label}
+        </h2>
 
         {isLoading && <p role="status">Loading health summary...</p>}
         {error && (
@@ -124,34 +137,45 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
           </div>
         )}
 
-        {section !== 'home' && <SectionNavigation label="Patient portal preview sections"
-          options={portalSections.filter((option) => !['preferences', 'billing', 'messages'].includes(option.id))}
-          current={section} onChange={navigate} />}
-        <h2 className="portal-section-heading" tabIndex={-1} ref={sectionHeading}>
-          {portalSections.find(option => option.id === section)?.label}
-        </h2>
-
         {section === 'documents' && <Documents patientId={patient.id} />}
-        {section === 'home' && <PortalHome patientId={patient.id} onNavigate={navigate} />}
+        {hasOpenedHome && (
+          <div hidden={section !== 'home'}>
+            <PortalHome
+              key={patient.id}
+              patientId={patient.id}
+              onNavigate={navigate}
+              onReport={id => {
+                navigate('results')
+                setReportId(id)
+              }}
+            />
+          </div>
+        )}
         {section !== 'home' && !isLoading && overview && (
           <div className="portal-grid" key={section}>
             {section === 'health' && <>
               <PortalProblemList problems={overview.problems} />
-              <PortalMedications medications={overview.medications} />
+              <PortalMedications key={patient.id} patientId={patient.id} medications={overview.medications} />
               <PortalAllergies allergies={overview.allergies} />
               <PortalVitals key={patient.id} patientId={patient.id} />
             </>}
             {section === 'visits' && <>
               <PortalAppointments key={patient.id} patientId={patient.id} />
-              <PortalVisits patientId={patient.id} />
+              <PortalVisits focusId={source?.kind === 'visit' ? source.id : undefined} patientId={patient.id} offset={visitsOffset} onPage={setVisitsOffset} />
             </>}
             {section === 'results' && <>
-              <PortalLabResults key={patient.id} patientId={patient.id} />
-              <PortalReferrals patientId={patient.id} />
+              <PortalLabResults reportId={reportId} onList={() => setReportId(undefined)} key={patient.id} patientId={patient.id} />
+              <PortalReferrals focusId={source?.kind === 'referral' ? source.id : undefined} patientId={patient.id} offset={referralsOffset} onPage={setReferralsOffset} />
               <ImagingHistory key={patient.id} patientId={patient.id} />
             </>}
             {section === 'immunizations' && <Immunizations key={patient.id} patientId={patient.id} />}
-            {section === 'care' && <PortalCareGoals goals={overview.careGoals} />}
+            {section === 'care' && <PortalCarePlan key={patient.id} patientId={patient.id} onSource={next => {
+              const visits = next.kind === 'visit'
+              navigate(visits ? 'visits' : 'results')
+              setSource(next)
+              if (visits) setVisitsOffset(Math.floor(next.index / 5) * 5)
+              else setReferralsOffset(Math.floor(next.index / 3) * 3)
+            }} />}
           </div>
         )}
       </div>

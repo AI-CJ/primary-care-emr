@@ -6,9 +6,10 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.models import CareGoal, FollowUpDueDateChange, FollowUpTask, Patient
+from backend.models import FollowUpAssignmentChange, UserAccount, CareGoal, FollowUpDueDateChange, FollowUpTask, Patient
 from backend.patient_lifecycle import lock_active_patient
 from backend.schemas import (
+    FollowUpAssignment,
     FollowUpTaskCancel,
     FollowUpTaskComplete,
     FollowUpTaskCreate,
@@ -88,6 +89,31 @@ def _lock_active_task(session: Session, task_id: int) -> FollowUpTask:
     if task is None:
         raise HTTPException(status_code=404, detail="Follow-up task not found")
     return task
+
+
+def change_assignment(session: Session, task_id: int, change: FollowUpAssignment, actor_id: int) -> FollowUpTask:
+    task = _lock_active_task(session, task_id)
+    if task.status != "open":
+        raise HTTPException(409, f"This task was {task.status}. Refresh the worklist.")
+    if (task.team, task.priority) == (change.team, change.priority):
+        return task
+    if (task.team, task.priority) != (change.previous_team, change.previous_priority):
+        raise HTTPException(409, "The assignment changed. Refresh and review the current owner and priority.")
+    session.add(FollowUpAssignmentChange(task_id=task.id, actor_id=actor_id, **change.model_dump()))
+    task.team, task.priority = change.team, change.priority
+    session.flush()
+    return task
+
+
+def assignment_history(session: Session, task_id: int):
+    if session.get(FollowUpTask, task_id) is None:
+        raise HTTPException(404, "Follow-up task not found")
+    change = FollowUpAssignmentChange
+    query = (select(change.previous_team, change.team, change.previous_priority, change.priority,
+                    change.changed_at, UserAccount.username.label("actor"))
+             .join(UserAccount, UserAccount.id == change.actor_id).where(change.task_id == task_id)
+             .order_by(change.changed_at.desc(), change.id.desc()))
+    return session.execute(query).mappings().all()
 
 
 def complete_follow_up_task(

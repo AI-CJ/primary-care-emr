@@ -22,13 +22,6 @@
   .role-workspace .dashboard-columns { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; }
 }
 @media (min-width: 861px) {
-  .staff-workspace:has(.chart-workbench) { display: block; }
-  .staff-workspace:has(.chart-workbench) .workspace-sidebar { padding: 5px 18px; }
-  .staff-workspace:has(.chart-workbench) .workspace-sidebar-heading,
-  .staff-workspace:has(.chart-workbench) .workspace-nav-group p { display: none; }
-  .staff-workspace:has(.chart-workbench) .workspace-nav { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; position: static; }
-  .staff-workspace:has(.chart-workbench) .workspace-nav-group { display: flex; flex-wrap: wrap; gap: 2px; padding: 0; margin: 0; border: none; }
-  .staff-workspace:has(.chart-workbench) .workspace-nav button { width: auto; font-size: .78rem; gap: 5px; min-height: 38px; padding: .4rem .6rem; }
   .chart-workbench { display: grid; grid-template-columns: clamp(190px, 17vw, 245px) minmax(0, 1fr); gap: 12px 22px; align-items: start; }
   .chart-workbench > .back-button { grid-column: 1 / -1; justify-self: start; margin: 0; }
   .patient-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; overscroll-behavior: contain; padding: 1px; }
@@ -180,9 +173,9 @@
 
 .section-picker { display: none; }
 @media (max-width: 600px) {
-  .role-patient .portal-reading-room > .section-nav { display: block; padding: 0; border: 0; background: transparent; }
-  .role-patient .portal-reading-room > .section-nav > button { display: none; }
-  .portal-reading-room .section-picker { display: flex; align-items: center; gap: .7rem; color: #234d40; font-weight: 600; }
+  .portal-preview :is(.portal-reading-room, .preview-reading-room) > .section-nav { display: block; padding: 0; border: 0; background: transparent; }
+  .portal-preview :is(.portal-reading-room, .preview-reading-room) > .section-nav > button { display: none; }
+  :is(.portal-reading-room, .preview-reading-room) .section-picker { display: flex; align-items: center; gap: .7rem; color: #234d40; font-weight: 600; }
   .section-picker select { flex: 1; min-width: 0; min-height: 44px; padding: .45rem .55rem; border: 1px solid #799186; border-radius: .45rem; background: white; color: #173f35; font: inherit; }
   .section-picker select:focus-visible { outline: 3px solid #167289; outline-offset: 2px; }
 }
@@ -225,4 +218,20 @@
 @media (max-width: 600px) {
   .role-patient .portal-next-visit .home-visit-group p { font-size: .92rem; }
   .role-patient .portal-next-visit .home-visit-group .next-visit-date { font-size: 1.04rem; }
+}
+
+.role-patient .portal-header.portal-home-title { min-height: 0; border: 0; padding: .5rem 0; background: transparent; }
+.role-patient .portal-header.portal-home-title h1 { color: #173c33; margin: 0; font-size: clamp(1.35rem, 3vw, 2rem); }
+.portal-home-photo { width: 100%; max-height: 10rem; object-fit: cover; border-radius: .6rem; }
+.portal-reply-shortcut { text-align: left; padding: .7rem 1rem; min-height: 44px; border: 1px solid #608571; border-radius: .5rem; color: #163e35; background: #eef5ee; }
+.legal-notice summary { display: list-item; cursor: pointer; padding: .45rem .2rem; }
+.legal-notice summary:focus-visible { outline: 3px solid currentColor; outline-offset: 1px; }
+@media (max-width: 650px) {
+  #root > .legal-notice { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .4rem; padding: .15rem .6rem; }
+  .legal-notice > details { min-width: 0; }
+  .role-workspace .session-bar { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: .35rem; padding: .35rem .65rem; }
+  .role-workspace .session-bar .workspace-brand { grid-column: auto; width: auto; margin: 0; }
+  .role-workspace .session-account { margin: 0; align-items: flex-start; }
+  .role-workspace .session-bar .workspace-brand strong { display: none; }
+  .role-workspace .session-bar button { width: auto; padding-inline: .45rem; }
 }

@@ -9,10 +9,12 @@ from fastapi.routing import APIRoute
 from starlette.routing import Match
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import medication_renewals
 from backend import lab_desk, chart_documents, correspondence, record_intake
+from backend.patient_search import DirectoryPage, directory_page, match_patients
 from backend.database import engine
 from backend import billing, billing_reports, claim_work
 from backend.dashboard import FrontDeskCounts, WorkQueueCounts, read_work_queue_counts
@@ -43,7 +45,7 @@ from backend.audit_review import (
     list_audit_events, summarize_audit_activity,
 )
 from backend.session_auth import create_session, get_session_account, revoke_session
-from backend.models import UserAccount
+from backend.models import FollowUpTask, UserAccount
 from backend.schemas import AuthAccountRead, AuthLoginRequest, AuthLoginResponse, DiagnosisCodeSearch, IndicationSelection
 from backend.patient_timeline import list_patient_timeline
 from backend.chart_history import (BackgroundRead, ImagingRead, RecordHistoryRead, SharedImagingRead,
@@ -52,6 +54,7 @@ from backend.portal_medications import list_portal_preview_medications
 from backend.portal_problems import list_portal_preview_problems
 from backend.portal_allergies import list_portal_preview_allergies
 from backend.portal_vitals import list_portal_preview_vitals
+from backend.portal_care_plan import PortalCarePlan, read_care_plan
 from backend.portal_care_goals import list_portal_preview_care_goals
 from backend.portal_appointments import list_portal_preview_appointments
 from backend.care_goals import (
@@ -68,7 +71,7 @@ from backend.follow_up_tasks import (
     complete_follow_up_task,
     create_follow_up_task,
     list_open_follow_up_tasks,
-    list_follow_up_tasks,
+    assignment_history, change_assignment, list_follow_up_tasks,
     list_follow_up_due_date_changes,
     reschedule_follow_up_task,
 )
@@ -111,15 +114,7 @@ from backend.lab_orders import (
     release_lab_result,
     update_lab_order_indications,
 )
-from backend.referrals import (
-    cancel_referral,
-    complete_referral,
-    create_referral,
-    list_referrals,
-    list_patient_referrals,
-    list_portal_preview_referrals,
-    list_pending_referrals,
-)
+from backend.referral_routes import register_referral_routes
 from backend.scheduling import (
     cancel_appointment,
     check_in_appointment,
@@ -150,7 +145,7 @@ from backend.schemas import (
     FollowUpTaskCreate,
     OpenFollowUpTaskRead,
     FollowUpTaskRead,
-    FollowUpTaskReschedule,
+    FollowUpAssignment, FollowUpTaskReschedule,
     FollowUpDueDateChangeRead,
     EncounterAllergyLinkCreate,
     EncounterAllergyRead,
@@ -181,13 +176,6 @@ from backend.schemas import (
     PatientLabOrderRead,
     PortalLabOrderSummary,
     UnreleasedLabResultRead,
-    ReferralCancel,
-    ReferralComplete,
-    ReferralCreate,
-    ReferralRead,
-    PatientReferralRead,
-    PortalReferralSummary,
-    PendingReferralRead,
     MedicationCreate,
     MedicationRead,
     PortalMedicationSummary,
@@ -198,7 +186,6 @@ from backend.schemas import (
     PatientTimelineEntry,
     ProblemCreate,
     ProblemRead,
-    ScheduleEntryRead,
     DailyScheduleEntryRead,
     SchedulePatientRead,
     VitalCreate,
@@ -258,13 +245,14 @@ def _current_patient_account(account: UserAccount = Depends(_current_account)) -
 _PUBLIC_PATHS = {"/", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 _AUTH_PATHS = {"/auth/login", "/auth/me", "/auth/logout"}
 _PATIENT_GET_PATHS = {
-    "/portal/appointments", "/portal/problems", "/portal/medications",
-    "/portal/allergies", "/portal/vitals", "/portal/care-goals",
+    "/portal/appointments", "/portal/problems", "/portal/medications", "/portal/medication-renewals",
+    "/portal/allergies", "/portal/vitals", "/portal/care-goals", "/portal/care-plan",
     "/portal/documents", "/portal/visits", "/portal/lab-orders", "/portal/referrals", "/portal/imaging-reports", "/portal/immunizations",
     "/portal/records/file", "/portal/messages", "/portal/messages/thread",
     "/portal/billing", "/portal/communication-preferences", "/portal/appointment-change-requests",
 }
 _PATIENT_WRITE_PATHS = {
+    ("POST", "/portal/medication-renewals"),
     ("PUT", "/portal/billing/insurance"), ("POST", "/portal/billing/assistance"), ("POST", "/portal/billing/assistance/reply"),
     ("POST", "/portal/records"), ("POST", "/portal/messages"), ("POST", "/portal/messages/reply"),
     ("PUT", "/portal/communication-preferences"),
@@ -507,16 +495,8 @@ def read_root():
     response_model=list[PatientRead],
 )
 def read_patients(search: Annotated[str | None, Query(max_length=256)] = None):
-    query = select(Patient)
-
-    if search and search.strip():
-        terms = search.lower().replace(",", " ").split()
-        if not terms:
-            return []
-        names = (Patient.first_name, Patient.middle_name, Patient.preferred_name, Patient.last_name)
-        for term in dict.fromkeys(terms):
-            query = query.where(or_(*(func.lower(name).contains(term, autoescape=True) for name in names)))
-
+    names = (Patient.first_name, Patient.middle_name, Patient.preferred_name, Patient.last_name)
+    query = match_patients(select(Patient), search or "", names)
     query = query.order_by(
         Patient.last_name,
         Patient.first_name,
@@ -526,6 +506,16 @@ def read_patients(search: Annotated[str | None, Query(max_length=256)] = None):
     with Session(engine) as session:
         patients = session.scalars(query).all()
         return list(patients)
+
+
+@app.get("/patients/directory", response_model=DirectoryPage)
+def read_patient_directory(
+    search: Annotated[str, Query(max_length=256)] = "",
+    page: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+):
+    with Session(engine) as session:
+        return directory_page(session, search, page, limit)
 
 
 @app.post(
@@ -625,13 +615,13 @@ def read_front_desk_counts(account: UserAccount = Depends(_current_account)):
     if account.account_type != "staff" or account.workspace_role != "admin":
         raise HTTPException(status_code=403, detail="Access denied")
     with Session(engine) as session:
-        return read_work_queue_counts(session, front_desk=True)
+        return read_work_queue_counts(session, role=account.workspace_role, front_desk=True)
 
 
 @app.get("/worklists/counts", response_model=WorkQueueCounts)
-def read_dashboard_work_queue_counts():
+def read_dashboard_work_queue_counts(account: UserAccount = Depends(_current_account)):
     with Session(engine) as session:
-        return read_work_queue_counts(session)
+        return read_work_queue_counts(session, role=account.workspace_role)
 
 
 @app.get(
@@ -650,6 +640,18 @@ def read_active_care_goals():
             )
             for goal, patient in list_active_care_goals(session)
         ]
+
+
+@app.get("/patients/{patient_id}/portal-preview/care-plan", response_model=PortalCarePlan)
+def read_portal_preview_care_plan(patient_id: int):
+    with Session(engine) as session:
+        return read_care_plan(session, patient_id)
+
+
+@app.get("/portal/care-plan", response_model=PortalCarePlan)
+def read_patient_care_plan(account: UserAccount = Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return read_care_plan(session, account.patient_id)
 
 
 @app.get(
@@ -773,6 +775,30 @@ def add_patient_follow_up_task(patient_id: int, task_data: FollowUpTaskCreate):
         session.commit()
         session.refresh(task)
         return task
+
+
+@app.get("/follow-up-tasks/{task_id}", response_model=FollowUpTaskRead)
+def read_follow_up_task(task_id: int):
+    with Session(engine) as session:
+        task = session.get(FollowUpTask, task_id)
+        if task is None:
+            raise HTTPException(404, "Follow-up task not found")
+        return task
+
+
+@app.put("/follow-up-tasks/{task_id}/assignment", response_model=FollowUpTaskRead)
+def assign_follow_up_task(task_id: int, change: FollowUpAssignment, account: UserAccount = Depends(_current_account)):
+    with Session(engine) as session:
+        task = change_assignment(session, task_id, change, account.id)
+        session.commit()
+        session.refresh(task)
+        return task
+
+
+@app.get("/follow-up-tasks/{task_id}/assignment-history")
+def read_follow_up_assignment_history(task_id: int):
+    with Session(engine) as session:
+        return assignment_history(session, task_id)
 
 
 @app.post(
@@ -979,6 +1005,26 @@ def read_patient_medications(patient_id: int):
 
         medications = session.scalars(query).all()
         return [MedicationRead.model_validate(item) for item in medications]
+
+
+@app.get("/portal/medication-renewals")
+def patient_medication_renewals(account=Depends(_current_patient_account)):
+    with Session(engine) as session:
+        return medication_renewals.list_renewals(session, account.patient_id)
+
+
+@app.get("/patients/{patient_id}/portal-preview/medication-renewals")
+def preview_medication_renewals(patient_id: int):
+    with Session(engine) as session:
+        if session.get(Patient, patient_id) is None:
+            raise HTTPException(404, "Patient not found")
+        return medication_renewals.list_renewals(session, patient_id)
+
+
+@app.post("/portal/medication-renewals", status_code=201)
+def request_medication_renewal(data: medication_renewals.RequestRenewal, account=Depends(_current_patient_account)):
+    with Session(engine) as session, session.begin():
+        return {"id": medication_renewals.request_renewal(session, account, data)}
 
 
 @app.get(
@@ -1260,6 +1306,45 @@ def request_assistance_detail(patient_id: int, data: billing.AssistanceNote, acc
     return Response(status_code=204)
 
 
+@app.get("/admin/billing/overview")
+def billing_overview(account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return billing_reports.billing_overview(session, date.today())
+
+
+@app.get("/admin/billing/claims/page")
+def billing_claim_page(stage: Literal["", "review", "submitted", "denied", "resubmitted", "settled"] = "",
+                       search: Annotated[str, Query(max_length=256)] = "",
+                       page: Annotated[int, Query(ge=0)] = 0, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return claim_work.claim_page(session, stage, search, page)
+
+
+@app.get("/admin/billing/claims/{encounter_id}")
+def billing_claim_detail(encounter_id: int, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return claim_work.claim_detail(session, encounter_id)
+
+
+@app.get("/admin/billing/installments/page")
+def installment_page(all_plans: bool = False, page: Annotated[int, Query(ge=0)] = 0,
+                     account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        plans = billing_reports.installment_worklist(session, date.today())
+        if not all_plans:
+            plans = [row for row in plans if row["past_due_cents"] > 0]
+        page = min(page, max(0, (len(plans) - 1) // 8))
+        return {"items": plans[page * 8:(page + 1) * 8], "page": page, "total": len(plans)}
+
+
+@app.get("/admin/billing/applications/page")
+def assistance_page(page: Annotated[int, Query(ge=0)] = 0, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        total = billing_reports.assistance_count(session)
+        page = min(page, max(0, (total - 1) // 8))
+        return {"items": billing.pending(session, offset=8 * page, limit=8), "page": page, "total": total}
+
+
 @app.get("/admin/billing/claims")
 def claim_queue(account=Depends(billing_administrator)):
     with Session(engine) as session:
@@ -1498,15 +1583,23 @@ def read_patient_encounters(patient_id: int):
     "/patients/{patient_id}/portal-preview/visits",
     response_model=list[PortalVisitSummary],
 )
-def read_portal_preview_visits(patient_id: int):
+def read_portal_preview_visits(
+    patient_id: int,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=5, ge=1, le=100),
+):
     with Session(engine) as session:
-        return list_portal_preview_visits(session, patient_id)
+        return list_portal_preview_visits(session, patient_id, offset=offset, limit=limit)
 
 
 @app.get("/portal/visits", response_model=list[PortalVisitSummary])
-def read_portal_visits(account: UserAccount = Depends(_current_patient_account)):
+def read_portal_visits(
+    account: UserAccount = Depends(_current_patient_account),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=5, ge=1, le=100),
+):
     with Session(engine) as session:
-        return list_portal_preview_visits(session, account.patient_id)
+        return list_portal_preview_visits(session, account.patient_id, offset=offset, limit=limit)
 
 
 @app.post(
@@ -1525,6 +1618,15 @@ def create_patient_encounter(
         return encounter
 
 
+@app.get("/encounters/{encounter_id}", response_model=EncounterRead)
+def read_encounter(encounter_id: int):
+    with Session(engine) as session:
+        encounter = session.get(Encounter, encounter_id)
+        if encounter is None:
+            raise HTTPException(404, "Visit note not found")
+        return encounter
+
+
 @app.put(
     "/encounters/{encounter_id}",
     response_model=EncounterRead,
@@ -1532,9 +1634,10 @@ def create_patient_encounter(
 def update_encounter(
     encounter_id: int,
     encounter_data: EncounterUpdate,
+    revision: int = Query(ge=1),
 ):
     with Session(engine) as session:
-        encounter = apply_encounter_update(session, encounter_id, encounter_data)
+        encounter = apply_encounter_update(session, encounter_id, encounter_data, revision=revision)
         session.commit()
         session.refresh(encounter)
         return encounter
@@ -1544,9 +1647,11 @@ def update_encounter(
     "/encounters/{encounter_id}/finalize",
     response_model=EncounterRead,
 )
-def finalize_patient_encounter(encounter_id: int):
+def finalize_patient_encounter(
+    encounter_id: int, revision: int = Query(ge=1), account: UserAccount = Depends(_current_account)
+):
     with Session(engine) as session:
-        encounter = finalize_encounter(session, encounter_id)
+        encounter = finalize_encounter(session, encounter_id, signer=account, revision=revision)
         session.commit()
         session.refresh(encounter)
         return encounter
@@ -1575,11 +1680,12 @@ def read_encounter_addenda(encounter_id: int):
     status_code=201,
 )
 def add_encounter_addendum(
-    encounter_id: int, addendum_data: EncounterAddendumCreate
+    encounter_id: int, addendum_data: EncounterAddendumCreate,
+    account: UserAccount = Depends(_current_account),
 ):
     with Session(engine) as session:
         addendum = create_encounter_addendum(
-            session, encounter_id, addendum_data
+            session, encounter_id, addendum_data, author=account
         )
         session.commit()
         session.refresh(addendum)
@@ -1879,98 +1985,23 @@ def release_order_result(order_id: int):
         return result
 
 
-@app.get(
-    "/worklists/pending-referrals",
-    response_model=list[PendingReferralRead],
-)
-def read_pending_referrals():
-    with Session(engine) as session:
-        return [
-            PendingReferralRead(
-                **ReferralRead.model_validate(referral).model_dump(),
-                patient_id=patient.id,
-                patient_name=f"{patient.preferred_name or patient.first_name} {patient.last_name}",
-                date_of_birth=patient.date_of_birth,
-                visit_date=visit_date,
-            )
-            for referral, visit_date, patient in list_pending_referrals(session)
-        ]
+register_referral_routes(app, lambda: Session(engine), _current_patient_account)
 
 
-@app.get(
-    "/patients/{patient_id}/portal-preview/referrals",
-    response_model=list[PortalReferralSummary],
-)
-def read_portal_preview_referrals(patient_id: int):
-    with Session(engine) as session:
-        return list_portal_preview_referrals(session, patient_id)
+def appointment_notes(session, appointment_ids):
+    rows = session.execute(
+        select(Encounter.appointment_id, Encounter.id, Encounter.finalized_at)
+        .join(Appointment, Appointment.id == Encounter.appointment_id)
+        .where(Appointment.id.in_(appointment_ids), Encounter.patient_id == Appointment.patient_id)
+    )
+    return {appointment_id: (note_id, "signed" if signed_at else "draft")
+            for appointment_id, note_id, signed_at in rows}
 
 
-@app.get("/portal/referrals", response_model=list[PortalReferralSummary])
-def read_portal_referrals(account: UserAccount = Depends(_current_patient_account)):
-    with Session(engine) as session:
-        return list_portal_preview_referrals(session, account.patient_id)
-
-
-@app.get(
-    "/patients/{patient_id}/referrals",
-    response_model=list[PatientReferralRead],
-)
-def read_patient_referrals(patient_id: int):
-    with Session(engine) as session:
-        return [
-            PatientReferralRead(
-                **ReferralRead.model_validate(referral).model_dump(),
-                visit_date=visit_date,
-            )
-            for referral, visit_date in list_patient_referrals(session, patient_id)
-        ]
-
-
-@app.get(
-    "/encounters/{encounter_id}/referrals",
-    response_model=list[ReferralRead],
-)
-def read_encounter_referrals(encounter_id: int):
-    with Session(engine) as session:
-        return list_referrals(session, encounter_id)
-
-
-@app.post(
-    "/encounters/{encounter_id}/referrals",
-    response_model=ReferralRead,
-    status_code=201,
-)
-def add_encounter_referral(encounter_id: int, referral_data: ReferralCreate):
-    with Session(engine) as session:
-        referral = create_referral(session, encounter_id, referral_data)
-        session.commit()
-        session.refresh(referral)
-        return referral
-
-
-@app.post(
-    "/referrals/{referral_id}/cancel",
-    response_model=ReferralRead,
-)
-def cancel_referral_request(referral_id: int, cancellation: ReferralCancel):
-    with Session(engine) as session:
-        referral = cancel_referral(session, referral_id, cancellation)
-        session.commit()
-        session.refresh(referral)
-        return referral
-
-
-@app.post(
-    "/referrals/{referral_id}/complete",
-    response_model=ReferralRead,
-)
-def complete_referral_request(referral_id: int, follow_up: ReferralComplete):
-    with Session(engine) as session:
-        referral = complete_referral(session, referral_id, follow_up)
-        session.commit()
-        session.refresh(referral)
-        return referral
+def appointment_with_note(appointment, notes):
+    note_id, status = notes.get(appointment.id, (None, None))
+    return PatientAppointmentRead(**AppointmentRead.model_validate(appointment).model_dump(),
+                                  visit_note_id=note_id, visit_note_status=status)
 
 
 @app.get(
@@ -1981,20 +2012,10 @@ def read_daily_schedule(day: date):
     """Read all appointments for a clinic-local day."""
     with Session(engine) as session:
         entries = list_daily_schedule(session, day)
-        linked_notes = dict(session.execute(
-            select(Encounter.appointment_id, Encounter.id)
-            .join(Appointment, Appointment.id == Encounter.appointment_id)
-            .where(
-                Appointment.scheduled_date == day,
-                Encounter.patient_id == Appointment.patient_id,
-            )
-        ).all())
+        linked_notes = appointment_notes(session, [appointment.id for appointment, _ in entries])
         return [
             DailyScheduleEntryRead(
-                appointment=PatientAppointmentRead(
-                    **AppointmentRead.model_validate(appointment).model_dump(),
-                    visit_note_id=linked_notes.get(appointment.id),
-                ),
+                appointment=appointment_with_note(appointment, linked_notes),
                 patient=SchedulePatientRead.model_validate(patient),
             )
             for appointment, patient in entries
@@ -2010,21 +2031,10 @@ def read_past_appointments(before: date):
     """List earlier visits whose appointment status has not been resolved."""
     with Session(engine) as session:
         entries = list_past_appointments(session, before)
-        appointment_ids = [appointment.id for appointment, _ in entries]
-        linked_notes = dict(session.execute(
-            select(Encounter.appointment_id, Encounter.id)
-            .join(Appointment, Appointment.id == Encounter.appointment_id)
-            .where(
-                Appointment.id.in_(appointment_ids),
-                Encounter.patient_id == Appointment.patient_id,
-            )
-        ).all())
+        linked_notes = appointment_notes(session, [appointment.id for appointment, _ in entries])
         return [
             DailyScheduleEntryRead(
-                appointment=PatientAppointmentRead(
-                    **AppointmentRead.model_validate(appointment).model_dump(),
-                    visit_note_id=linked_notes.get(appointment.id),
-                ),
+                appointment=appointment_with_note(appointment, linked_notes),
                 patient=SchedulePatientRead.model_validate(patient),
             )
             for appointment, patient in entries
@@ -2120,18 +2130,9 @@ def read_patient_appointments(patient_id: int):
             )
         )
         appointments = list(session.scalars(query).all())
-        linked_notes = dict(session.execute(
-            select(Encounter.appointment_id, Encounter.id)
-            .where(
-                Encounter.patient_id == patient_id,
-                Encounter.appointment_id.is_not(None),
-            )
-        ).all())
+        linked_notes = appointment_notes(session, [appointment.id for appointment in appointments])
         return [
-            PatientAppointmentRead(
-                **AppointmentRead.model_validate(appointment).model_dump(),
-                visit_note_id=linked_notes.get(appointment.id),
-            )
+            appointment_with_note(appointment, linked_notes)
             for appointment in appointments
         ]
 

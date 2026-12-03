@@ -93,8 +93,9 @@ def sign_in(page):
     page.get_by_role("button", name="Sign in as Clinician", exact=True).click()
     expect(page.get_by_role("heading", name="Dashboard", exact=True)).to_be_visible(timeout=TIMEOUT)
     login = monotonic() - start
+    # The clinician dashboard includes incoming conversations and submitted records.
     expect(page.locator(".dashboard-queue strong")).to_have_text(
-        [re.compile(r"^[0-9]+\+?$")] * 5, timeout=TIMEOUT)
+        [re.compile(r"^[0-9]+\+?$")] * 7, timeout=TIMEOUT)
     dashboard = monotonic() - start
     queues = page.evaluate("window.__emrWorkQueueProfile")
     return login, dashboard, queues

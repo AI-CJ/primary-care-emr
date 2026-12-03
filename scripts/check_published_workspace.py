@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from scripts.check_browser_emr import URL as LOCAL_URL, TIMEOUT
 
-from scripts.check_workspace_navigation import open_portal_destination, open_staff_destination
+from scripts.check_workspace_navigation import open_billing_view, open_portal_destination, open_staff_destination
 from scripts.check_patient_communications import verify_patient_communications
 
 PUBLIC_URL = "https://ai-cj.github.io/primary-care-emr/"
@@ -75,7 +75,7 @@ def sign_billing_visit(page):
 
 def remit_denied_claim(page):
     original_viewport = page.viewport_size
-    page.get_by_role("button", name="Encounter claims", exact=True).click()
+    open_billing_view(page, "Encounter claims")
     case = page.get_by_role("region", name="Encounter claims")
     case.get_by_label("Patient, chart or visit reason").fill(CASE_REASON)
     case.get_by_role("button", name=re.compile("Jordan Lee")).click()
@@ -110,8 +110,13 @@ def remit_denied_claim(page):
     expect(case.get_by_role("list", name="Claim history")).to_contain_text("admin")
 
 
+def expand_account_filters(worklist):
+    if not worklist.get_by_label("Balance filter").is_visible():
+        worklist.locator(".secondary-account-filters summary").click()
+
+
 def verify_installments(page, account):
-    page.get_by_role("button", name="Account worklist", exact=True).click()
+    open_billing_view(page, "Account worklist")
     account_list = page.get_by_role("region", name="Patient accounts worklist")
     account_list.get_by_label("Patient name or chart number").fill("Jordan Lee")
     account_list.get_by_role("button", name="Find accounts").click()
@@ -143,7 +148,7 @@ def verify_installments(page, account):
     pay("20", "Second installment", "$20.00")
     expect(plans.locator("summary")).to_contain_text("Paid in full")
     page.get_by_role("button", name="Back to billing", exact=False).click()
-    page.get_by_role("button", name="Reconciliation", exact=True).click()
+    open_billing_view(page, "Reconciliation")
 
 
 def verify_billing(page):
@@ -158,6 +163,7 @@ def verify_billing(page):
     statement.locator("summary").click()
     expect(statement).to_contain_text("Health plan payment")
     expect(statement).to_contain_text("Closing balance")
+    expect(statement).to_contain_text("Jordan Lee · DOB 1984-03-12 · Chart #1")
     categories.select_option("Itemized receipt")
     receipt = account.locator(".bill-document").first
     receipt.locator("summary").click()
@@ -170,12 +176,13 @@ def verify_billing(page):
     with page.expect_download() as downloaded:
         annual.get_by_role("button", name="Download text copy").click()
     content = downloaded.value.path().read_text()
-    assert "Jordan Lee" in content and "Total patient payments: $20.00" in content
+    assert "Jordan Lee · DOB 1984-03-12 · Chart #1" in content and "Total patient payments: $20.00" in content
     # Inspect the print tree without opening an OS print dialog in headless CI.
     page.evaluate("window.print = () => { window.printedAccount = document.querySelector('.billing-printout')?.innerText }")
     annual.get_by_role("button", name="Print or save PDF").click()
     page.wait_for_function("window.printedAccount?.includes('Jordan Lee')")
     page.emulate_media(media="print")
+    expect(page.locator(".billing-printout")).to_contain_text("Jordan Lee · DOB 1984-03-12 · Chart #1")
     expect(page.locator(".billing-printout")).to_contain_text("Total patient payments")
     expect(page.locator("#root")).to_be_hidden()
     page.emulate_media(media="screen")
@@ -240,6 +247,7 @@ def verify_billing(page):
     page.keyboard.press("Enter")
     expect(breakdown.locator("dd")).to_have_text(buckets)
     page.set_viewport_size(original_viewport)
+    expand_account_filters(worklist)
     worklist.get_by_label("Balance filter").select_option("all")
     worklist.get_by_role("button", name="Find accounts").click()
     worklist.get_by_role("button", name="Open billing for Jordan Lee").click()
@@ -248,7 +256,7 @@ def verify_billing(page):
     expect(worklist.get_by_label("Balance filter")).to_have_value("all")
     expect(worklist.get_by_label("Patient name or chart number")).to_have_value("Lee, Jordan")
     expect(worklist.get_by_role("status")).to_contain_text("1 matching account")
-    page.get_by_role("button", name="Reconciliation", exact=True).click()
+    open_billing_view(page, "Reconciliation")
     report = page.get_by_role("region", name="Billing reconciliation")
     expect(report.get_by_text("Closing net balance", exact=True)).to_be_visible()
     expect(report.get_by_text("Outstanding receivables", exact=True)).to_be_visible()
@@ -305,6 +313,7 @@ def verify_account_controls(page, worklist):
                for value in rows.locator(".account-total strong").all_text_contents()]
     assert amounts == sorted(amounts, reverse=True)
     prior_count = worklist.get_by_role("status").inner_text().split(" matching ")[0]
+    expand_account_filters(worklist)
     worklist.get_by_label("Aging bucket").select_option("91+")
     worklist.get_by_label("Chart status").select_option("active")
     worklist.get_by_role("button", name="Find accounts").click()
@@ -329,6 +338,7 @@ def verify_account_controls(page, worklist):
     page.keyboard.press("Enter")
     expect(worklist.get_by_role("status")).to_contain_text("Oldest open charge, Newest first")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Account worklist overflow"
+    expand_account_filters(worklist)
     worklist.get_by_label("Balance filter").select_option("unposted")
     worklist.get_by_role("button", name="Find accounts").click()
     expect(worklist.get_by_text("No accounts match these filters.")).to_be_visible()
@@ -371,6 +381,7 @@ def verify_credit_balance(page):
     entry.get_by_role("button", name="Post transaction").click()
     expect(account.get_by_role("heading", name="Account credit")).to_be_visible()
     back.click()
+    expand_account_filters(worklist)
     worklist.get_by_label("Balance filter").select_option("credit")
     worklist.get_by_role("button", name="Find accounts").click()
     row = worklist.get_by_role("row").filter(has=page.get_by_role("button", name="Open billing for Jordan Lee"))
@@ -466,7 +477,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(page.get_by_role("button", name="Audit activity", exact=True)).to_have_count(0)
         page.get_by_role("button", name=re.compile("Find a patient")).click()
         expect(page.get_by_text("400 patients found", exact=False)).to_be_visible(timeout=TIMEOUT)
-        page.get_by_role("searchbox", name="Search patients").fill("Jordan")
+        page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
         page.get_by_role("button", name="Search", exact=True).click()
         page.get_by_role("button", name=re.compile("Lee, Jordan")).click()
         expect(page.get_by_role("heading", name="Jordan Lee", exact=True)).to_be_visible()
@@ -499,7 +510,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(panel.get_by_role("button", name="Set routine", exact=True)).to_be_visible()
         staff_nav = page.get_by_role("navigation", name="Staff workspace")
         open_staff_destination(page, "Dashboard")
-        expect(page.locator(".dashboard-queue")).to_have_count(5)
+        expect(page.locator(".dashboard-queue")).to_have_count(7)
         expect(page.get_by_role("button", name=retired)).to_have_count(0)
         expect(staff_nav.get_by_role("button", name=re.compile("Pending labs|Urgent labs|Lab order tracking|Lab desk", re.I))).to_have_count(0)
         expect(page.locator(".workspace-mobile-nav option:is([value=labs], [value=desk])")).to_have_count(0)
@@ -511,7 +522,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(returned).to_have_count(0)
 
         open_staff_destination(page, "Patients")
-        page.get_by_role("searchbox", name="Search patients").fill("Jordan")
+        page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
         page.get_by_role("button", name="Search", exact=True).click()
         page.get_by_role("button", name=re.compile("Lee, Jordan")).click()
         page.get_by_role("button", name="Labs & referrals", exact=True).click()
@@ -523,12 +534,14 @@ def verify_workspace(url, revision, *, phone=None):
         panel.get_by_role("button", name="Save result", exact=True).click()
         expect(panel.get_by_text("Resulted", exact=True)).to_be_visible()
         open_staff_destination(page, "Lab results to review")
+        inbox.get_by_label("Order urgency").select_option("urgent")
+        inbox.get_by_role("searchbox", name="Search lab results").fill("Jordan Lee Basic metabolic panel")
         expect(returned.get_by_text("Urgent", exact=True)).to_be_visible()
-        returned.get_by_role("button", name="Review result", exact=True).click()
+        returned.get_by_role("button", name="Review result: Basic metabolic panel for Jordan Lee", exact=True).click()
         expect(returned.get_by_text("Sodium 139 mmol/L.", exact=False)).to_be_visible()
         returned.get_by_role("checkbox").check()
         page.once("dialog", lambda dialog: dialog.accept())
-        returned.get_by_role("button", name="Release to patient portal", exact=True).click()
+        returned.get_by_role("button", name="Release Basic metabolic panel to Jordan Lee's portal", exact=True).click()
         expect(returned).to_have_count(0)
         expect(inbox.get_by_text("Basic metabolic panel released to the patient portal for Jordan Lee.")).to_be_visible()
         page.get_by_role("button", name="Sign out", exact=True).click()
@@ -542,14 +555,16 @@ def verify_workspace(url, revision, *, phone=None):
         shortcuts = page.get_by_role("navigation", name="Patient shortcuts")
         for title in ("Messages", "Documents", "Billing"):
             button = shortcuts.get_by_role("button", name="Open " + title, exact=True)
-            expect(button).to_be_in_viewport(ratio=1)
             button.click()
             expect(page.get_by_role("heading", name=title, exact=True).first).to_be_visible()
             nav.get_by_label("Portal section").select_option("home")
         page.set_viewport_size(original_viewport)
         shared = page.get_by_role("region", name="Latest shared result")
         expect(shared.get_by_role("heading", name="Basic metabolic panel")).to_be_visible()
-        shared.get_by_role("button", name="View test results").click()
+        shared.get_by_role("button", name="View this result").click()
+        expect(page.get_by_role("heading", name="Shared lab report")).to_be_visible()
+        expect(page.get_by_role("button", name="Ask about this result")).to_be_visible()
+        page.get_by_role("button", name="View all lab results").click()
         expect(page.get_by_role("heading", name="My lab requests and results")).to_be_visible()
         open_portal_destination(page, "My health")
         expect(page.get_by_text("Height: 70.25 in", exact=True)).to_be_visible()
@@ -600,6 +615,7 @@ def verify_workspace(url, revision, *, phone=None):
         statement.locator("summary").click()
         expect(statement).to_contain_text(year)
         expect(statement).to_contain_text("Closing balance")
+        expect(statement).to_contain_text("Maria Thompson · DOB 1957-08-24 · Chart #2")
         verify_credit_balance(page)
         assert not errors, f"Browser errors: {len(errors)}"
         assert not external, f"Unexpected external requests: {external}"

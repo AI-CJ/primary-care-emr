@@ -1,3 +1,4 @@
+import { appointmentNoteAction } from '../appointmentNote'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -147,11 +148,11 @@ function PastAppointmentsWorklist({
     <main className="search-page">
       <section className="search-panel schedule-panel" aria-labelledby="past-appointments-heading">
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="past-appointments-heading">Past Appointments to Review</h1>
+            <h1 id="past-appointments-heading">Past appointments to review</h1>
             <p className="pending-lab-intro">
               Appointments from previous days still marked scheduled or checked in.
               Review the patient chart before changing a status. Mark scheduled visits
@@ -230,7 +231,7 @@ function PastAppointmentsWorklist({
                           className="secondary-action-button"
                           type="button"
                           disabled={pendingNoShowId !== null || pendingCompleteId !== null}
-                          aria-label={`${appointment.visit_note_id === null ? 'Start visit note for' : 'Open visit note for'} ${patient.preferred_name || patient.first_name} ${patient.last_name}, appointment #${appointment.id}`}
+                          aria-label={`${appointmentNoteAction(appointment)} for ${patient.preferred_name || patient.first_name} ${patient.last_name}, appointment #${appointment.id}`}
                           onClick={() => {
                             if (appointment.visit_note_id === null) {
                               onStartVisitNote(patient.id, appointment.id)
@@ -239,7 +240,7 @@ function PastAppointmentsWorklist({
                             }
                           }}
                         >
-                          {appointment.visit_note_id === null ? 'Start Visit Note' : 'Open Visit Note'}
+                          {appointmentNoteAction(appointment)}
                         </button>
                       )}
                       {appointment.status === 'scheduled' && (

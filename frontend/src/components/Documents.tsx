@@ -1,13 +1,13 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import { formatPortalDate } from '../portalAppointments'
 import { RecordUpload, RecordActions } from './RecordIntake'
 import { localDate } from '../date'
 
 type DocumentRow = { kind: string; id: number; title: string; source: string; status: string; day: string | null; fields: Record<string, string> }
-type Props = { active?: boolean; patientId?: number; staff?: boolean; isAdmin?: boolean; archived?: boolean }
+type Props = { selectedSubmission?: number | null; active?: boolean; patientId?: number; staff?: boolean; isAdmin?: boolean; archived?: boolean }
 
-export default function Documents({ active = true, patientId, staff = false, isAdmin = false, archived = false }: Props) {
+export default function Documents({ selectedSubmission = null, active = true, patientId, staff = false, isAdmin = false, archived = false }: Props) {
   const heading = useId()
   const [rows, setRows] = useState<DocumentRow[]>([])
   const [revision, setRevision] = useState(0)
@@ -17,7 +17,9 @@ export default function Documents({ active = true, patientId, staff = false, isA
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = useState(selectedSubmission === null ? '' : 'Patient submissions')
+  const opened = useRef<number | null>(null)
+  const targetDetails = useRef<HTMLDetailsElement>(null)
   const [limit, setLimit] = useState(20)
   const [adding, setAdding] = useState(false)
   const base = '/patients/' + patientId + '/documents'
@@ -31,14 +33,29 @@ export default function Documents({ active = true, patientId, staff = false, isA
         const res = await apiFetch(API_BASE_URL + path, { signal: controller.signal })
         if (!res.ok) throw new Error(await getApiErrorMessage(res))
         const data: DocumentRow[] = await res.json()
-        if (!controller.signal.aborted) setRows(data)
+        if (!controller.signal.aborted) {
+          setRows(data)
+          if (selectedSubmission !== null && opened.current !== selectedSubmission) {
+            const index = data.filter(row => row.kind === 'Patient submissions').findIndex(row => row.id === selectedSubmission)
+            if (index === -1) setMessage('The selected submission is no longer available in this chart.')
+            else setLimit(current => Math.max(current, index + 1))
+          }
+        }
       } catch (e) {
         if (!controller.signal.aborted) setLoadError(e instanceof Error ? e.message : 'Documents unavailable.')
       } finally { if (!controller.signal.aborted) setLoading(false) }
     }
     void read()
     return () => controller.abort()
-  }, [path, revision, active])
+  }, [path, revision, active, selectedSubmission])
+
+  useEffect(() => {
+    const details = targetDetails.current
+    if (!details || loading || selectedSubmission === null || opened.current === selectedSubmission) return
+    opened.current = selectedSubmission
+    details.open = true
+    details.querySelector('summary')?.focus()
+  }, [loading, selectedSubmission])
   async function save(url: string, method: string, payload: object, notice: string) {
     setBusy(true); setError(''); setMessage('')
     try {
@@ -81,7 +98,7 @@ export default function Documents({ active = true, patientId, staff = false, isA
     {loading ? <p role="status">Loading documents…</p> : loadError ? <><p role="alert">{loadError}</p><button className="secondary-action-button" onClick={() => setRevision(n => n + 1)}>Retry</button></> : <>
       <p role="status">{matches.length} matching {matches.length === 1 ? 'document' : 'documents'}</p>
       <ul className="document-list">{matches.slice(0, limit).map(row => <li key={row.kind + row.id}>
-        <details><summary><span><strong>{row.title}</strong><small>{row.kind} · {row.source} · {row.status}</small></span>
+        <details ref={row.kind === 'Patient submissions' && row.id === selectedSubmission ? targetDetails : undefined}><summary><span><strong>{row.title}</strong><small>{row.kind} · {row.source} · {row.status}</small></span>
           <time dateTime={row.day ?? undefined}>{row.day ? formatPortalDate(row.day) : 'Date not recorded'}</time></summary>
           <dl>{Object.entries(row.fields).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {row.kind === 'Patient submissions' && <RecordActions patientId={patientId} id={row.id}

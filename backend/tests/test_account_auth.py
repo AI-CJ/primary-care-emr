@@ -11,7 +11,7 @@ from backend.account_auth import (
     authenticate_user, create_user_account, hash_password,
     normalize_username, verify_password,
 )
-from backend.models import Base, Patient, UserAccount
+from backend.models import Base, Patient
 
 
 class AccountAuthTests(unittest.TestCase):

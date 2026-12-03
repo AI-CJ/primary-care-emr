@@ -58,6 +58,7 @@ def link_encounter_medication(
         encounter_id=encounter_id, medication_id=medication.id, **snapshot,
         indications_at_link=[DiagnosisIndicationRead.model_validate(link).model_dump() for link in medication.indications],
     )
+    encounter.revision += 1
     session.add(link)
     session.flush()
     return link
@@ -78,4 +79,5 @@ def unlink_encounter_medication(session: Session, encounter_id: int, medication_
     )
     if link is None:
         raise HTTPException(status_code=404, detail="Medication link not found")
+    encounter.revision += 1
     session.delete(link)

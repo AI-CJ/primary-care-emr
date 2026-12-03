@@ -56,6 +56,7 @@ def link_encounter_allergy(
     link = EncounterAllergy(
         encounter_id=encounter_id, allergy_id=allergy.id, **snapshot
     )
+    encounter.revision += 1
     session.add(link)
     session.flush()
     return link
@@ -76,4 +77,5 @@ def unlink_encounter_allergy(session: Session, encounter_id: int, allergy_id: in
     )
     if link is None:
         raise HTTPException(status_code=404, detail="Allergy link not found")
+    encounter.revision += 1
     session.delete(link)

@@ -4,10 +4,11 @@ from datetime import date
 from typing import Literal
 
 from fastapi import HTTPException
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, select
 
 from backend.billing import ENTRY_LABELS
-from backend.models import BillingEntry, Patient
+from backend.models import AssistanceApplication, BillingEntry, Patient
+from backend.patient_search import match_patients
 from backend.receivables import open_charges
 
 
@@ -50,14 +51,7 @@ def account_worklist(session, search, show, page, through, *, age="all", charts=
     elif charts == "archived":
         patients = patients.where(Patient.archived_at.is_not(None))
     search = search.strip()
-    if search:
-        if search.isascii() and search.isdecimal():
-            patients = patients.where(Patient.id == int(search)) if len(search) < 11 else patients.where(False)
-        else:
-            terms = search.lower().replace(",", " ").split()
-            for term in terms:
-                patients = patients.where(or_(func.lower(Patient.first_name).contains(term, autoescape=True),
-                                              func.lower(Patient.last_name).contains(term, autoescape=True)))
+    patients = match_patients(patients, search, (Patient.first_name, Patient.last_name))
     postings = posting_query().where(BillingEntry.posted_on <= through)
     if search or charts != "all":
         postings = postings.where(BillingEntry.patient_id.in_(patients.with_only_columns(Patient.id)))
@@ -130,7 +124,6 @@ def reconcile(session, start, end):
 def installment_worklist(session, today):
     from backend.billing import schedule
     from backend.models import InstallmentPlan
-    from backend.receivables import open_charges
 
     rows = list(session.execute(select(InstallmentPlan, Patient.first_name, Patient.last_name, Patient.date_of_birth)
                 .join(Patient, Patient.id == InstallmentPlan.patient_id).where(Patient.archived_at.is_(None))))
@@ -151,3 +144,20 @@ def installment_worklist(session, today):
                 due_on=next_due, due_cents=pending[0]["remaining_cents"], remaining_cents=terms["remaining_cents"],
                 past_due_cents=sum(part["remaining_cents"] for part in pending if part["due_on"] < today)))
     return sorted(items, key=lambda row: (row["due_on"], row["patient"], row["charge_id"]))
+
+def assistance_count(session):
+    return session.scalar(select(func.count()).select_from(AssistanceApplication)
+                          .join(Patient, Patient.id == AssistanceApplication.patient_id)
+                          .where(AssistanceApplication.status == "pending", Patient.archived_at.is_(None)))
+
+
+def billing_overview(session, today):
+    from backend.claim_work import claim_summaries
+    claims = claim_summaries()
+    totals = reconcile(session, today, today)
+    return {
+        "receivable_cents": totals["receivable_cents"], "credit_cents": totals["credit_cents"],
+        "denied": session.scalar(select(func.count()).select_from(claims).where(claims.c.stage == "denied")),
+        "past_due": sum(row["past_due_cents"] > 0 for row in installment_worklist(session, today)),
+        "assistance": assistance_count(session),
+    }

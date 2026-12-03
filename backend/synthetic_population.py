@@ -706,6 +706,11 @@ def add_clinic_population(session: Session, *, as_of: date,
         session.add(LabResult(lab_order_id=order.id, collected_on=day, result_text=result,
                               reported_at=reported,
                               released_at=reported + timedelta(hours=1) if (as_of - day).days > 90 or rng.random() < .85 else None))
+    _seed_shared_records(session, as_of, browser_index_patient)
+    _snapshot_signed_regimens(session, encounters, browser_index_patient)
+
+
+def _seed_shared_records(session, as_of, browser_index_patient):
     seed_chart_backgrounds(session, as_of=as_of)
     if browser_index_patient is not None:
         _reference_documents(session, browser_index_patient.id, as_of)
@@ -716,6 +721,9 @@ def add_clinic_population(session: Session, *, as_of: date,
             doc.shared_on = doc.received_on
     seed_patient_accounts(session, as_of)
     seed_vaccination_history(session, as_of=as_of)
+
+
+def _snapshot_signed_regimens(session, encounters, browser_index_patient):
     # The reference enrichments above also attach terminology codes to the
     # regimens. Sign a snapshot of the list as it appeared on the visit date.
     signed_lists = [(note, chart.medications) for chart, note, _, _ in encounters]

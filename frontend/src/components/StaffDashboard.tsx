@@ -10,6 +10,8 @@ import { formatPortalDate } from '../portalAppointments'
 import { formatWorkQueueCount } from '../workQueueCount'
 
 const queues = {
+  messages: { title: 'Messages awaiting reply', description: 'Open conversations waiting for your team' },
+  records: { title: 'Submitted records', description: 'Review records sent by patients' },
   requests: { title: 'Appointment requests', description: 'Review requested changes' },
   results: { title: 'Lab results to review', description: 'Review returned results and release them to patients' },
   followups: { title: 'Open follow-ups', description: 'Review outstanding care tasks' },
@@ -20,9 +22,9 @@ const queues = {
 type QueueId = keyof typeof queues
 type QueueSummary = Record<QueueId, number> & { checkout_patients?: { name: string; date_of_birth: string }[] }
 const deskQueues: QueueId[] = ['checkout', 'requests']
-const followUpQueues: QueueId[] = ['referrals', 'followups', 'results', 'goals']
+const followUpQueues: QueueId[] = ['messages', 'records', 'referrals', 'followups', 'results', 'goals']
 const adminQueues = [...deskQueues, ...followUpQueues]
-const clinicianQueues: QueueId[] = ['results', 'followups', 'referrals', 'goals', 'requests']
+const clinicianQueues: QueueId[] = ['messages', 'records', 'results', 'followups', 'referrals', 'goals', 'requests']
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 
 async function loadRows<T>(path: string, signal: AbortSignal): Promise<T[]> {

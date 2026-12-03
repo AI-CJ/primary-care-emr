@@ -1,6 +1,10 @@
+import { directoryPageSize, usePatientDirectory } from './usePatientDirectory'
 import PatientDob from './components/PatientDob'
+import { useStaffHistory } from './useStaffHistory'
+import { initialWorklist, WorklistLocationContext } from './worklistLocation'
+import { readReturnPosition, restoreReturnPosition, type ReturnPosition } from './staffReturnPosition'
 import type { BillingDeskLocation } from './components/BillingDesk'
-import { lazy, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 import './App.css'
 
@@ -23,7 +27,6 @@ import './AmbulatoryWorkspace.css'
 import { BrandMark } from './components/BrandArtwork'
 import ScreenBoundary from './components/ScreenBoundary'
 import StaffDashboard from './components/StaffDashboard'
-import type { PortalSection } from './portalNavigation'
 
 const AppointmentChangeRequestsWorklist = lazy(() => import('./components/AppointmentChangeRequestsWorklist'))
 const ActiveCareGoalsWorklist = lazy(() => import('./components/ActiveCareGoalsWorklist'))
@@ -115,11 +118,15 @@ const chartSections: SectionOption<ChartSection>[] = [
   { id: 'care', label: 'Care plan' },
 ]
 
-function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOutGuard: RefObject<(() => boolean) | null>; onReady: () => void }) {
-  const [search, setSearch] =
-    useState('')
+function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: RefObject<(() => void) | null>; isAdmin: boolean; signOutGuard: RefObject<(() => boolean) | null>; onReady: () => void }) {
 
+  const [queueLocation, setQueueLocation] = useState(initialWorklist)
+  const pendingReturn = useRef<ReturnPosition | null>(null)
+  const cancelFocusRestore = useRef<(() => void) | null>(null)
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
+  const [selectedTask, setSelectedTask] = useState<number | null>(null)
+  const [selectedSubmission, setSelectedSubmission] = useState<number | null>(null)
+  const [unansweredOnly, setUnansweredOnly] = useState(false)
   const [billingLocation, setBillingLocation] = useState<BillingDeskLocation>({ view: 'accounts' })
   const [chartSection, setChartSection] = useState<ChartSection>('summary')
   const [allergyRevision, setAllergyRevision] = useState(0)
@@ -128,18 +135,8 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   const workspaceRef = useRef<HTMLDivElement>(null)
   const [focusRequest, setFocusRequest] = useState<{ target: 'page' | 'section'; revision: number }>({ target: 'page', revision: 0 })
   const openRequest = useRef(0)
-  const searchRequest = useRef(0)
-  const directoryQuery = useRef('')
-
   const [scheduleDay, setScheduleDay] =
     useState(localDate)
-
-  const [patients, setPatients] =
-    useState<Patient[]>([])
-  const [directoryPage, setDirectoryPage] = useState(0)
-  const directoryPageSize = 25
-  const pageStart = directoryPage * directoryPageSize
-  const visiblePatients = patients.slice(pageStart, pageStart + directoryPageSize)
 
   const [
     selectedPatient,
@@ -173,11 +170,20 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   const [error, setError] =
     useState<string | null>(null)
 
-  const [isSearching, setIsSearching] =
-    useState(true)
+  const {
+    search, setSearch, patients, setPatients, directoryPage, setDirectoryPage,
+    pageStart, directoryTotal, directoryQuery, isSearching, searchPatients, invalidateSearch,
+  } = usePatientDirectory(setError)
 
   const focusRevealedWorkspace = useCallback(() => {
     onReady()
+    cancelFocusRestore.current?.()
+    const point = pendingReturn.current
+    if (point && workspaceRef.current) {
+      pendingReturn.current = null
+      cancelFocusRestore.current = restoreReturnPosition(workspaceRef.current, point)
+      return
+    }
     if (focusRequest.revision === 0) return
     const selector = focusRequest.target === 'section' ? '.chart-section-heading h2' : 'main h1'
     const heading = workspaceRef.current?.querySelector<HTMLElement>(selector)
@@ -193,7 +199,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
 
   const confirmNavigation = useCallback(() => {
     const forms = workspaceRef.current?.querySelectorAll<HTMLFormElement>('form:not(.search-form):not([data-view-filter])')
-    if (forms && Array.from(forms).some((form) => dirtyForms.current.has(form) && form.getClientRects().length > 0)) {
+    const pendingAddenda = workspaceRef.current?.querySelector('[data-unsaved-addenda="true"]')
+    const dirtyVisibleForm = forms && Array.from(forms).some(form =>
+      form.dataset.unsaved !== 'false' && dirtyForms.current.has(form) && form.getClientRects().length > 0)
+    if (pendingAddenda || dirtyVisibleForm) {
       return window.confirm('Leave this screen? Unsaved form changes will be discarded.')
     }
     return true
@@ -204,11 +213,61 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     return () => { if (signOutGuard.current === confirmNavigation) signOutGuard.current = null }
   }, [confirmNavigation, signOutGuard])
 
-  function navigate(next: StaffDestination) {
+  const screen = {
+    destination, selectedPatient, chartSection, showPortalPreview, isAddingPatient, isEditingPatient,
+    billingLocation, scheduleDay, queueLocation, unansweredOnly, search, directoryPage,
+    directoryQuery: directoryQuery.current, appointmentToReview, selectedTask, selectedSubmission,
+    noteToStart, noteToReview, returnPoint: null as ReturnPosition | null,
+  }
+  const history = useStaffHistory(screen, confirmNavigation, saved => {
+    openRequest.current += 1
+    invalidateSearch()
+    cancelFocusRestore.current?.()
+    dirtyForms.current = new WeakSet()
+    pendingReturn.current = saved.returnPoint
+    setDestination(saved.destination)
+    setSelectedPatient(saved.selectedPatient)
+    setChartSection(saved.chartSection)
+    setShowPortalPreview(saved.showPortalPreview)
+    setIsAddingPatient(saved.isAddingPatient)
+    setIsEditingPatient(saved.isEditingPatient)
+    setQueueLocation(saved.queueLocation)
+    setBillingLocation(saved.billingLocation)
+    setUnansweredOnly(saved.unansweredOnly)
+    setAppointmentToReview(saved.appointmentToReview)
+    setSelectedTask(saved.selectedTask)
+    setSelectedSubmission(saved.selectedSubmission)
+    setNoteToStart(saved.noteToStart)
+    setNoteToReview(saved.noteToReview)
+    setScheduleDay(saved.scheduleDay)
+    setError(null)
+    setSearch(saved.search)
+    setDirectoryPage(saved.directoryPage)
+    directoryQuery.current = saved.directoryQuery
+    if (saved.destination === 'patients' && !saved.selectedPatient && !saved.isAddingPatient) {
+      void searchPatients(saved.directoryQuery, saved.directoryPage)
+    }
+    requestFocus(saved.selectedPatient ? 'section' : 'page')
+  })
+  useEffect(() => () => cancelFocusRestore.current?.(), [])
+
+  function rememberOrigin() {
+    const point = readReturnPosition(workspaceRef.current)
+    if (!point) return
+    history.remember(point)
+  }
+
+  useLayoutEffect(() => {
+    homeAction.current = () => navigate('dashboard')
+    return () => { homeAction.current = null }
+  })
+  function navigate(next: StaffDestination, awaiting = false) {
     if (!confirmNavigation()) return
     openRequest.current += 1
-    searchRequest.current += 1
+    invalidateSearch()
     if (destination === 'billing' && next !== 'billing') setBillingLocation({ view: 'accounts' })
+    setQueueLocation(initialWorklist)
+    setUnansweredOnly(awaiting)
     setDestination(next)
     setSelectedPatient(null)
     setIsAddingPatient(false)
@@ -237,6 +296,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
   function returnToDirectory() {
+    if (history.backTo(saved => saved.destination === destination && !saved.selectedPatient && !saved.isAddingPatient)) return
     if (!confirmNavigation()) return
     openRequest.current += 1
     setSelectedPatient(null)
@@ -250,54 +310,14 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
 
-  async function searchPatients(query = search, page = 0) {
-    setError(null)
-    setIsSearching(true)
-    const request = ++searchRequest.current
-
-    try {
-      const response = await apiFetch(
-        `${API_BASE_URL}/patients?search=${encodeURIComponent(
-          query
-        )}`
-      )
-
-      if (request !== searchRequest.current) return
-      if (!response.ok) {
-        const message = await getApiErrorMessage(response)
-        if (request === searchRequest.current) setError(message)
-        return
-      }
-
-      const data: Patient[] =
-        await response.json()
-
-      if (request === searchRequest.current) {
-        directoryQuery.current = query
-        setDirectoryPage(Math.min(page, Math.max(0, Math.ceil(data.length / directoryPageSize) - 1)))
-        setPatients(data)
-      }
-    } catch (requestError) {
-      if (request !== searchRequest.current) return
-      console.error(requestError)
-
-      setError(
-        'The server could not be reached. Try again.'
-      )
-    } finally {
-      if (request === searchRequest.current) setIsSearching(false)
-    }
-  }
-
-
   async function openPatient(
     patientId: number,
     appointmentId: number | null = null,
-    noteAction?: 'start' | 'open',
-    noteId?: number,
+    target?: { kind: 'start' } | { kind: 'open' | 'submission' | 'task'; id: number },
   ) {
     if (!confirmNavigation()) return
     const request = ++openRequest.current
+    if (!selectedPatient) rememberOrigin()
     setError(null)
 
     try {
@@ -317,9 +337,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       if (request !== openRequest.current) return
 
       setSelectedPatient(patient)
-      if (!noteAction && appointmentId === null) requestFocus()
+      setSelectedTask(target?.kind === 'task' ? target.id : null)
+      setSelectedSubmission(target?.kind === 'submission' ? target.id : null)
+      if (!target && appointmentId === null) requestFocus()
       setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
-      setChartSection(noteAction ? 'notes'
+      setChartSection(target?.kind === 'task' ? 'care' : target?.kind === 'submission' ? 'documents' : target ? 'notes'
         : appointmentId !== null ? 'appointments'
         : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
@@ -329,12 +351,12 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
       setShowPortalPreview(false)
       setAppointmentToReview(appointmentId)
       setNoteToReview(
-        noteAction === 'open' && noteId !== undefined
-          ? { id: noteId, request: 1 }
+        target?.kind === 'open'
+          ? { id: target.id, request: 1 }
           : null
       )
       setNoteToStart(
-        noteAction === 'start' && appointmentId !== null
+        target?.kind === 'start' && appointmentId !== null
           ? { appointmentId, request: 1 }
           : null
       )
@@ -512,7 +534,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
                 }} />
             </>}
             {isAdmin && chartSection === 'billing' && <Billing patientId={selectedPatient.id} archived={Boolean(selectedPatient.archived_at)} />}
-            {chartSection === 'documents' && <Documents patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
+            {chartSection === 'documents' && <Documents selectedSubmission={selectedSubmission} patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
               <OutsideRecords patientId={selectedPatient.id} />
@@ -524,7 +546,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             {chartSection === 'immunizations' && <Immunizations key={selectedPatient.id} patientId={selectedPatient.id} staff archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'care' && <>
               <CareGoals key={selectedPatient.id} patientId={selectedPatient.id} />
-              <FollowUpTasks key={selectedPatient.id} patientId={selectedPatient.id} />
+              <FollowUpTasks selectedTask={selectedTask} key={selectedPatient.id} patientId={selectedPatient.id} />
             </>}
             {chartSection === 'orders' && <>
               <PatientLabHistory key={selectedPatient.id} patientId={selectedPatient.id} archived={Boolean(selectedPatient.archived_at)} />
@@ -564,11 +586,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
 
-  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={navigate} chartError={error}
+  if (destination === 'dashboard') return <StaffDashboard isAdmin={isAdmin} onNavigate={next => navigate(next, next === 'messages')} chartError={error}
     onOpenVisit={(patientId, appointmentId) => void openPatient(patientId, appointmentId)} />
 
-  if (destination === 'records') return <RecordQueue onOpen={id => void openPatient(id)} chartError={error}/>
-  if (destination === 'messages') return <MessageCenter staff admin={isAdmin}/>
+  if (destination === 'records') return <RecordQueue onOpen={(patient, id) => void openPatient(patient, null, { kind: 'submission', id })} chartError={error}/>
+  if (destination === 'messages') return <MessageCenter key={String(unansweredOnly)} staff admin={isAdmin} initiallyAwaiting={unansweredOnly}/>
 
   if (destination === 'requests') {
     return (
@@ -586,9 +608,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     return (
       <OpenFollowUpTasksWorklist
         onBack={() => navigate('patients')}
-        onOpenPatient={(patientId) => {
-          void openPatient(patientId)
-        }}
+        onOpenPatient={(patientId, id) => void openPatient(patientId, null, { kind: 'task', id })}
         patientError={error}
       />
     )
@@ -643,10 +663,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           void openPatient(patientId, appointmentId)
         }}
         onStartVisitNote={(patientId, appointmentId) => {
-          void openPatient(patientId, appointmentId, 'start')
+          void openPatient(patientId, appointmentId, { kind: 'start' })
         }}
         onOpenVisitNote={(patientId, appointmentId, noteId) => {
-          void openPatient(patientId, appointmentId, 'open', noteId)
+          void openPatient(patientId, appointmentId, { kind: 'open', id: noteId })
         }}
         patientError={error}
       />
@@ -663,10 +683,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           void openPatient(patientId, appointmentId)
         }}
         onStartVisitNote={(patientId, appointmentId) => {
-          void openPatient(patientId, appointmentId, 'start')
+          void openPatient(patientId, appointmentId, { kind: 'start' })
         }}
         onOpenVisitNote={(patientId, appointmentId, noteId) => {
-          void openPatient(patientId, appointmentId, 'open', noteId)
+          void openPatient(patientId, appointmentId, { kind: 'open', id: noteId })
         }}
         patientError={error}
       />
@@ -682,7 +702,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     <main className="search-page directory-page">
       <section className="search-panel directory-panel">
         <div className="search-panel-header">
-          <div><p className="workspace-eyebrow">Patient registry</p><h1>Patient Search</h1><p className="workspace-description">Find a patient by name or open their chart from the directory.</p></div>
+          <div><p className="workspace-eyebrow">Patient registry</p><h1>Patient Search</h1><p className="workspace-description">Find a patient by name or chart number.</p></div>
 
           <button className="add-patient-button" type="button" onClick={() => { setIsAddingPatient(true); requestFocus() }}>
             + Add Patient
@@ -701,13 +721,13 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           <input
             className="search-input"
             type="search"
-            aria-label="Search patients"
+            aria-label="Name or chart number"
             maxLength={256}
             value={search}
             onChange={(event) =>
               setSearch(event.target.value)
             }
-            placeholder="Search patients"
+            placeholder="Name or chart number"
           />
 
           {search && <button className="secondary-action-button directory-clear" type="button"
@@ -748,10 +768,11 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
           <span>Patient</span><span>Date of birth</span><span>Chart status</span><span></span>
         </div>}
         <ul className="patient-list" aria-label="Patient directory" hidden={isSearching || Boolean(error)}>
-          {visiblePatients.map((patient) => (
+          {patients.map((patient) => (
             <li key={patient.id}>
               <button
                 className="patient-result"
+                data-chart-link={patient.id}
                 type="button"
                 onClick={() => {
                   void openPatient(
@@ -776,17 +797,17 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         </ul>
         {!isSearching && !error && <div className="directory-pagination">
           <p className="directory-status" role="status">
-            {patients.length} {patients.length === 1 ? 'patient' : 'patients'} found
-            {patients.length > directoryPageSize && (
-              <> · Showing {pageStart + 1}–{Math.min(pageStart + directoryPageSize, patients.length)}</>
+            {directoryTotal} {directoryTotal === 1 ? 'patient' : 'patients'} found
+            {directoryTotal > directoryPageSize && (
+              <> · Showing {pageStart + 1}–{pageStart + patients.length}</>
             )}
           </p>
-          {patients.length > directoryPageSize && <nav aria-label="Patient directory pages">
+          {directoryTotal > directoryPageSize && <nav aria-label="Patient directory pages">
             <button type="button" className="secondary-action-button"
-              disabled={directoryPage === 0} onClick={() => setDirectoryPage(page => page - 1)}>Previous</button>
+              disabled={directoryPage === 0} onClick={() => void searchPatients(directoryQuery.current, directoryPage - 1)}>Previous</button>
             <button type="button" className="secondary-action-button"
-              disabled={pageStart + directoryPageSize >= patients.length}
-              onClick={() => setDirectoryPage(page => page + 1)}>Next</button>
+              disabled={pageStart + directoryPageSize >= directoryTotal}
+              onClick={() => void searchPatients(directoryQuery.current, directoryPage + 1)}>Next</button>
           </nav>}
         </div>}
       </section>
@@ -811,7 +832,9 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         <ScreenBoundary
           resetKey={`${destination}:${selectedPatient?.id ?? ''}:${chartSection}:${isAddingPatient}:${isEditingPatient}:${showPortalPreview}`}
           onReady={focusRevealedWorkspace}>
-          {renderWorkspace()}
+          <WorklistLocationContext.Provider value={{ location: queueLocation, update: setQueueLocation }}>
+            {renderWorkspace()}
+          </WorklistLocationContext.Provider>
         </ScreenBoundary>
       </div>
     </div>
@@ -824,8 +847,8 @@ function App() {
   const [signInMode, setSignInMode] = useState<'staff' | 'patient'>('patient')
   const focusAfterTransition = useRef(false)
   const [signingOut, setSigningOut] = useState(false)
-  const [homeRevision, setHomeRevision] = useState(0)
-  const [portalSection, setPortalSection] = useState<PortalSection>('home')
+  const staffHomeAction = useRef<(() => void) | null>(null)
+  const portalHomeAction = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const sessionEnded = () => {
@@ -846,14 +869,11 @@ function App() {
     }
   }, [])
 
-  useEffect(() => { focusRevealedPage() }, [account, signInMode, homeRevision, focusRevealedPage])
+  useEffect(() => { focusRevealedPage() }, [account, signInMode, focusRevealedPage])
 
   function goHome() {
-    if (signOutGuard.current && !signOutGuard.current()) return
-    focusAfterTransition.current = true
-    setPortalSection('home')
-    setHomeRevision(current => current + 1)
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    if (account?.account_type === 'patient') portalHomeAction.current?.()
+    else staffHomeAction.current?.()
   }
 
   async function signOut() {
@@ -885,7 +905,6 @@ function App() {
         }}
         onSignedIn={(signedIn) => {
           focusAfterTransition.current = true
-          setPortalSection('home')
           setAccount(signedIn)
         }}
       />
@@ -906,10 +925,10 @@ function App() {
         </button>
       </header>
       {account.account_type === 'patient'
-        ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
-            <PatientPortal displayName={account.display_name} dateOfBirth={account.date_of_birth} section={portalSection} onNavigate={setPortalSection} />
+        ? <ScreenBoundary resetKey={`patient:${account.id}`} onReady={focusRevealedPage}>
+            <PatientPortal goHomeRef={portalHomeAction} />
           </ScreenBoundary>
-        : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
+        : <StaffApp key={account.id} homeAction={staffHomeAction} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>
   )
 }

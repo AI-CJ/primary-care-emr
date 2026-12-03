@@ -1,5 +1,6 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -501,11 +502,22 @@ class EncounterUpdate(EncounterBase):
     model_config = ConfigDict(extra="forbid")
 
 
+def _clinical_timestamp(value: datetime | None) -> datetime | None:
+    # SQLite returns stored UTC timestamps without their offset.
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
 class EncounterRead(EncounterBase):
+    revision: int
+    signer_name: str | None
     id: int
     patient_id: int
     appointment_id: int | None
     finalized_at: datetime | None
+
+    _utc = field_validator("finalized_at")(_clinical_timestamp)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -519,7 +531,7 @@ class PortalVisitSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class EncounterAddendumCreate(BaseModel):
+class EncounterAddendumContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     content: str = Field(min_length=1, max_length=4000)
@@ -533,10 +545,17 @@ class EncounterAddendumCreate(BaseModel):
         return value
 
 
-class EncounterAddendumRead(EncounterAddendumCreate):
+class EncounterAddendumCreate(EncounterAddendumContent):
+    reference: UUID | None = None
+
+
+class EncounterAddendumRead(EncounterAddendumContent):
+    author_name: str | None
     id: int
     encounter_id: int
     created_at: datetime
+
+    _utc = field_validator("created_at")(_clinical_timestamp)
 
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
@@ -948,9 +967,24 @@ class CareGoalProgressRead(CareGoalProgressCreate):
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
 
+FollowUpTeam = Literal["clinical", "front_desk"]
+FollowUpPriority = Literal["routine", "urgent"]
+
+
+class FollowUpAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    team: FollowUpTeam | None
+    priority: FollowUpPriority
+    previous_team: FollowUpTeam | None
+    previous_priority: FollowUpPriority
+
+
 class FollowUpTaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    team: FollowUpTeam | None = None
+    priority: FollowUpPriority = "routine"
     title: str = Field(min_length=1, max_length=200)
     details: str | None = Field(default=None, max_length=2000)
     due_date: date | None = None
@@ -1080,6 +1114,7 @@ class AppointmentRead(AppointmentBase):
 
 class PatientAppointmentRead(AppointmentRead):
     visit_note_id: int | None
+    visit_note_status: Literal["draft", "signed"] | None = None
 
 
 class PortalAppointmentSummary(BaseModel):

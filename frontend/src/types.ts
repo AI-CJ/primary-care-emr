@@ -150,6 +150,8 @@ export type VitalInput = Omit<Vital, 'id' | 'patient_id'>
 export type PortalVitalSummary = Omit<Vital, 'patient_id' | 'notes'>
 
 export type Encounter = {
+  revision: number
+  signer_name: string | null
   id: number
   patient_id: number
   appointment_id: number | null
@@ -309,6 +311,7 @@ export type PortalLabOrder = {
 }
 
 export type EncounterAddendum = {
+  author_name: string | null
   id: number
   encounter_id: number
   content: string
@@ -317,7 +320,7 @@ export type EncounterAddendum = {
 
 export type EncounterInput = Omit<
   Encounter,
-  'id' | 'patient_id' | 'appointment_id' | 'finalized_at'
+  'id' | 'patient_id' | 'appointment_id' | 'finalized_at' | 'signer_name' | 'revision'
 > & { appointment_id?: number | null }
 
 export type AppointmentStatus =
@@ -338,6 +341,7 @@ export type Appointment = {
 }
 
 export type PatientAppointment = Appointment & {
+  visit_note_status: 'draft' | 'signed' | null
   visit_note_id: number | null
 }
 
@@ -413,6 +417,8 @@ export type PortalCareGoalSummary = Pick<
 >
 
 export type FollowUpTask = {
+  team: 'clinical' | 'front_desk' | null
+  priority: 'routine' | 'urgent'
   id: number
   patient_id: number
   care_goal_id: number | null

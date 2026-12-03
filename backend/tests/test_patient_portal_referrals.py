@@ -113,6 +113,33 @@ class PatientPortalReferralTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
+    def test_care_plan_preserves_source_positions_and_omits_private_referral_details(self):
+        with patch("backend.main.engine", self.engine), TestClient(app) as client:
+            patient = self.login(client, "avery.portal")
+            response = client.get("/portal/care-plan", headers=patient)
+            self.assertEqual(response.status_code, 200)
+            rows = response.json()["referrals"]
+            self.assertEqual([row["history_index"] for row in rows], list(range(4)))
+            self.assertEqual(rows[-1]["specialty"], "Older fictional referral")
+            self.assertEqual({row["status"] for row in rows}, {"requested", "completed", "cancelled"})
+            for private in ("Other patient", "Private clinical", "Staff-only", "Draft"):
+                self.assertNotIn(private, response.text)
+
+    def test_older_pages_match_staff_preview_and_keep_patient_scope(self):
+        with patch("backend.main.engine", self.engine), TestClient(app) as client:
+            patient = self.login(client, "avery.portal")
+            staff = self.login(client, "clinic.staff", "Fictional staff password!")
+            page = client.get("/portal/referrals?offset=3&limit=4", headers=patient)
+            preview = client.get(
+                f"/patients/{self.patient_id}/portal-preview/referrals?offset=3&limit=4",
+                headers=staff,
+            )
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(preview.json(), page.json())
+            self.assertEqual([row["specialty"] for row in page.json()], ["Older fictional referral"])
+            for query in ("offset=-1", "limit=101"):
+                self.assertEqual(client.get(f"/portal/referrals?{query}", headers=patient).status_code, 422)
+
     def test_only_own_recent_finalized_referrals_and_safe_fields(self):
         with patch("backend.main.engine", self.engine), TestClient(app) as client:
             avery = self.login(client, "avery.portal")

@@ -1,6 +1,9 @@
+import { useWorklistLocation } from '../worklistLocation'
 import PatientDob from './PatientDob'
 import DiagnosisIndications from './DiagnosisIndications'
-import { useEffect, useState } from 'react'
+import WorklistControls from './WorklistControls'
+import { useWorklistView } from '../useWorklistView'
+import { useEffect, useMemo, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { DiagnosisIndication, LabResult } from '../types'
 
@@ -29,6 +32,11 @@ function UnreleasedLabResultsWorklist({
   patientError,
 }: UnreleasedLabResultsWorklistProps) {
   const [results, setResults] = useState<UnreleasedLabResult[] | null>(null)
+  const { location: { filter: priority }, update } = useWorklistLocation()
+  const filtered = useMemo(() => !results || priority === 'all'
+    ? results : results.filter(row => row.priority === priority), [results, priority])
+  const { rows, controls } = useWorklistView(filtered, row =>
+    [row.patient_name, row.date_of_birth, row.test_name, '#' + row.order_id].join(' '))
   const [error, setError] = useState<string | null>(null)
   const [refreshCount, setRefreshCount] = useState(0)
   const [reviewOrderId, setReviewOrderId] = useState<number | null>(null)
@@ -172,7 +180,7 @@ function UnreleasedLabResultsWorklist({
     <main className="search-page">
       <section className="search-panel schedule-panel" aria-labelledby="unreleased-labs-heading">
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>
@@ -210,15 +218,36 @@ function UnreleasedLabResultsWorklist({
         {releaseMessage && <p role="status">{releaseMessage}</p>}
         {results && (
           <>
-            <p className="schedule-count" role="status">
-              {results.length} result{results.length === 1 ? '' : 's'} awaiting release
-            </p>
-            {results.length === 0 ? (
-              <p className="empty-message">No lab results are awaiting release.</p>
+            <label>Order urgency
+              <select value={priority} onChange={event => {
+                const filter = event.target.value
+                update(current => ({ ...current, filter, page: 0 }))
+              }}>
+                <option value="all">All orders</option>
+                <option value="urgent">Urgent</option>
+                <option value="routine">Routine</option>
+              </select>
+            </label>
+            <WorklistControls {...controls} label="Lab review" searchLabel="Search lab results"
+              placeholder="Patient, date of birth, test or request number"
+              summary={`${results.length} ${results.length === 1 ? 'result' : 'results'} awaiting release`} />
+            {rows.length === 0 ? (
+              <p className="empty-message">{results.length === 0 ? 'No lab results are awaiting release.' : 'No results match these filters.'}</p>
             ) : (
-              <ol className="pending-lab-list">
-                {results.map((result) => (
+              <ol className="pending-lab-list lab-review-list" start={controls.start + 1}>
+                {rows.map((result) => (
                   <li className="pending-lab-row" key={result.order_id}>
+                    <div className="pending-lab-patient">
+                      <button
+                        className="schedule-patient-link"
+                        type="button"
+                        aria-describedby={'result-dob-' + result.order_id}
+                        onClick={() => onOpenPatient(result.patient_id)}
+                      >
+                        {result.patient_name}
+                      </button>
+                      <PatientDob value={result.date_of_birth} id={'result-dob-' + result.order_id} />
+                    </div>
                     <div>
                       <div className="pending-lab-title">
                         <strong>{result.test_name}</strong>
@@ -249,7 +278,7 @@ function UnreleasedLabResultsWorklist({
                             current === result.order_id ? null : result.order_id)
                         }}
                       >
-                        {reviewOrderId === result.order_id ? 'Hide result' : 'Review result'}
+                        {reviewOrderId === result.order_id ? 'Hide result' : 'Review result'}: {result.test_name} for {result.patient_name}
                       </button>
                       {reviewOrderId === result.order_id && (
                         <div id={'lab-review-' + result.order_id} className="patient-lab-result">
@@ -303,7 +332,7 @@ function UnreleasedLabResultsWorklist({
                                     disabled={!releaseConfirmed || isReleasing}
                                     onClick={() => void handleRelease(result)}
                                   >
-                                    {isReleasing ? 'Releasing...' : 'Release to patient portal'}
+                                    {isReleasing ? 'Releasing...' : `Release ${result.test_name} to ${result.patient_name}'s portal`}
                                   </button>
                                 </>
                               )}
@@ -313,17 +342,6 @@ function UnreleasedLabResultsWorklist({
                         </div>
                       )}
                     <DiagnosisIndications records={result.indications} compact />
-                    </div>
-                    <div className="pending-lab-patient">
-                      <button
-                        className="schedule-patient-link"
-                        type="button"
-                        aria-describedby={'result-dob-' + result.order_id}
-                        onClick={() => onOpenPatient(result.patient_id)}
-                      >
-                        {result.patient_name}
-                      </button>
-                      <PatientDob value={result.date_of_birth} id={'result-dob-' + result.order_id} />
                     </div>
                   </li>
                 ))}

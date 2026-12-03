@@ -1,3 +1,4 @@
+import { localDate } from '../date'
 import { useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Appointment, AppointmentInput } from '../types'
@@ -10,14 +11,6 @@ type AppointmentFormProps = {
 }
 
 const durations = [15, 30, 45, 60, 90, 120, 180]
-
-function clinicToday(): string {
-  const today = new Date()
-  const year = today.getFullYear()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const day = String(today.getDate()).padStart(2, '0')
-  return year + '-' + month + '-' + day
-}
 
 function AppointmentForm({
   patientId,
@@ -82,7 +75,7 @@ function AppointmentForm({
             name="scheduled_date"
             type="date"
             required
-            defaultValue={appointment?.scheduled_date ?? clinicToday()}
+            defaultValue={appointment?.scheduled_date ?? localDate()}
           />
         </label>
 

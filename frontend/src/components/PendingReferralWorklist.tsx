@@ -73,11 +73,11 @@ function PendingReferralWorklist({
         aria-labelledby="pending-referrals-heading"
       >
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="pending-referrals-heading">Pending Referrals</h1>
+            <h1 id="pending-referrals-heading">Pending referrals</h1>
             <p className="pending-lab-intro">
               Outstanding specialist referrals, urgent first and oldest within
               each priority. Open a chart to record follow-up or cancel a request.

@@ -19,7 +19,9 @@ class PatientTimelineTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite+pysqlite:///:memory:")
         Base.metadata.create_all(self.engine)
-        at = lambda day: datetime(2026, 11, day, 12, tzinfo=timezone.utc)
+
+        def at(day):
+            return datetime(2026, 11, day, 12, tzinfo=timezone.utc)
 
         with Session(self.engine) as session:
             patient = Patient(

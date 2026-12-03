@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
+from backend.encounters import bump_draft_revision
 from backend.models import Encounter, LabOrder, LabOrderIndication, LabResult, Patient
 from backend.diagnosis_indications import select_indications, replace_indications
 from backend.patient_lifecycle import lock_active_patient
@@ -157,6 +158,7 @@ def create_lab_order(
         **order_data.model_dump(exclude={'problem_ids'}),
         indications=select_indications(session, patient_id, order_data.problem_ids, LabOrderIndication),
     )
+    encounter.revision += 1
     session.add(order)
     session.flush()
     return order
@@ -175,6 +177,7 @@ def update_lab_order_indications(session: Session, order_id: int, ids: list[int]
     if order is None or order.status != 'ordered':
         raise HTTPException(status_code=409, detail='Only pending lab requests can change their indications.')
     replace_indications(session, order, patient_id, ids, LabOrderIndication)
+    encounter.revision += 1
     session.flush()
     return order
 
@@ -201,6 +204,7 @@ def set_lab_priority(session: Session, order_id: int, priority: str):
     order = _lock_active_lab_order(session, order_id)
     if order.status != "ordered":
         raise HTTPException(409, detail="Only outstanding orders can change priority.")
+    bump_draft_revision(session, order.encounter_id)
     order.priority = priority
     session.flush()
     return order
@@ -217,6 +221,7 @@ def cancel_lab_order(
 
     if order.specimen_collected_on is not None:
         raise HTTPException(409, detail="A specimen has already been collected.")
+    bump_draft_revision(session, order.encounter_id)
     order.status = "cancelled"
     order.cancelled_at = datetime.now(timezone.utc)
     order.cancellation_reason = cancellation.reason
@@ -280,6 +285,7 @@ def record_lab_result(
         lab_order_id=order.id, **result_data.model_dump()
     )
     session.add(result)
+    bump_draft_revision(session, order.encounter_id)
     order.status = "resulted"
     session.flush()
     return result

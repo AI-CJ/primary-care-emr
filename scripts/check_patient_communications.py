@@ -79,8 +79,13 @@ def verify_patient_communications(page):
         click("Download original file", row)
     assert receipt.value.suggested_filename == "verification.pdf"
     assert receipt.value.path().read_bytes() == pdf
-    row.get_by_label("Note to patient").fill(review_note)
-    click("Save review", row)
+    row.get_by_role("button", name="Open chart documents for Jordan Lee").click()
+    filed_record = page.locator(".document-list details[open]").filter(has_text=title)
+    expect(filed_record.locator("summary")).to_be_focused()
+    filed_record.get_by_label("Note to patient").fill(review_note)
+    click("Save review", filed_record)
+    expect(page.get_by_text("Review saved.", exact=True)).to_be_visible()
+    open_staff_destination(page, "Submitted records")
     expect(row).to_have_count(0)
     click("Sign out")
     click("Switch to patient sign-in")

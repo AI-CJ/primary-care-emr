@@ -75,13 +75,7 @@ def list_documents(session: Session, patient_id: int, *, portal: bool, financial
             fields={label: str(value) for label, value in fields.items() if value is not None and value != ""}))
 
     practice = "Primary care"
-    for r in rows(SubmittedRecord):
-        add("Patient submissions", r.id, r.service_on or r.submitted_on, r.title, r.organization or "Patient supplied",
-            RECORD_STATUS[r.status], {"Submitted": r.submitted_on, "Record date": r.service_on, "File": r.filename,
-            "Size": f"{r.size:,} bytes", "Reviewed": r.reviewed_on, "Message from staff": r.review_note})
-    for d in rows(OutsideRecord, *([OutsideRecord.shared_on <= date.today()] if portal else [])):
-        add("Outside records", d.id, d.service_on, d.title, d.organization, "Shared" if d.shared_on else "Staff only",
-            {"Document": d.kind, "Author": d.author, "Received": d.received_on, "Reason": d.reason, "Findings": d.findings, "Plan": d.plan})
+    _add_received_documents(rows, portal, add)
     for n in rows(Encounter, *([Encounter.finalized_at.is_not(None)] if portal else [])):
         fields = {} if portal else {"Subjective": n.subjective, "Objective": n.objective, "Assessment": n.assessment, "Plan": n.plan}
         fields["Patient instructions"] = n.patient_instructions
@@ -95,17 +89,7 @@ def list_documents(session: Session, patient_id: int, *, portal: bool, financial
             add("Background", patient_id, b.reviewed_on, "Patient background", practice, "Reviewed", {
                 "Medical history": b.medical_history, "Surgical history": b.surgical_history,
                 "Family history": b.family_history, "Social history": b.social_history, "Care preferences": b.care_context})
-    labrows = select(LabOrder, LabResult).select_from(LabOrder).join(Encounter, Encounter.id == LabOrder.encounter_id).outerjoin(LabResult, LabResult.lab_order_id == LabOrder.id).where(Encounter.patient_id == patient_id)
-    if portal:
-        labrows = labrows.where(Encounter.finalized_at.is_not(None))
-    for o, result in session.execute(labrows):
-        fields = {"Collection due": o.due_on, "Collected in office": o.specimen_collected_on}
-        if not portal:
-            fields.update({"Priority": o.priority, "Clinical reason": o.clinical_reason, "Cancellation reason": o.cancellation_reason})
-        add("Lab orders", o.id, o.ordered_at.date(), o.test_name, practice, o.status.capitalize(), fields)
-        if result and (not portal or result.released_at):
-            add("Lab results", result.id, result.reported_at.date(), o.test_name, practice,
-                "Shared" if result.released_at else "Awaiting release", {"Collected": result.collected_on, "Result": result.result_text})
+    _add_lab_documents(session, patient_id, portal, add)
     for r in rows(ImagingReport, *([ImagingReport.shared_on <= date.today()] if portal else [])):
         add("Imaging", r.id, r.performed_on, r.study, r.source, "Shared" if r.shared_on else "Staff only",
             {"Modality": r.modality, "Reported": r.reported_on, "Indication": r.indication,
@@ -153,8 +137,36 @@ def list_documents(session: Session, patient_id: int, *, portal: bool, financial
         add("Lab visits", v.id, v.checked_in_at.date(), "Phlebotomy visit", "Lab desk", "Checked out" if v.checked_out_at else "Checked in",
             {"Arrived": v.checked_in_at, "Departed": v.checked_out_at})
     if financial:
-        for d in account_documents(entries_for(session, patient_id)):
-            add(d["kind"], d["id"], d["day"], d["title"], "Patient accounts", "Shared", d["fields"])
-        for b in rows(FinancialDocument, *([FinancialDocument.shared_on <= date.today()] if portal else [])):
-            add("Financial", b.id, b.issued_on, b.title, "Patient accounts", "Shared" if b.shared_on else "Staff only", {"Statement": b.body})
+        _add_financial_documents(session, patient_id, portal, rows, add)
     return sorted(records, key=lambda d: (d.day or date.min, d.kind, d.id), reverse=True)
+
+
+def _add_received_documents(rows, portal, add):
+    for r in rows(SubmittedRecord):
+        add("Patient submissions", r.id, r.service_on or r.submitted_on, r.title, r.organization or "Patient supplied",
+            RECORD_STATUS[r.status], {"Submitted": r.submitted_on, "Record date": r.service_on, "File": r.filename,
+            "Size": f"{r.size:,} bytes", "Reviewed": r.reviewed_on, "Message from staff": r.review_note})
+    for d in rows(OutsideRecord, *([OutsideRecord.shared_on <= date.today()] if portal else [])):
+        add("Outside records", d.id, d.service_on, d.title, d.organization, "Shared" if d.shared_on else "Staff only",
+            {"Document": d.kind, "Author": d.author, "Received": d.received_on, "Reason": d.reason, "Findings": d.findings, "Plan": d.plan})
+
+
+def _add_lab_documents(session, patient_id, portal, add):
+    labrows = select(LabOrder, LabResult).select_from(LabOrder).join(Encounter, Encounter.id == LabOrder.encounter_id).outerjoin(LabResult, LabResult.lab_order_id == LabOrder.id).where(Encounter.patient_id == patient_id)
+    if portal:
+        labrows = labrows.where(Encounter.finalized_at.is_not(None))
+    for o, result in session.execute(labrows):
+        fields = {"Collection due": o.due_on, "Collected in office": o.specimen_collected_on}
+        if not portal:
+            fields.update({"Priority": o.priority, "Clinical reason": o.clinical_reason, "Cancellation reason": o.cancellation_reason})
+        add("Lab orders", o.id, o.ordered_at.date(), o.test_name, "Primary care", o.status.capitalize(), fields)
+        if result and (not portal or result.released_at):
+            add("Lab results", result.id, result.reported_at.date(), o.test_name, "Primary care",
+                "Shared" if result.released_at else "Awaiting release", {"Collected": result.collected_on, "Result": result.result_text})
+
+
+def _add_financial_documents(session, patient_id, portal, rows, add):
+    for d in account_documents(entries_for(session, patient_id)):
+        add(d["kind"], d["id"], d["day"], d["title"], "Patient accounts", "Shared", d["fields"])
+    for b in rows(FinancialDocument, *([FinancialDocument.shared_on <= date.today()] if portal else [])):
+        add("Financial", b.id, b.issued_on, b.title, "Patient accounts", "Shared" if b.shared_on else "Staff only", {"Statement": b.body})

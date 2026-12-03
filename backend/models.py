@@ -141,6 +141,10 @@ class Encounter(Base):
     """A visit note for a synthetic patient chart."""
 
     __tablename__ = "encounters"
+
+    revision: Mapped[int] = mapped_column(server_default="1", nullable=False)
+    signer_account_id: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+    signer_name: Mapped[str | None] = mapped_column(String(80))
     __table_args__ = (
         UniqueConstraint("appointment_id", name="uq_encounters_appointment_id"),
     )
@@ -168,6 +172,14 @@ class EncounterAddendum(Base):
     """A permanent addition to a finalized visit note."""
 
     __tablename__ = "encounter_addenda"
+
+    author_account_id: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+    author_name: Mapped[str | None] = mapped_column(String(80))
+    __table_args__ = (
+        UniqueConstraint("encounter_id", "reference", name="uq_encounter_addendum_reference"),
+    )
+
+    reference: Mapped[str | None] = mapped_column(String(36))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     encounter_id: Mapped[int] = mapped_column(
@@ -462,6 +474,8 @@ class FollowUpTask(Base):
     care_goal_id: Mapped[int | None] = mapped_column(
         ForeignKey("care_goals.id", ondelete="RESTRICT"), index=True, nullable=True
     )
+    team: Mapped[str | None] = mapped_column(String(20))
+    priority: Mapped[str] = mapped_column(String(20), default="routine", server_default="routine")
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     details: Mapped[str | None] = mapped_column(Text(), nullable=True)
     due_date: Mapped[date | None] = mapped_column(nullable=True)
@@ -477,6 +491,19 @@ class FollowUpTask(Base):
         DateTime(timezone=True), nullable=True
     )
     cancellation_reason: Mapped[str | None] = mapped_column(Text(), nullable=True)
+
+
+class FollowUpAssignmentChange(Base):
+    __tablename__ = "follow_up_assignment_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("follow_up_tasks.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"))
+    previous_team: Mapped[str | None] = mapped_column(String(20))
+    team: Mapped[str | None] = mapped_column(String(20))
+    previous_priority: Mapped[str] = mapped_column(String(20))
+    priority: Mapped[str] = mapped_column(String(20))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class FollowUpDueDateChange(Base):
@@ -874,6 +901,7 @@ class PortalThread(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
     recipient: Mapped[str] = mapped_column(String(12))
+    lab_order_id: Mapped[int | None] = mapped_column(ForeignKey("lab_orders.id", ondelete="RESTRICT"))
     subject: Mapped[str] = mapped_column(String(120))
 
 
@@ -886,6 +914,25 @@ class PortalMessage(Base):
     reference: Mapped[str] = mapped_column(String(36))
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     body: Mapped[str] = mapped_column(String(4000))
+
+
+class MedicationRenewal(Base):
+    __tablename__ = "medication_renewals"
+    __table_args__ = (
+        Index("uq_medication_renewal_pending", "medication_id", unique=True,
+              postgresql_where=text("review_message_id IS NULL"), sqlite_where=text("review_message_id IS NULL")),
+    )
+    thread_id: Mapped[int] = mapped_column(ForeignKey("portal_threads.id"), primary_key=True)
+    medication_id: Mapped[int] = mapped_column(ForeignKey("medications.id"))
+    medication_label: Mapped[str] = mapped_column(String(320))
+    review_message_id: Mapped[int | None] = mapped_column(ForeignKey("portal_messages.id"))
+
+
+class RenewalAttempt(Base):
+    __tablename__ = "medication_renewal_attempts"
+    account_id: Mapped[int] = mapped_column(ForeignKey("user_accounts.id"), primary_key=True)
+    reference: Mapped[str] = mapped_column(String(36), primary_key=True)
+    thread_id: Mapped[int] = mapped_column(ForeignKey("medication_renewals.thread_id"))
 
 
 class SubmittedRecord(Base):

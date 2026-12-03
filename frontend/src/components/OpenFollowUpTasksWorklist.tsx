@@ -1,5 +1,6 @@
+import { useWorklistLocation } from '../worklistLocation'
 import PatientDob from './PatientDob'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { FollowUpTask } from '../types'
 import { useWorklistView } from '../useWorklistView'
@@ -13,7 +14,7 @@ type OpenFollowUpTask = FollowUpTask & {
 
 type OpenFollowUpTasksWorklistProps = {
   onBack: () => void
-  onOpenPatient: (patientId: number) => void
+  onOpenPatient: (patientId: number, taskId: number) => void
   patientError: string | null
 }
 
@@ -25,8 +26,46 @@ function OpenFollowUpTasksWorklist({
   const [tasks, setTasks] = useState<OpenFollowUpTask[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshCount, setRefreshCount] = useState(0)
-  const worklist = useWorklistView(tasks, task =>
+  const { location: { filter: owner }, update } = useWorklistLocation()
+  const filtered = useMemo(() => !tasks || owner === 'all' ? tasks :
+    tasks.filter(task => (task.team ?? 'unassigned') === owner), [tasks, owner])
+  const worklist = useWorklistView(filtered, task =>
     `${task.patient_name} ${task.title} ${task.details ?? ''} ${task.id}`)
+
+  const list = useRef<HTMLOListElement>(null)
+  const [notice, setNotice] = useState('')
+  const nextRow = useRef<number | null>(null)
+  const openRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => openRequest.current?.abort(), [])
+  useLayoutEffect(() => {
+    if (nextRow.current === null) return
+    const links = list.current?.querySelectorAll<HTMLButtonElement>('[data-task-link]')
+    const target = links?.[Math.min(nextRow.current, links.length - 1)] ?? worklist.controls.summaryRef.current
+    target?.focus()
+    nextRow.current = null
+  }, [tasks, worklist.controls.summaryRef])
+
+  async function openTask(task: OpenFollowUpTask, row: number) {
+    openRequest.current?.abort()
+    const controller = new AbortController()
+    openRequest.current = controller
+    setNotice('')
+    try {
+      const response = await apiFetch(API_BASE_URL + '/follow-up-tasks/' + task.id, { signal: controller.signal })
+      if (!response.ok) throw new Error(await getApiErrorMessage(response))
+      const current: FollowUpTask = await response.json()
+      if (controller.signal.aborted) return
+      if (current.status !== 'open') {
+        nextRow.current = row
+        setNotice(`Task #${task.id} was ${current.status} and has left the open worklist.`)
+        setTasks(rows => rows?.filter(item => item.id !== task.id) ?? null)
+        return
+      }
+      onOpenPatient(current.patient_id, current.id)
+    } catch (error) {
+      if (!controller.signal.aborted) setNotice(error instanceof Error ? error.message : 'Could not open this task.')
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,11 +113,11 @@ function OpenFollowUpTasksWorklist({
         aria-labelledby="open-follow-up-tasks-heading"
       >
         <button className="back-button" type="button" onClick={onBack}>
-          ← Back to patient search
+          Patient directory
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="open-follow-up-tasks-heading">Open Follow-ups</h1>
+            <h1 id="open-follow-up-tasks-heading">Open follow-ups</h1>
             <p className="pending-lab-intro">
               Outstanding patient follow-up tasks across the clinic, ordered by
               due date. Overdue tasks appear first, and tasks without due dates
@@ -95,6 +134,7 @@ function OpenFollowUpTasksWorklist({
           </button>
         </div>
 
+        {notice && <p role="status">{notice}</p>}
         {patientError && <p className="form-error" role="alert">{patientError}</p>}
         {!tasks && !error && (
           <p className="empty-message" role="status">Loading follow-up tasks...</p>
@@ -113,6 +153,13 @@ function OpenFollowUpTasksWorklist({
         )}
         {tasks && (
           <>
+            <label>Assigned team<select value={owner} onChange={event => {
+              const filter = event.target.value
+                update(current => ({ ...current, filter, page: 0 }))
+            }}>
+              <option value="all">All teams</option><option value="unassigned">Unassigned</option>
+              <option value="clinical">Clinical team</option><option value="front_desk">Front desk</option>
+            </select></label>
             <WorklistControls {...worklist.controls} label="Open follow-ups"
               searchLabel="Find a follow-up" placeholder="Patient, task or task number"
               summary={<>{tasks.length} open task{tasks.length === 1 ? '' : 's'}
@@ -120,8 +167,8 @@ function OpenFollowUpTasksWorklist({
             {worklist.rows.length === 0 ? (
               <p className="empty-message">{tasks.length ? 'No follow-up tasks match your search.' : 'No open follow-up tasks.'}</p>
             ) : (
-              <ol className="pending-lab-list" start={worklist.controls.start + 1} aria-label="Open follow-up tasks">
-                {worklist.rows.map((task) => (
+              <ol ref={list} className="pending-lab-list" start={worklist.controls.start + 1} aria-label="Open follow-up tasks">
+                {worklist.rows.map((task, row) => (
                   <li className="pending-lab-row" key={task.id}>
                     <div>
                       <div className="pending-lab-title">
@@ -139,7 +186,7 @@ function OpenFollowUpTasksWorklist({
                         {' · '}Added <time dateTime={task.created_at}>
                           {task.created_at.slice(0, 10)}
                         </time>
-                        {' · '}Task #{task.id}
+                        {' · '}Task #{task.id} · {task.team?.replace('_', ' ') ?? 'Unassigned'} · {task.priority}
                       </p>
                       {task.details && (
                         <p className="pending-lab-reason">{task.details}</p>
@@ -150,7 +197,8 @@ function OpenFollowUpTasksWorklist({
                         className="schedule-patient-link"
                         type="button"
                         aria-describedby={'task-dob-' + task.id}
-                        onClick={() => onOpenPatient(task.patient_id)}
+                        data-task-link={task.id}
+                        onClick={() => void openTask(task, row)}
                         aria-label={'Open chart for ' + task.patient_name}
                       >
                         {task.patient_name}

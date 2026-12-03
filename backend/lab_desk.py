@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.encounters import bump_draft_revision
 from backend.models import Encounter, LabOrder, LabVisit, Patient
 from backend.patient_lifecycle import lock_active_patient
 
@@ -89,6 +90,7 @@ def collect(session: Session, visit_id: int, order_id: int, actor: int):
         return
     if visit.checked_out_at or order.status != "ordered" or order.lab_visit_id is not None:
         raise HTTPException(409, detail="This visit or request is no longer available for collection.")
+    bump_draft_revision(session, order.encounter_id)
     order.specimen_collected_on = date.today()
     order.collected_by = actor
     order.lab_visit_id = visit.id

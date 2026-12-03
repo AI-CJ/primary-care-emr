@@ -1,15 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import FollowUpTaskEditor from './FollowUpTaskEditor'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { CareGoal, FollowUpTask } from '../types'
+import TaskAssignment, { PrioritySelect, TeamSelect } from './TaskAssignment'
 import FollowUpDueDateHistory from './FollowUpDueDateHistory'
 import './FollowUpTasks.css'
 
 type FollowUpTasksProps = {
   patientId: number
+  selectedTask?: number | null
 }
 
-function FollowUpTasks({ patientId }: FollowUpTasksProps) {
+function FollowUpTasks({ patientId, selectedTask }: FollowUpTasksProps) {
   const [tasks, setTasks] = useState<FollowUpTask[]>([])
+  const selectedRow = useRef<HTMLLIElement>(null)
+  const focusedTask = useRef<number | null>(null)
+  useEffect(() => {
+    if (selectedTask && selectedRow.current && selectedTask !== focusedTask.current) {
+      focusedTask.current = selectedTask
+      selectedRow.current.focus()
+    }
+  }, [selectedTask, tasks])
   const [goals, setGoals] = useState<CareGoal[] | null>(null)
   const [goalsError, setGoalsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -99,6 +110,7 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
 
   async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const formData = new FormData(event.currentTarget)
     const taskTitle = title.trim()
     if (!taskTitle) {
       setActionError('Enter a task title before saving.')
@@ -117,6 +129,8 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
             title: taskTitle,
             details: details.trim() || null,
             due_date: dueDate || null,
+            team: formData.get('team') || null,
+            priority: formData.get('priority'),
             care_goal_id: selectedGoalId ? Number(selectedGoalId) : null,
           }),
         }
@@ -305,6 +319,7 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
               onChange={(event) => setDetails(event.target.value)}
             />
           </label>
+          <TeamSelect value={null}/><PrioritySelect value="routine"/>
           <label className="form-field">
             <span>Due date (optional)</span>
             <input
@@ -376,7 +391,8 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
       {!isLoading && !loadError && orderedTasks.length > 0 && (
         <ul className="follow-up-task-list">
           {orderedTasks.map((task) => (
-            <li className="follow-up-task-row" key={task.id}>
+            <li className="follow-up-task-row" key={task.id} data-task-id={task.id}
+              ref={selectedTask === task.id ? selectedRow : undefined} tabIndex={-1}>
               <div className="follow-up-task-header">
                 <strong>{task.title}</strong>
                 <span className="follow-up-task-status">
@@ -417,6 +433,8 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
               {task.cancellation_reason && (
                 <p className="follow-up-task-details">Cancellation reason: {task.cancellation_reason}</p>
               )}
+              <p>{task.team === 'clinical' ? 'Clinical team' : task.team === 'front_desk' ? 'Front desk' : 'Unassigned'} · {task.priority === 'urgent' ? 'Urgent' : 'Routine'}</p>
+              <TaskAssignment task={task} onSaved={() => setReloadCount(count => count + 1)}/>
               <FollowUpDueDateHistory taskId={task.id} taskTitle={task.title} refreshKey={reloadCount} />
               {task.status === 'open' && completingId !== task.id && cancellingId !== task.id && reschedulingId !== task.id && (
                 <button
@@ -482,9 +500,19 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
                 </button>
               )}
               {task.status === 'open' && reschedulingId === task.id && (
-                <form
-                  className="follow-up-task-form"
-                  onSubmit={(event) => void rescheduleTask(event, task)}
+                <FollowUpTaskEditor
+                  mode="reschedule"
+                  value={rescheduleReason}
+                  onChange={setRescheduleReason}
+                  saving={isSaving}
+                  onSubmit={event => void rescheduleTask(event, task)}
+                  onDismiss={() => {
+                    setReschedulingId(null)
+                    setRevisedDueDate('')
+                    setRescheduleReason('')
+                    setActionError(null)
+                  }}
+                  unchanged={(revisedDueDate || null) === task.due_date}
                 >
                   <label className="form-field">
                     <span>New due date (optional)</span>
@@ -495,110 +523,35 @@ function FollowUpTasks({ patientId }: FollowUpTasksProps) {
                     />
                   </label>
                   <p>Leave the date blank to remove the existing deadline.</p>
-                  <label className="form-field">
-                    <span>Reason for change *</span>
-                    <textarea
-                      required
-                      maxLength={2000}
-                      rows={3}
-                      value={rescheduleReason}
-                      onChange={(event) => setRescheduleReason(event.target.value)}
-                      placeholder="Explain why the follow-up deadline is changing."
-                    />
-                  </label>
-                  <div className="follow-up-task-actions">
-                    <button
-                      className="save-patient-button"
-                      type="submit"
-                      disabled={isSaving || (revisedDueDate || null) === task.due_date}
-                    >
-                      {isSaving ? 'Saving...' : 'Save Due Date'}
-                    </button>
-                    <button
-                      className="secondary-action-button"
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setReschedulingId(null)
-                        setRevisedDueDate('')
-                        setRescheduleReason('')
-                        setActionError(null)
-                      }}
-                    >
-                      Keep Current Date
-                    </button>
-                  </div>
-                </form>
+                </FollowUpTaskEditor>
               )}
               {task.status === 'open' && cancellingId === task.id && (
-                <form
-                  className="follow-up-task-form"
-                  onSubmit={(event) => void cancelTask(event, task.id)}
-                >
-                  <label className="form-field">
-                    <span>Reason for cancellation *</span>
-                    <textarea
-                      required
-                      maxLength={2000}
-                      rows={3}
-                      value={cancellationReason}
-                      onChange={(event) => setCancellationReason(event.target.value)}
-                      placeholder="Explain why this follow-up is no longer needed."
-                    />
-                  </label>
-                  <div className="follow-up-task-actions">
-                    <button className="save-patient-button" type="submit" disabled={isSaving}>
-                      {isSaving ? 'Saving...' : 'Cancel Task'}
-                    </button>
-                    <button
-                      className="secondary-action-button"
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setCancellingId(null)
-                        setCancellationReason('')
-                        setActionError(null)
-                      }}
-                    >
-                      Keep Task
-                    </button>
-                  </div>
-                </form>
+                <FollowUpTaskEditor
+                  mode="cancel"
+                  value={cancellationReason}
+                  onChange={setCancellationReason}
+                  saving={isSaving}
+                  onSubmit={event => void cancelTask(event, task.id)}
+                  onDismiss={() => {
+                    setCancellingId(null)
+                    setCancellationReason('')
+                    setActionError(null)
+                  }}
+                />
               )}
               {task.status === 'open' && completingId === task.id && (
-                <form
-                  className="follow-up-task-form"
-                  onSubmit={(event) => void completeTask(event, task.id)}
-                >
-                  <label className="form-field">
-                    <span>Completion note *</span>
-                    <textarea
-                      required
-                      maxLength={2000}
-                      rows={3}
-                      value={completionNote}
-                      onChange={(event) => setCompletionNote(event.target.value)}
-                      placeholder="Describe the action taken and outcome."
-                    />
-                  </label>
-                  <div className="follow-up-task-actions">
-                    <button className="save-patient-button" type="submit" disabled={isSaving}>
-                      {isSaving ? 'Saving...' : 'Complete Task'}
-                    </button>
-                    <button
-                      className="secondary-action-button"
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setCompletingId(null)
-                        setCompletionNote('')
-                        setActionError(null)
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+                <FollowUpTaskEditor
+                  mode="complete"
+                  value={completionNote}
+                  onChange={setCompletionNote}
+                  saving={isSaving}
+                  onSubmit={event => void completeTask(event, task.id)}
+                  onDismiss={() => {
+                    setCompletingId(null)
+                    setCompletionNote('')
+                    setActionError(null)
+                  }}
+                />
               )}
             </li>
           ))}

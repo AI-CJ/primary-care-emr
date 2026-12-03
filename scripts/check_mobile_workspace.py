@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from scripts.check_browser_emr import run as verify_clinical_workspace
 from scripts.check_published_workspace import LOCAL_URL, PUBLIC_URL, verify_revision, verify_workspace
-from scripts.check_workspace_navigation import PATIENT_HOME_SECTIONS
+from scripts.check_workspace_navigation import PATIENT_HOME_SECTIONS, open_billing_view
 
 
 def exercise_chart_transactions(page, capture):
@@ -136,14 +136,17 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
         capture("Patient sign in")
         for patient in patients:
             choice = button("Sign in as " + patient["name"], choices)
-            expect(choice).to_have_accessible_description("Chart #" + str(patient["chart"]))
+            expect(choice).to_have_accessible_description(f"DOB {patient['date_of_birth']} · Chart #{patient['chart']}")
             assert choice.bounding_box()["height"] >= 44
             choice.tap()
             expect(page.locator(".session-account strong")).to_have_text(patient["name"])
             dob = page.locator(".session-account time").get_attribute("datetime")
-            assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob)
-            expect(page.locator(".portal-eyebrow time")).to_have_attribute("datetime", dob)
+            assert dob == patient["date_of_birth"]
+            expect(page.locator(".session-account time")).to_have_count(1)
             if patient == patients[0]:
+                page.evaluate("scrollTo(0, 0)")
+                expect(page.locator(".portal-next-visit time").first).to_be_in_viewport(ratio=1)
+                expect(page.locator(".next-visit-action")).to_be_in_viewport(ratio=1)
                 capture("Patient home")
                 home = page.get_by_role("navigation", name="Patient portal sections")
                 for section in PATIENT_HOME_SECTIONS:
@@ -152,11 +155,14 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     expect(heading).to_have_text(section)
                     capture("Patient " + section, heading)
                     home.get_by_label("Portal section").select_option(label="Home")
-                    expect(page.locator(".portal-welcome")).to_be_visible()
+                    expect(page.get_by_role("heading", name="Your patient portal", exact=True)).to_be_visible()
             button("Open Billing", page.get_by_role("navigation", name="Patient shortcuts")).tap()
             balance = page.locator(".bill-balance")
-            expect(balance).to_contain_text(patient["name"])
-            expect(balance.locator("time")).to_have_attribute("datetime", dob)
+            expect(balance).to_be_visible()
+            identity = page.locator(".session-account")
+            expect(identity).to_contain_text(patient["name"])
+            expect(identity.locator("time")).to_have_attribute("datetime", dob)
+            expect(balance.locator("time")).to_have_count(0)
             button("Sign out").tap()
             expect(choices.get_by_role("button")).to_have_count(6)
             expect(page.locator(".session-account time")).to_have_count(0)
@@ -179,13 +185,18 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     expect(event.get_by_role("cell")).to_have_count(6)
                     capture("Mobile audit event detail", event)
                 if name == "Billing":
-                    billing_views = page.get_by_role("group", name="Billing views")
-                    for tab in billing_views.get_by_role("button").all():
-                        label = tab.inner_text()
-                        tab.tap()
-                        expect(tab).to_have_attribute("aria-pressed", "true")
-                        capture("Billing " + label, billing_views)
+                    billing_menu = page.get_by_role("combobox", name="Billing view", exact=True)
+                    for label in ("Account worklist", "Reconciliation", "Encounter claims", "Installments"):
+                        open_billing_view(page, label)
+                        expect(billing_menu.locator("option:checked")).to_have_text(label)
+                        capture("Billing " + label, billing_menu)
                         if label == "Account worklist":
+                            page.evaluate("scrollTo(0, 0)")
+                            expect(page.get_by_label("Balance filter")).to_be_hidden()
+                            first_account = page.get_by_role("table", name="Patient account aging").locator("tbody tr").first
+                            expect(first_account).to_be_in_viewport(ratio=1)
+                            expect(first_account.get_by_role("button").first).to_be_in_viewport(ratio=1)
+                            expect(first_account.locator("time").first).to_be_in_viewport(ratio=1)
                             field = page.get_by_label("Sort accounts by")
                             field.select_option("oldest")
                             expect(page.get_by_role("status").filter(has_text="Oldest open charge")).to_be_visible()
@@ -195,7 +206,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                             button("Run report", report).tap()
                             expect(report.get_by_text("Closing net balance", exact=True)).to_be_visible()
                 if name == "Patients":
-                    search = page.get_by_role("searchbox", name="Search patients")
+                    search = page.get_by_role("searchbox", name="Name or chart number")
                     search.fill("Jordan Lee")
                     button("Search").tap()
                     page.get_by_role("button", name=re.compile("Lee, Jordan")).tap()
@@ -213,7 +224,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     button("Preview Patient Portal").tap()
                     preview = page.get_by_role("navigation", name="Patient portal preview sections")
                     expect(preview).to_be_visible()
-                    button("Home", preview).tap()
+                    preview.get_by_label("Preview section").select_option(label="Home")
                     expect(preview.locator("button strong").first).to_be_visible()
                     preview_sections = preview.locator("button strong").all_text_contents()
                     assert len(preview_sections) == 6, preview_sections
@@ -221,7 +232,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                         button(label, preview).tap()
                         expect(page.locator(".portal-section-heading")).to_have_text(label)
                         capture(role + " preview " + label, page.locator(".portal-section-heading"))
-                        button("Home", preview).tap()
+                        preview.get_by_label("Preview section").select_option(label="Home")
                     button("Workspace home").tap()
             button("Sign out").tap()
         assert not errors, errors

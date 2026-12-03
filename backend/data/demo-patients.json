@@ -1,8 +1,8 @@
 [
-  { "chart": 1, "username": "jordan.lee", "name": "Jordan Lee" },
-  { "chart": 2, "username": "maria.thompson", "name": "Maria Thompson" },
-  { "chart": 3, "username": "devin.brooks", "name": "Devin Brooks" },
-  { "chart": 4, "username": "camila.mitchell", "name": "Camila Mitchell" },
-  { "chart": 5, "username": "omar.young", "name": "Omar Young" },
-  { "chart": 36, "username": "yara.robinson", "name": "Yara Robinson" }
+  {"chart": 1, "username": "jordan.lee", "name": "Jordan Lee", "date_of_birth": "1984-03-12"},
+  {"chart": 2, "username": "maria.thompson", "name": "Maria Thompson", "date_of_birth": "1957-08-24"},
+  {"chart": 3, "username": "devin.brooks", "name": "Devin Brooks", "date_of_birth": "2001-11-05"},
+  {"chart": 4, "username": "camila.mitchell", "name": "Camila Mitchell", "date_of_birth": "1961-07-06"},
+  {"chart": 5, "username": "omar.young", "name": "Omar Young", "date_of_birth": "1948-11-28"},
+  {"chart": 36, "username": "yara.robinson", "name": "Yara Robinson", "date_of_birth": "1977-06-24"}
 ]

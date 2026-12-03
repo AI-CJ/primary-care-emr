@@ -141,7 +141,7 @@ def check_in_appointment(session: Session, appointment_id: int) -> Appointment:
         raise HTTPException(status_code=404, detail="Appointment not found")
 
     # Use the same parent-row lock as scheduling and rescheduling.
-    patient_id = lock_active_patient(session, appointment.patient_id).id
+    lock_active_patient(session, appointment.patient_id)
 
     # Refresh after locking, so a concurrent edit cannot race this change.
     session.refresh(appointment)
@@ -170,7 +170,7 @@ def complete_appointment(session: Session, appointment_id: int) -> Appointment:
     if appointment is None:
         raise HTTPException(status_code=404, detail="Appointment not found")
 
-    patient_id = lock_active_patient(session, appointment.patient_id).id
+    lock_active_patient(session, appointment.patient_id)
 
     # Recheck status after locking to prevent concurrent completion or cancellation.
     session.refresh(appointment)
@@ -199,7 +199,7 @@ def cancel_appointment(session: Session, appointment_id: int) -> Appointment:
     if appointment is None:
         raise HTTPException(status_code=404, detail="Appointment not found")
 
-    patient_id = lock_active_patient(session, appointment.patient_id).id
+    lock_active_patient(session, appointment.patient_id)
 
     # Recheck after acquiring the lock so cancellation cannot race completion.
     session.refresh(appointment)
@@ -236,7 +236,7 @@ def mark_appointment_no_show(
     if appointment is None:
         raise HTTPException(status_code=404, detail="Appointment not found")
 
-    patient_id = lock_active_patient(session, appointment.patient_id).id
+    lock_active_patient(session, appointment.patient_id)
 
     # Recheck after locking so check-in and no-show cannot both succeed.
     session.refresh(appointment)

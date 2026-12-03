@@ -26,7 +26,7 @@ def sign_in(page, account):
 def search(page, name):
     if page.get_by_role("heading", name="Dashboard", exact=True).is_visible():
         staff_section(page, "Patients")
-    page.get_by_role("searchbox", name="Search patients").fill(name)
+    page.get_by_role("searchbox", name="Name or chart number").fill(name)
     page.get_by_role("button", name="Search", exact=True).click()
 
 
@@ -160,17 +160,17 @@ def run(url=URL, *, phone=None):
         expect(page.locator(".dashboard-metrics dd").first).to_have_text(re.compile(r"^[0-9]+$"), timeout=TIMEOUT)
         if os.environ.get("EMR_SCREENSHOT_DIR"):
             expect(page.locator(".dashboard-queue strong")).to_have_text(
-                [re.compile(r"^[0-9]+$")] * 6, timeout=TIMEOUT)
+                [re.compile(r"^[0-9]+$")] * 8, timeout=TIMEOUT)
         capture_reference(page, "02-staff-dashboard")
         exercise_worklist_usability(page)
         # Each dashboard tile opens its real worklist.
         destinations = (
             ("Appointment requests", "Appointment change requests"),
             ("Lab results to review", "Lab results to review"),
-            ("Open follow-ups", "Open Follow-ups"),
+            ("Open follow-ups", "Open follow-ups"),
             ("Lab checkout", "Lab checkout"),
-            ("Pending referrals", "Pending Referrals"),
-            ("Active care goals", "Active Care Goals"),
+            ("Pending referrals", "Pending referrals"),
+            ("Active care goals", "Active care goals"),
         )
         for title, heading in destinations:
             page.locator(".dashboard-queue").filter(has_text=title).click()
@@ -199,8 +199,8 @@ def run(url=URL, *, phone=None):
             search(page, full_name)
             expect(directory.get_by_role("button")).to_have_count(1)
             expect(directory.get_by_role("button").first).to_contain_text("Lee, Jordan")
-        staff_section(page, "Clinic Schedule")
-        expect(page.get_by_role("heading", name="Clinic Schedule", exact=True)).to_be_visible()
+        staff_section(page, "Clinic schedule")
+        expect(page.get_by_role("heading", name="Clinic schedule", exact=True)).to_be_visible()
         page.get_by_role("button", name="Jordan Lee", exact=True).click()
         expect(page.get_by_role("navigation", name="Patient chart sections").get_by_role("button", name="Appointments", exact=True)).to_have_attribute("aria-current", "page")
         page.get_by_role("button", name="Back to clinic schedule", exact=False).click()
@@ -388,6 +388,17 @@ def run(url=URL, *, phone=None):
         confirm.click()
         expect(note.get_by_text("Finalized", exact=True)).to_be_visible()
         expect(note.get_by_role("button", name="Edit visit note", exact=False)).to_have_count(0)
+        disclosure = note.get_by_text("View note", exact=True)
+        disclosure.click()
+        draft = note.get_by_label("New addendum")
+        draft.fill("Clarification retained after collapsing this note.")
+        disclosure.click()
+        expect(draft).to_be_hidden()
+        disclosure.click()
+        expect(draft).to_have_value("Clarification retained after collapsing this note.")
+        note.get_by_role("button", name="Save Addendum").click()
+        expect(draft).to_have_value("")
+        expect(note.locator(".encounter-addendum")).to_contain_text("Clarification retained")
         chart_section(page, "Labs & referrals")
         order = page.locator(".patient-lab-row").filter(has_text="Example screening panel")
         expect(order).to_contain_text("Awaiting collection")
@@ -404,6 +415,7 @@ def run(url=URL, *, phone=None):
         expect(order).to_contain_text("Resulted")
         staff_section(page, "Dashboard")
         page.locator(".dashboard-queue").filter(has_text="Lab results to review").click()
+        page.get_by_role("searchbox", name="Search lab results").fill("Example screening panel")
         expect(page.get_by_text("Example screening panel", exact=True)).to_be_visible()
         sign_out(page)
         patient_mode(page)
@@ -442,8 +454,8 @@ def run(url=URL, *, phone=None):
         expect(appointment.locator("option")).not_to_have_count(1)
         appointment.select_option(index=1)
         page.get_by_label("Requested change").select_option("reschedule")
-        page.get_by_role("button", name="Send request", exact=True).click()
-        expect(page.get_by_text("Awaiting staff review", exact=True)).to_have_count(2)
+        page.get_by_role("button", name="Request reschedule", exact=True).click()
+        expect(page.get_by_text("Awaiting review", exact=True)).to_have_count(2)
         portal_section(page, "Vaccinations")
         expect(page.get_by_role("region", name="My vaccination history").get_by_text("influenza virus vaccine, unspecified formulation", exact=False).first).to_be_visible()
         portal_section(page, "Test results & referrals")
@@ -452,7 +464,7 @@ def run(url=URL, *, phone=None):
         expect(shared.get_by_text("Wrist radiographs", exact=True)).to_be_visible()
         expect(page.locator(".portal-section-heading h2")).to_be_focused()
         portal_section(page, "Appointments & visits")
-        expect(page.get_by_text("Awaiting staff review", exact=True)).to_have_count(2)
+        expect(page.get_by_text("Awaiting review", exact=True)).to_have_count(2)
         sign_out(page)
         warm_start = monotonic()
         sign_in(page, "Jordan Lee")
@@ -489,7 +501,7 @@ def run(url=URL, *, phone=None):
         mobile_nav = other.get_by_role("combobox", name="Staff workspace", exact=True)
         expect(mobile_nav).to_be_visible()
         mobile_nav.select_option("schedule")
-        expect(other.get_by_role("heading", name="Clinic Schedule", exact=True)).to_be_visible()
+        expect(other.get_by_role("heading", name="Clinic schedule", exact=True)).to_be_visible()
         mobile_nav.select_option("patients")
         search(other, "Avery")
         expect(other.get_by_text("No patients found.")).to_be_visible()
@@ -540,7 +552,7 @@ def run(url=URL, *, phone=None):
         expect(page.get_by_label("Preferred contact method")).to_have_value("portal")
         capture_reference(page, "09-patient-settings")
         portal_section(page, "Appointments & visits")
-        expect(page.get_by_text("Awaiting staff review", exact=True)).to_have_count(1)
+        expect(page.get_by_text("Awaiting review", exact=True)).to_have_count(1)
         expect(page.get_by_text("Rescheduling request - Blood pressure follow-up", exact=True)).to_be_visible()
         verify_lab_and_documents(page)
         exercise_workspace_navigation(page, phone=phone)

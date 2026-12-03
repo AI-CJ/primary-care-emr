@@ -48,6 +48,43 @@ class PatientAccountsTests(TestCase):
             self.assertEqual(self.client.get("/admin/billing/applications",headers=who).status_code, 403)
         self.assertFalse(any(d["kind"] in docs for d in self.client.get("/patients/1/documents",headers=self.clinician).json()))
 
+    def test_advance_credit_follows_charges_across_service_dates(self):
+        def post(kind, cents, service_on, **extra):
+            payload = dict(kind=kind, amount_cents=cents, description="Test posting",
+                           service_on=service_on, reference=str(uuid4()), **extra)
+            for _ in range(2):
+                response = self.client.post("/patients/1/billing/entries", headers=self.admin, json=payload)
+                self.assertEqual(response.status_code, 204, response.text)
+            return self.get_account()["activity"][0]["id"]
+
+        advance = post("payment", 10000, "2025-01-01")
+        first = post("charge", 10000, "2025-02-01")
+        patient = self.get_account()
+        staff = self.client.get("/patients/1/billing", headers=self.admin).json()
+        self.assertEqual(patient["charge_costs"], staff["charge_costs"])
+        self.assertEqual(staff["charges"], [])
+        self.assertEqual(patient["charge_costs"][0]["due_cents"], 0)
+        self.assertEqual(patient["charge_costs"][0]["applied"]["payment"], 10000)
+        statement = next(row for row in patient["documents"] if row["kind"] == "Billing statement")
+        self.assertEqual(statement["fields"]["Closing balance"], "$0.00")
+
+        second = post("charge", 5000, "2025-02-01")
+        post("insurance", 2000, "2025-02-01", target_charge_id=second)
+        post("adjustment", 500, "2025-02-01")
+        patient = self.get_account()
+        costs = {row["id"]: row for row in patient["charge_costs"]}
+        self.assertEqual(set(costs), {first, second})
+        self.assertEqual(sum(row["due_cents"] for row in costs.values()), 2500)
+        post("payment", 3000, "2025-03-01")
+        self.assertEqual(self.get_account()["unapplied_credit_cents"], 500)
+        reverse = self.client.post(f"/patients/1/billing/entries/{advance}/reversal", headers=self.admin,
+                                   json=dict(reason="Posted in error", reference=str(uuid4())))
+        self.assertEqual(reverse.status_code, 204)
+        patient = self.get_account()
+        self.assertEqual(patient["balance_cents"], 9500)
+        self.assertEqual(sum(row["due_cents"] for row in patient["charge_costs"]), 9500)
+        self.assertEqual(patient["unapplied_credit_cents"], 0)
+
     def test_coverage_revision_and_assistance_decision(self):
         coverage = dict(payer="Demo plan", member_id="DEMO-1", subscriber="Jordan Lee", relationship="self",
                         effective_on=date.today().isoformat(), revision=0)
@@ -173,6 +210,57 @@ class PatientAccountsTests(TestCase):
         self.assertEqual(ids(show="settled", age="0-30"), [])
         self.assertEqual(ids(sort="balance", page=2)[-1], 100)
         self.assertEqual(ids(show="owed", as_of=(today - timedelta(days=110)).isoformat()), [111])
+
+    def test_directory_and_accounts_match_exact_chart_or_name(self):
+        from sqlalchemy.orm import Session
+        from backend.main import engine
+        from backend.models import Patient
+
+        with Session(engine) as session, session.begin():
+            for chart_id, year in ((131, 1975), (1310, 1985)):
+                session.add(Patient(id=chart_id, first_name="Robin", last_name="Taylor",
+                                    date_of_birth=date(year, 2, 3), sex_at_birth="unknown"))
+
+        for path in ("/patients", "/admin/billing/accounts"):
+            def lookup(query):
+                response = self.client.get(path, headers=self.admin, params={"search": query, "show": "all"})
+                self.assertEqual(response.status_code, 200, response.text)
+                data = response.json()
+                rows = data if path == "/patients" else data["items"]
+                return {row.get("id", row.get("patient_id")): row["date_of_birth"] for row in rows}
+
+            for term in ("131", "#131", "000131", "#000131"):
+                self.assertEqual(lookup(term), {131: "1975-02-03"})
+            self.assertEqual(lookup("13"), {})
+            self.assertEqual(lookup("9" * 100), {})
+            self.assertEqual(lookup("Taylor, Robin"), {131: "1975-02-03", 1310: "1985-02-03"})
+
+    def test_paged_billing_reads_share_legacy_visibility_and_separate_claim_history(self):
+        root = "/admin/billing"
+        def get(path):
+            response = self.client.get(root + path, headers=self.admin)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            return response.json()
+
+        legacy = get("/claims")
+        page = get("/claims/page")
+        self.assertEqual(page["total"], len(legacy))
+        self.assertEqual(sum(page["counts"].values()), len(legacy))
+        self.assertEqual(page["items"], [{k: v for k, v in item.items() if k != "history"} for item in legacy[:8]])
+        for item in legacy[:2]:
+            self.assertEqual(get("/claims/" + str(item["id"])), item)
+        self.assertEqual(get("/claims/page?search=AbsentChart")["items"], [])
+        self.assertEqual(get("/claims/page?stage=denied")["total"], page["counts"].get("denied", 0))
+        summary = get("/overview")
+        self.assertEqual(summary["denied"], page["counts"].get("denied", 0))
+        plans, assistance = get("/installments"), get("/applications")
+        self.assertEqual(summary["past_due"], sum(row["past_due_cents"] > 0 for row in plans))
+        self.assertEqual(summary["assistance"], len(assistance))
+        self.assertEqual(get("/installments/page?all_plans=true")["items"], plans[:8])
+        self.assertEqual(get("/applications/page")["items"], assistance[:8])
+        for path in ("/overview", "/claims/page", "/claims/1", "/installments/page", "/applications/page"):
+            for user in (self.patient, self.clinician):
+                self.assertEqual(self.client.get(root + path, headers=user).status_code, 403)
 
     def test_signed_visit_denial_resubmission_and_payer_remittance(self):
         root = "/admin/billing/claims"

@@ -2,16 +2,24 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { EncounterAddendum } from '../types'
 
-type EncounterAddendaProps = {
+export type AddendumDraft = { content: string; reference: string }
+
+export type AddendumEditorProps = {
+  draft?: AddendumDraft
+  onDraftChange: (draft: AddendumDraft | undefined) => void
+  onSaved: (reference: string) => void
+}
+
+type EncounterAddendaProps = AddendumEditorProps & {
   encounterId: number
 }
 
-function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
+function EncounterAddenda({ encounterId, draft, onDraftChange, onSaved }: EncounterAddendaProps) {
   const [addenda, setAddenda] = useState<EncounterAddendum[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
-  const [content, setContent] = useState('')
+  const content = draft?.content ?? ''
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveMessage, setSaveMessage] = useState('')
@@ -56,7 +64,7 @@ function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
     setSaveError(null)
     setSaveMessage('')
 
-    if (!text) {
+    if (!draft || !text || isSaving) {
       setSaveError('Enter an addendum before saving.')
       return
     }
@@ -68,7 +76,7 @@ function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content: text }),
+          body: JSON.stringify({ content: text, reference: draft.reference }),
         }
       )
       if (!response.ok) {
@@ -77,8 +85,8 @@ function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
       }
 
       const saved: EncounterAddendum = await response.json()
-      setAddenda((current) => [...current, saved])
-      setContent('')
+      setAddenda((current) => current.some(entry => entry.id === saved.id) ? current : [...current, saved])
+      onSaved(draft.reference)
       setSaveMessage('Addendum saved.')
     } catch (requestError) {
       console.error(requestError)
@@ -113,7 +121,7 @@ function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
               {addenda.map((entry) => (
                 <article className="encounter-addendum" key={entry.id}>
                   <p className="encounter-meta">
-                    Added <time dateTime={entry.created_at}>
+                    {entry.author_name ? `Added by ${entry.author_name}` : 'Author not recorded'} · <time dateTime={entry.created_at}>
                       {new Date(entry.created_at).toLocaleString()}
                     </time>
                   </p>
@@ -122,7 +130,7 @@ function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
               ))}
             </div>
           )}
-          <form className="encounter-addenda-form" onSubmit={handleSubmit}>
+          <form className="encounter-addenda-form" data-unsaved={Boolean(draft)} onSubmit={handleSubmit}>
             <p className="encounter-help">
               Addenda are permanent. They cannot be edited after saving.
             </p>
@@ -131,7 +139,8 @@ function EncounterAddenda({ encounterId }: EncounterAddendaProps) {
               <textarea
                 value={content}
                 onChange={(event) => {
-                  setContent(event.target.value)
+                  const value = event.target.value
+                  onDraftChange(value ? { content: value, reference: crypto.randomUUID() } : undefined)
                   setSaveMessage('')
                 }}
                 required

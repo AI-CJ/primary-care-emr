@@ -168,7 +168,7 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
                 409,
             )
             self.assertEqual(
-                client.post(f"/patients/99999/archive", headers=admin).status_code,
+                client.post("/patients/99999/archive", headers=admin).status_code,
                 404,
             )
             self.assertEqual(
@@ -751,7 +751,7 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
             draft_id = create(self.first_id, note)
             final_id = create(self.first_id, note)
             self.assertEqual(client.post(
-                f"/encounters/{final_id}/finalize", headers=doctor,
+                f"/encounters/{final_id}/finalize?revision=1", headers=doctor,
             ).status_code, 200)
             addenda = f"/encounters/{final_id}/addenda"
             self.assertEqual(client.post(
@@ -777,6 +777,8 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
             def write(case, headers):
                 method, path, payload, _ = case
                 kwargs = {"headers": headers}
+                if method == "put" or path.endswith("/finalize"):
+                    kwargs["params"] = {"revision": read(path.removesuffix("/finalize"))["revision"]}
                 if payload is not None:
                     kwargs["json"] = payload
                 return getattr(client, method)(path, **kwargs)
@@ -811,7 +813,7 @@ class PatientArchiveLifecycleTests(unittest.TestCase):
                     self.assertEqual(result.status_code, case[3], result.text)
             # Reactivation does not make a finalized note editable.
             result = client.put(
-                f"/encounters/{final_id}", headers=doctor, json=changed,
+                f"/encounters/{final_id}?revision=1", headers=doctor, json=changed,
             )
             self.assertEqual(result.status_code, 409, result.text)
             self.assertIn("Finalized", result.json()["detail"])

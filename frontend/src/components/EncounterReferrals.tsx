@@ -1,3 +1,4 @@
+import { localDate } from '../date'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Encounter, Referral, ReferralInput, ReferralPriority } from '../types'
@@ -25,12 +26,7 @@ function EncounterReferrals({ encounter }: EncounterReferralsProps) {
   const [reason, setReason] = useState('')
   const [priority, setPriority] = useState<ReferralPriority>('routine')
   const isFinalized = encounter.finalized_at !== null
-  const today = new Date()
-  const latestSeenOn = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-')
+  const latestSeenOn = localDate()
 
   useEffect(() => {
     const controller = new AbortController()
