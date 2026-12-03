@@ -141,6 +141,9 @@ class Encounter(Base):
     """A visit note for a synthetic patient chart."""
 
     __tablename__ = "encounters"
+
+    signer_account_id: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+    signer_name: Mapped[str | None] = mapped_column(String(80))
     __table_args__ = (
         UniqueConstraint("appointment_id", name="uq_encounters_appointment_id"),
     )
@@ -168,6 +171,9 @@ class EncounterAddendum(Base):
     """A permanent addition to a finalized visit note."""
 
     __tablename__ = "encounter_addenda"
+
+    author_account_id: Mapped[int | None] = mapped_column(ForeignKey("user_accounts.id"))
+    author_name: Mapped[str | None] = mapped_column(String(80))
     __table_args__ = (
         UniqueConstraint("encounter_id", "reference", name="uq_encounter_addendum_reference"),
     )

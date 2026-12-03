@@ -1544,9 +1544,9 @@ def update_encounter(
     "/encounters/{encounter_id}/finalize",
     response_model=EncounterRead,
 )
-def finalize_patient_encounter(encounter_id: int):
+def finalize_patient_encounter(encounter_id: int, account: UserAccount = Depends(_current_account)):
     with Session(engine) as session:
-        encounter = finalize_encounter(session, encounter_id)
+        encounter = finalize_encounter(session, encounter_id, signer=account)
         session.commit()
         session.refresh(encounter)
         return encounter
@@ -1575,11 +1575,12 @@ def read_encounter_addenda(encounter_id: int):
     status_code=201,
 )
 def add_encounter_addendum(
-    encounter_id: int, addendum_data: EncounterAddendumCreate
+    encounter_id: int, addendum_data: EncounterAddendumCreate,
+    account: UserAccount = Depends(_current_account),
 ):
     with Session(engine) as session:
         addendum = create_encounter_addendum(
-            session, encounter_id, addendum_data
+            session, encounter_id, addendum_data, author=account
         )
         session.commit()
         session.refresh(addendum)

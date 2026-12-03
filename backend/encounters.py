@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.models import Appointment, Encounter, EncounterAddendum, EncounterVital, Patient
+from backend.models import Appointment, Encounter, EncounterAddendum, EncounterVital, Patient, UserAccount
 from backend.patient_lifecycle import lock_active_patient
 from backend.schemas import EncounterAddendumCreate, EncounterCreate, EncounterUpdate, PortalVisitSummary
 
@@ -125,7 +125,9 @@ def apply_encounter_update(
     return encounter
 
 
-def finalize_encounter(session: Session, encounter_id: int) -> Encounter:
+def finalize_encounter(
+    session: Session, encounter_id: int, *, signer: UserAccount | None = None
+) -> Encounter:
     """Finalize an assessed and planned draft visit note."""
     encounter = lock_active_encounter(session, encounter_id)
     if encounter.finalized_at is not None:
@@ -136,12 +138,16 @@ def finalize_encounter(session: Session, encounter_id: int) -> Encounter:
             detail="Assessment and plan are required to finalize a visit note.",
         )
 
+    if signer is not None:
+        encounter.signer_account_id = signer.id
+        encounter.signer_name = signer.username
     encounter.finalized_at = datetime.now(timezone.utc)
     return encounter
 
 
 def create_encounter_addendum(
-    session: Session, encounter_id: int, addendum_data: EncounterAddendumCreate
+    session: Session, encounter_id: int, addendum_data: EncounterAddendumCreate,
+    *, author: UserAccount | None = None,
 ) -> EncounterAddendum:
     """Add a new entry without changing a finalized note's original content."""
     encounter = lock_active_encounter(session, encounter_id)
@@ -157,12 +163,14 @@ def create_encounter_addendum(
             EncounterAddendum.reference == reference,
         ))
         if existing is not None:
-            if existing.content == addendum_data.content:
+            if existing.content == addendum_data.content and existing.author_account_id == (author.id if author else None):
                 return existing
             raise HTTPException(409, "This addendum reference was used with different text.")
 
     addendum = EncounterAddendum(
-        encounter_id=encounter_id, content=addendum_data.content, reference=reference
+        encounter_id=encounter_id, content=addendum_data.content, reference=reference,
+        author_account_id=author.id if author else None,
+        author_name=author.username if author else None,
     )
     session.add(addendum)
     session.flush()

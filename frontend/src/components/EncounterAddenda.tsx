@@ -121,7 +121,7 @@ function EncounterAddenda({ encounterId, draft, onDraftChange, onSaved }: Encoun
               {addenda.map((entry) => (
                 <article className="encounter-addendum" key={entry.id}>
                   <p className="encounter-meta">
-                    Added <time dateTime={entry.created_at}>
+                    {entry.author_name ? `Added by ${entry.author_name}` : 'Author not recorded'} · <time dateTime={entry.created_at}>
                       {new Date(entry.created_at).toLocaleString()}
                     </time>
                   </p>

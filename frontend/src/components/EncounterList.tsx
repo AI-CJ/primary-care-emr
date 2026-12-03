@@ -320,7 +320,7 @@ function EncounterList({
                         <span> · Linked appointment #{encounter.appointment_id}</span>
                       )}
                       {encounter.finalized_at !== null && (
-                        <span> · Finalized <time dateTime={encounter.finalized_at}>{encounter.finalized_at.slice(0, 10)}</time></span>
+                        <span> · {encounter.signer_name ? `Signed by ${encounter.signer_name}` : 'Signer not recorded'} · <time dateTime={encounter.finalized_at}>{new Date(encounter.finalized_at).toLocaleString()}</time></span>
                       )}
                     </p>
                   </div>

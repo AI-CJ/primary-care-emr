@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -502,11 +502,21 @@ class EncounterUpdate(EncounterBase):
     model_config = ConfigDict(extra="forbid")
 
 
+def _clinical_timestamp(value: datetime | None) -> datetime | None:
+    # SQLite returns stored UTC timestamps without their offset.
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
 class EncounterRead(EncounterBase):
+    signer_name: str | None
     id: int
     patient_id: int
     appointment_id: int | None
     finalized_at: datetime | None
+
+    _utc = field_validator("finalized_at")(_clinical_timestamp)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -539,9 +549,12 @@ class EncounterAddendumCreate(EncounterAddendumContent):
 
 
 class EncounterAddendumRead(EncounterAddendumContent):
+    author_name: str | None
     id: int
     encounter_id: int
     created_at: datetime
+
+    _utc = field_validator("created_at")(_clinical_timestamp)
 
     model_config = ConfigDict(from_attributes=True, extra="forbid")
 
