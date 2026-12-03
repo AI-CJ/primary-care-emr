@@ -1322,6 +1322,45 @@ def request_assistance_detail(patient_id: int, data: billing.AssistanceNote, acc
     return Response(status_code=204)
 
 
+@app.get("/admin/billing/overview")
+def billing_overview(account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return billing_reports.billing_overview(session, date.today())
+
+
+@app.get("/admin/billing/claims/page")
+def billing_claim_page(stage: Literal["", "review", "submitted", "denied", "resubmitted", "settled"] = "",
+                       search: Annotated[str, Query(max_length=256)] = "",
+                       page: Annotated[int, Query(ge=0)] = 0, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return claim_work.claim_page(session, stage, search, page)
+
+
+@app.get("/admin/billing/claims/{encounter_id}")
+def billing_claim_detail(encounter_id: int, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        return claim_work.claim_detail(session, encounter_id)
+
+
+@app.get("/admin/billing/installments/page")
+def installment_page(all_plans: bool = False, page: Annotated[int, Query(ge=0)] = 0,
+                     account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        plans = billing_reports.installment_worklist(session, date.today())
+        if not all_plans:
+            plans = [row for row in plans if row["past_due_cents"] > 0]
+        page = min(page, max(0, (len(plans) - 1) // 8))
+        return {"items": plans[page * 8:(page + 1) * 8], "page": page, "total": len(plans)}
+
+
+@app.get("/admin/billing/applications/page")
+def assistance_page(page: Annotated[int, Query(ge=0)] = 0, account=Depends(billing_administrator)):
+    with Session(engine) as session:
+        total = billing_reports.assistance_count(session)
+        page = min(page, max(0, (total - 1) // 8))
+        return {"items": billing.pending(session, offset=8 * page, limit=8), "page": page, "total": total}
+
+
 @app.get("/admin/billing/claims")
 def claim_queue(account=Depends(billing_administrator)):
     with Session(engine) as session:

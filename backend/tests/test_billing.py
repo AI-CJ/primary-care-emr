@@ -235,6 +235,33 @@ class PatientAccountsTests(TestCase):
             self.assertEqual(lookup("9" * 100), {})
             self.assertEqual(lookup("Taylor, Robin"), {131: "1975-02-03", 1310: "1985-02-03"})
 
+    def test_paged_billing_reads_share_legacy_visibility_and_separate_claim_history(self):
+        root = "/admin/billing"
+        def get(path):
+            response = self.client.get(root + path, headers=self.admin)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            return response.json()
+
+        legacy = get("/claims")
+        page = get("/claims/page")
+        self.assertEqual(page["total"], len(legacy))
+        self.assertEqual(sum(page["counts"].values()), len(legacy))
+        self.assertEqual(page["items"], [{k: v for k, v in item.items() if k != "history"} for item in legacy[:8]])
+        for item in legacy[:2]:
+            self.assertEqual(get("/claims/" + str(item["id"])), item)
+        self.assertEqual(get("/claims/page?search=AbsentChart")["items"], [])
+        self.assertEqual(get("/claims/page?stage=denied")["total"], page["counts"].get("denied", 0))
+        summary = get("/overview")
+        self.assertEqual(summary["denied"], page["counts"].get("denied", 0))
+        plans, assistance = get("/installments"), get("/applications")
+        self.assertEqual(summary["past_due"], sum(row["past_due_cents"] > 0 for row in plans))
+        self.assertEqual(summary["assistance"], len(assistance))
+        self.assertEqual(get("/installments/page?all_plans=true")["items"], plans[:8])
+        self.assertEqual(get("/applications/page")["items"], assistance[:8])
+        for path in ("/overview", "/claims/page", "/claims/1", "/installments/page", "/applications/page"):
+            for user in (self.patient, self.clinician):
+                self.assertEqual(self.client.get(root + path, headers=user).status_code, 403)
+
     def test_signed_visit_denial_resubmission_and_payer_remittance(self):
         root = "/admin/billing/claims"
         case = next(c for c in self.client.get(root, headers=self.admin).json() if c["patient_id"] == 1)

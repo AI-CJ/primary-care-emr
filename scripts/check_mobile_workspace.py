@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from scripts.check_browser_emr import run as verify_clinical_workspace
 from scripts.check_published_workspace import LOCAL_URL, PUBLIC_URL, verify_revision, verify_workspace
-from scripts.check_workspace_navigation import PATIENT_HOME_SECTIONS
+from scripts.check_workspace_navigation import PATIENT_HOME_SECTIONS, open_billing_view
 
 
 def exercise_chart_transactions(page, capture):
@@ -185,12 +185,11 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     expect(event.get_by_role("cell")).to_have_count(6)
                     capture("Mobile audit event detail", event)
                 if name == "Billing":
-                    billing_views = page.get_by_role("group", name="Billing views")
-                    for tab in billing_views.get_by_role("button").all():
-                        label = tab.inner_text()
-                        tab.tap()
-                        expect(tab).to_have_attribute("aria-pressed", "true")
-                        capture("Billing " + label, billing_views)
+                    billing_menu = page.get_by_role("combobox", name="Billing view", exact=True)
+                    for label in ("Account worklist", "Reconciliation", "Encounter claims", "Installments"):
+                        open_billing_view(page, label)
+                        expect(billing_menu.locator("option:checked")).to_have_text(label)
+                        capture("Billing " + label, billing_menu)
                         if label == "Account worklist":
                             page.evaluate("scrollTo(0, 0)")
                             expect(page.get_by_label("Balance filter")).to_be_hidden()

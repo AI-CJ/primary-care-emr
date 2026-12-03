@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from scripts.check_browser_emr import URL as LOCAL_URL, TIMEOUT
 
-from scripts.check_workspace_navigation import open_portal_destination, open_staff_destination
+from scripts.check_workspace_navigation import open_billing_view, open_portal_destination, open_staff_destination
 from scripts.check_patient_communications import verify_patient_communications
 
 PUBLIC_URL = "https://ai-cj.github.io/primary-care-emr/"
@@ -75,7 +75,7 @@ def sign_billing_visit(page):
 
 def remit_denied_claim(page):
     original_viewport = page.viewport_size
-    page.get_by_role("button", name="Encounter claims", exact=True).click()
+    open_billing_view(page, "Encounter claims")
     case = page.get_by_role("region", name="Encounter claims")
     case.get_by_label("Patient, chart or visit reason").fill(CASE_REASON)
     case.get_by_role("button", name=re.compile("Jordan Lee")).click()
@@ -116,7 +116,7 @@ def expand_account_filters(worklist):
 
 
 def verify_installments(page, account):
-    page.get_by_role("button", name="Account worklist", exact=True).click()
+    open_billing_view(page, "Account worklist")
     account_list = page.get_by_role("region", name="Patient accounts worklist")
     account_list.get_by_label("Patient name or chart number").fill("Jordan Lee")
     account_list.get_by_role("button", name="Find accounts").click()
@@ -148,7 +148,7 @@ def verify_installments(page, account):
     pay("20", "Second installment", "$20.00")
     expect(plans.locator("summary")).to_contain_text("Paid in full")
     page.get_by_role("button", name="Back to billing", exact=False).click()
-    page.get_by_role("button", name="Reconciliation", exact=True).click()
+    open_billing_view(page, "Reconciliation")
 
 
 def verify_billing(page):
@@ -256,7 +256,7 @@ def verify_billing(page):
     expect(worklist.get_by_label("Balance filter")).to_have_value("all")
     expect(worklist.get_by_label("Patient name or chart number")).to_have_value("Lee, Jordan")
     expect(worklist.get_by_role("status")).to_contain_text("1 matching account")
-    page.get_by_role("button", name="Reconciliation", exact=True).click()
+    open_billing_view(page, "Reconciliation")
     report = page.get_by_role("region", name="Billing reconciliation")
     expect(report.get_by_text("Closing net balance", exact=True)).to_be_visible()
     expect(report.get_by_text("Outstanding receivables", exact=True)).to_be_visible()

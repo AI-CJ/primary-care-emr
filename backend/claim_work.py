@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import String, cast, func, literal, select
 
 from backend.billing import Form
 from backend.models import Appointment, BillingEntry, ClaimEvent, Encounter, InsuranceCoverage, Patient, UserAccount
@@ -51,13 +51,67 @@ def is_historical(visit, references):
             or f"seed-{visit.visit_date}-charge" in references)
 
 
+def claim_summaries():
+    historical = select(BillingEntry.id).where(
+        BillingEntry.patient_id == Encounter.patient_id, BillingEntry.kind == "charge",
+        BillingEntry.reference.in_([
+            literal("demo-visit-") + cast(Encounter.id, String) + "-charge",
+            literal("seed-") + cast(Encounter.visit_date, String) + "-charge",
+        ]),
+    ).exists()
+    stage = (select(ClaimEvent.stage).where(ClaimEvent.encounter_id == Encounter.id)
+             .order_by(ClaimEvent.sequence.desc()).limit(1).scalar_subquery())
+    return (signed_visits().join(Patient, Patient.id == Encounter.patient_id)
+            .outerjoin(InsuranceCoverage, InsuranceCoverage.patient_id == Patient.id)
+            .where(Patient.archived_at.is_(None), ~historical)
+            .with_only_columns(Encounter.id, Encounter.patient_id,
+                               (Patient.first_name + " " + Patient.last_name).label("patient"),
+                               Patient.date_of_birth, Encounter.visit_date.label("service_on"),
+                               Encounter.reason_for_visit.label("reason"), InsuranceCoverage.payer,
+                               func.coalesce(stage, "review").label("stage")).subquery())
+
+
+def stage_counts(session, summaries):
+    return dict(session.execute(select(summaries.c.stage, func.count())
+                                .group_by(summaries.c.stage)).all())
+
+
+def claim_page(session, stage, search, page):
+    claims = claim_summaries()
+    counts = stage_counts(session, claims)
+    query = select(claims)
+    if stage:
+        query = query.where(claims.c.stage == stage)
+    if search.strip():
+        descriptor = claims.c.patient + " " + cast(claims.c.patient_id, String) + " " + claims.c.reason
+        query = query.where(func.lower(descriptor).contains(search.strip().lower(), autoescape=True))
+    total = session.scalar(select(func.count()).select_from(query.subquery()))
+    page = min(page, max(0, (total - 1) // 8))
+    rows = session.execute(query.order_by(claims.c.service_on, claims.c.id).offset(8 * page).limit(8)).mappings()
+    return {"items": [dict(row) for row in rows], "counts": counts, "total": total, "page": page}
+
+
+def claim_detail(session, encounter_id):
+    claims = claim_summaries()
+    row = session.execute(select(claims).where(claims.c.id == encounter_id)).mappings().one_or_none()
+    if row is None:
+        raise HTTPException(404, "Claim not found.")
+    events = session.execute(select(ClaimEvent, UserAccount.username)
+                             .join(UserAccount, UserAccount.id == ClaimEvent.actor_id)
+                             .where(ClaimEvent.encounter_id == encounter_id).order_by(ClaimEvent.sequence))
+    return {**row, "history": [event_details(event, operator) for event, operator in events]}
+
+
+def event_details(event, operator):
+    return {**{key: value for key, value in event.request.items() if key not in ("revision", "reference")},
+            "operator": operator, "at": event.recorded_at}
+
+
 def worklist(session):
     events = {}
     for event, operator in session.execute(select(ClaimEvent, UserAccount.username)
             .join(UserAccount, UserAccount.id == ClaimEvent.actor_id).order_by(ClaimEvent.sequence)):
-        events.setdefault(event.encounter_id, []).append({
-            **{k: v for k, v in event.request.items() if k not in ("revision", "reference")},
-            "operator": operator, "at": event.recorded_at})
+        events.setdefault(event.encounter_id, []).append(event_details(event, operator))
     historical = {}
     for pid, reference in session.execute(select(BillingEntry.patient_id, BillingEntry.reference)
                                          .where(BillingEntry.kind == "charge")):

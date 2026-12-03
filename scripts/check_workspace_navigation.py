@@ -15,6 +15,14 @@ def open_staff_destination(page, label):
         page.get_by_role("navigation", name="Staff workspace").get_by_role("button", name=label, exact=True).click()
 
 
+def open_billing_view(page, label):
+    menu = page.get_by_role("combobox", name="Billing view", exact=True)
+    if menu.is_visible():
+        menu.select_option(label=label)
+    else:
+        page.get_by_role("group", name="Billing views").get_by_role("button", name=label, exact=True).click()
+
+
 def open_portal_destination(page, label):
     nav = page.get_by_role("navigation", name="Patient portal sections")
     expect(nav).to_be_visible(timeout=120_000)

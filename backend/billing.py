@@ -206,13 +206,13 @@ def apply(session, pid, data):
                                       status="pending", award_cents=0))
 
 
-def pending(session):
-    rows = session.execute(select(AssistanceApplication, Patient).join(Patient, Patient.id == AssistanceApplication.patient_id)
+def pending(session, *, offset=0, limit=None):
+    rows = list(session.execute(select(AssistanceApplication, Patient).join(Patient, Patient.id == AssistanceApplication.patient_id)
                            .where(AssistanceApplication.status == "pending", Patient.archived_at.is_(None))
-                           .order_by(AssistanceApplication.submitted_on, AssistanceApplication.id))
+                           .order_by(AssistanceApplication.submitted_on, AssistanceApplication.id).offset(offset).limit(limit)))
     latest = {}
     for message in session.scalars(select(AssistanceMessage).join(AssistanceApplication)
-                                .where(AssistanceApplication.status == "pending").order_by(AssistanceMessage.sequence)):
+                                .where(AssistanceMessage.application_id.in_([application.id for application, _ in rows])).order_by(AssistanceMessage.sequence)):
         latest[message.application_id] = message
     return [{"id": a.id, "follow_up": ("Awaiting patient reply" if latest[a.id].from_staff else "Patient replied")
                 if a.id in latest else "New application",

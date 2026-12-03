@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import case, func, select
 
 from backend.billing import ENTRY_LABELS
-from backend.models import BillingEntry, Patient
+from backend.models import AssistanceApplication, BillingEntry, Patient
 from backend.patient_search import match_patients
 from backend.receivables import open_charges
 
@@ -144,3 +144,20 @@ def installment_worklist(session, today):
                 due_on=next_due, due_cents=pending[0]["remaining_cents"], remaining_cents=terms["remaining_cents"],
                 past_due_cents=sum(part["remaining_cents"] for part in pending if part["due_on"] < today)))
     return sorted(items, key=lambda row: (row["due_on"], row["patient"], row["charge_id"]))
+
+def assistance_count(session):
+    return session.scalar(select(func.count()).select_from(AssistanceApplication)
+                          .join(Patient, Patient.id == AssistanceApplication.patient_id)
+                          .where(AssistanceApplication.status == "pending", Patient.archived_at.is_(None)))
+
+
+def billing_overview(session, today):
+    from backend.claim_work import claim_summaries
+    claims = claim_summaries()
+    totals = reconcile(session, today, today)
+    return {
+        "receivable_cents": totals["receivable_cents"], "credit_cents": totals["credit_cents"],
+        "denied": session.scalar(select(func.count()).select_from(claims).where(claims.c.stage == "denied")),
+        "past_due": sum(row["past_due_cents"] > 0 for row in installment_worklist(session, today)),
+        "assistance": assistance_count(session),
+    }
