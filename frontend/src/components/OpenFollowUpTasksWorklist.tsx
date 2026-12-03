@@ -1,3 +1,4 @@
+import { useWorklistLocation } from '../worklistLocation'
 import PatientDob from './PatientDob'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -25,7 +26,7 @@ function OpenFollowUpTasksWorklist({
   const [tasks, setTasks] = useState<OpenFollowUpTask[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshCount, setRefreshCount] = useState(0)
-  const [owner, setOwner] = useState('all')
+  const { location: { filter: owner }, update } = useWorklistLocation()
   const filtered = useMemo(() => !tasks || owner === 'all' ? tasks :
     tasks.filter(task => (task.team ?? 'unassigned') === owner), [tasks, owner])
   const worklist = useWorklistView(filtered, task =>
@@ -153,8 +154,8 @@ function OpenFollowUpTasksWorklist({
         {tasks && (
           <>
             <label>Assigned team<select value={owner} onChange={event => {
-              setOwner(event.target.value)
-              worklist.controls.changePage(0)
+              const filter = event.target.value
+                update(current => ({ ...current, filter, page: 0 }))
             }}>
               <option value="all">All teams</option><option value="unassigned">Unassigned</option>
               <option value="clinical">Clinical team</option><option value="front_desk">Front desk</option>

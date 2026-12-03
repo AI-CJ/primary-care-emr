@@ -1,3 +1,4 @@
+import { useWorklistLocation } from '../worklistLocation'
 import PatientDob from './PatientDob'
 import DiagnosisIndications from './DiagnosisIndications'
 import WorklistControls from './WorklistControls'
@@ -31,7 +32,7 @@ function UnreleasedLabResultsWorklist({
   patientError,
 }: UnreleasedLabResultsWorklistProps) {
   const [results, setResults] = useState<UnreleasedLabResult[] | null>(null)
-  const [priority, setPriority] = useState('all')
+  const { location: { filter: priority }, update } = useWorklistLocation()
   const filtered = useMemo(() => !results || priority === 'all'
     ? results : results.filter(row => row.priority === priority), [results, priority])
   const { rows, controls } = useWorklistView(filtered, row =>
@@ -219,8 +220,8 @@ function UnreleasedLabResultsWorklist({
           <>
             <label>Order urgency
               <select value={priority} onChange={event => {
-                setPriority(event.target.value)
-                controls.changePage(0)
+                const filter = event.target.value
+                update(current => ({ ...current, filter, page: 0 }))
               }}>
                 <option value="all">All orders</option>
                 <option value="urgent">Urgent</option>

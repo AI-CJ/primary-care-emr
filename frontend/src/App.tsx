@@ -1,6 +1,9 @@
 import PatientDob from './components/PatientDob'
+import { useSessionHistory } from './useSessionHistory'
+import { initialWorklist, WorklistLocationContext } from './worklistLocation'
+import { readReturnPosition, restoreReturnPosition, type ReturnPosition } from './staffReturnPosition'
 import type { BillingDeskLocation } from './components/BillingDesk'
-import { lazy, useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 import './App.css'
 
@@ -114,10 +117,14 @@ const chartSections: SectionOption<ChartSection>[] = [
   { id: 'care', label: 'Care plan' },
 ]
 
-function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOutGuard: RefObject<(() => boolean) | null>; onReady: () => void }) {
+function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: RefObject<(() => void) | null>; isAdmin: boolean; signOutGuard: RefObject<(() => boolean) | null>; onReady: () => void }) {
   const [search, setSearch] =
     useState('')
 
+  const [queueLocation, setQueueLocation] = useState(initialWorklist)
+  const returnPoint = useRef<ReturnPosition | null>(null)
+  const pendingReturn = useRef<ReturnPosition | null>(null)
+  const cancelFocusRestore = useRef<(() => void) | null>(null)
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
   const [selectedTask, setSelectedTask] = useState<number | null>(null)
   const [selectedSubmission, setSelectedSubmission] = useState<number | null>(null)
@@ -180,6 +187,13 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
 
   const focusRevealedWorkspace = useCallback(() => {
     onReady()
+    cancelFocusRestore.current?.()
+    const point = pendingReturn.current
+    if (point && workspaceRef.current) {
+      pendingReturn.current = null
+      cancelFocusRestore.current = restoreReturnPosition(workspaceRef.current, point)
+      return
+    }
     if (focusRequest.revision === 0) return
     const selector = focusRequest.target === 'section' ? '.chart-section-heading h2' : 'main h1'
     const heading = workspaceRef.current?.querySelector<HTMLElement>(selector)
@@ -209,11 +223,79 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
     return () => { if (signOutGuard.current === confirmNavigation) signOutGuard.current = null }
   }, [confirmNavigation, signOutGuard])
 
+  const screen = {
+    destination, selectedPatient, chartSection, showPortalPreview, isAddingPatient, isEditingPatient,
+    billingLocation, scheduleDay, queueLocation, unansweredOnly, search, directoryPage,
+    directoryQuery: directoryQuery.current, appointmentToReview, selectedTask, selectedSubmission,
+    noteToStart, noteToReview, returnPoint: null as ReturnPosition | null,
+  }
+  function screenKey(saved: typeof screen) {
+    return JSON.stringify([saved.destination, saved.selectedPatient?.id, saved.selectedPatient && saved.chartSection,
+      saved.isAddingPatient, saved.isEditingPatient, saved.showPortalPreview,
+      saved.destination === 'billing' && !saved.selectedPatient ? saved.billingLocation.view : null,
+      saved.billingLocation.view === 'claims' && saved.destination === 'billing' ? saved.billingLocation.open : null,
+      saved.appointmentToReview, saved.selectedPatient && saved.selectedTask, saved.selectedPatient && saved.selectedSubmission,
+      saved.noteToStart?.appointmentId, saved.noteToReview?.id])
+  }
+  const currentScreen = screenKey(screen)
+  const lastScreen = useRef(currentScreen)
+  const history = useSessionHistory(screen, confirmNavigation, saved => {
+    openRequest.current += 1
+    searchRequest.current += 1
+    cancelFocusRestore.current?.()
+    dirtyForms.current = new WeakSet()
+    returnPoint.current = saved.returnPoint
+    pendingReturn.current = saved.returnPoint
+    lastScreen.current = screenKey(saved)
+    setDestination(saved.destination)
+    setSelectedPatient(saved.selectedPatient)
+    setChartSection(saved.chartSection)
+    setShowPortalPreview(saved.showPortalPreview)
+    setIsAddingPatient(saved.isAddingPatient)
+    setIsEditingPatient(saved.isEditingPatient)
+    setQueueLocation(saved.queueLocation)
+    setBillingLocation(saved.billingLocation)
+    setUnansweredOnly(saved.unansweredOnly)
+    setAppointmentToReview(saved.appointmentToReview)
+    setSelectedTask(saved.selectedTask)
+    setSelectedSubmission(saved.selectedSubmission)
+    setNoteToStart(saved.noteToStart)
+    setNoteToReview(saved.noteToReview)
+    setScheduleDay(saved.scheduleDay)
+    setError(null)
+    setSearch(saved.search)
+    setDirectoryPage(saved.directoryPage)
+    directoryQuery.current = saved.directoryQuery
+    if (saved.destination === 'patients' && !saved.selectedPatient && !saved.isAddingPatient) {
+      void searchPatients(saved.directoryQuery, saved.directoryPage)
+    }
+    requestFocus(saved.selectedPatient ? 'section' : 'page')
+  })
+  useLayoutEffect(() => {
+    const same = currentScreen === lastScreen.current
+    if (!same) returnPoint.current = null
+    history.record({ ...screen, returnPoint: returnPoint.current }, same)
+    lastScreen.current = currentScreen
+  })
+  useEffect(() => () => cancelFocusRestore.current?.(), [])
+
+  function rememberOrigin() {
+    const point = readReturnPosition(workspaceRef.current)
+    if (!point) return
+    returnPoint.current = point
+    history.record({ ...screen, returnPoint: point }, true)
+  }
+
+  useLayoutEffect(() => {
+    homeAction.current = () => navigate('dashboard')
+    return () => { homeAction.current = null }
+  })
   function navigate(next: StaffDestination, awaiting = false) {
     if (!confirmNavigation()) return
     openRequest.current += 1
     searchRequest.current += 1
     if (destination === 'billing' && next !== 'billing') setBillingLocation({ view: 'accounts' })
+    setQueueLocation(initialWorklist)
     setUnansweredOnly(awaiting)
     setDestination(next)
     setSelectedPatient(null)
@@ -243,6 +325,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   }
 
   function returnToDirectory() {
+    if (history.backTo(saved => saved.destination === destination && !saved.selectedPatient && !saved.isAddingPatient)) return
     if (!confirmNavigation()) return
     openRequest.current += 1
     setSelectedPatient(null)
@@ -303,6 +386,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
   ) {
     if (!confirmNavigation()) return
     const request = ++openRequest.current
+    if (!selectedPatient) rememberOrigin()
     setError(null)
 
     try {
@@ -757,6 +841,7 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
             <li key={patient.id}>
               <button
                 className="patient-result"
+                data-chart-link={patient.id}
                 type="button"
                 onClick={() => {
                   void openPatient(
@@ -816,7 +901,9 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
         <ScreenBoundary
           resetKey={`${destination}:${selectedPatient?.id ?? ''}:${chartSection}:${isAddingPatient}:${isEditingPatient}:${showPortalPreview}`}
           onReady={focusRevealedWorkspace}>
-          {renderWorkspace()}
+          <WorklistLocationContext.Provider value={{ location: queueLocation, update: setQueueLocation }}>
+            {renderWorkspace()}
+          </WorklistLocationContext.Provider>
         </ScreenBoundary>
       </div>
     </div>
@@ -829,7 +916,7 @@ function App() {
   const [signInMode, setSignInMode] = useState<'staff' | 'patient'>('patient')
   const focusAfterTransition = useRef(false)
   const [signingOut, setSigningOut] = useState(false)
-  const [homeRevision, setHomeRevision] = useState(0)
+  const staffHomeAction = useRef<(() => void) | null>(null)
   const portalHomeAction = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -851,17 +938,11 @@ function App() {
     }
   }, [])
 
-  useEffect(() => { focusRevealedPage() }, [account, signInMode, homeRevision, focusRevealedPage])
+  useEffect(() => { focusRevealedPage() }, [account, signInMode, focusRevealedPage])
 
   function goHome() {
-    if (signOutGuard.current && !signOutGuard.current()) return
-    if (account?.account_type === 'patient') {
-      portalHomeAction.current?.()
-      return
-    }
-    focusAfterTransition.current = true
-    setHomeRevision(current => current + 1)
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    if (account?.account_type === 'patient') portalHomeAction.current?.()
+    else staffHomeAction.current?.()
   }
 
   async function signOut() {
@@ -913,10 +994,10 @@ function App() {
         </button>
       </header>
       {account.account_type === 'patient'
-        ? <ScreenBoundary resetKey={`patient:${homeRevision}`} onReady={focusRevealedPage}>
+        ? <ScreenBoundary resetKey={`patient:${account.id}`} onReady={focusRevealedPage}>
             <PatientPortal displayName={account.display_name} dateOfBirth={account.date_of_birth} goHomeRef={portalHomeAction} />
           </ScreenBoundary>
-        : <StaffApp key={homeRevision} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
+        : <StaffApp key={account.id} homeAction={staffHomeAction} isAdmin={account.staff_role === 'admin'} signOutGuard={signOutGuard} onReady={focusRevealedPage} />}
     </div>
   )
 }

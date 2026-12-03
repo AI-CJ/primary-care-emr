@@ -1,22 +1,19 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { useWorklistLocation } from './worklistLocation'
 import { filterWorklist, worklistPage } from './worklistView'
 
 export function useWorklistView<T>(records: readonly T[] | null, searchText: (row: T) => string) {
-  const [query, setQuery] = useState('')
-  const [requestedPage, setRequestedPage] = useState(0)
-  const [previousRecords, setPreviousRecords] = useState(records)
+  const { location, update } = useWorklistLocation()
+  const { query, page: requestedPage } = location
   const summaryRef = useRef<HTMLParagraphElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const focusPage = useRef(false)
   const matches = filterWorklist(records ?? [], query, searchText)
   const page = worklistPage(matches, requestedPage)
 
-  // Keep the stored position at the displayed page after a shorter refresh.
-  // Loading temporarily supplies null; it must not reset the user's position.
-  if (records !== previousRecords) {
-    setPreviousRecords(records)
-    if (records !== null && requestedPage !== page.page) setRequestedPage(page.page)
-  }
+  useLayoutEffect(() => {
+    if (records && requestedPage !== page.page) update(current => ({ ...current, page: page.page }))
+  }, [records, requestedPage, page.page, update])
 
   useLayoutEffect(() => {
     if (!focusPage.current) return
@@ -26,8 +23,7 @@ export function useWorklistView<T>(records: readonly T[] | null, searchText: (ro
 
   function changeQuery(next: string) {
     focusPage.current = false
-    setQuery(next)
-    setRequestedPage(0)
+    update(current => ({ ...current, query: next, page: 0 }))
   }
 
   function clearSearch() {
@@ -37,7 +33,7 @@ export function useWorklistView<T>(records: readonly T[] | null, searchText: (ro
 
   function changePage(next: number) {
     focusPage.current = true
-    setRequestedPage(next)
+    update(current => ({ ...current, page: next }))
   }
 
   return {

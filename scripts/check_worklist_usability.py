@@ -43,6 +43,22 @@ def exercise_worklist_usability(page):
         match = re.search(record_label + r" #(\d+)", rows.first.inner_text())
         assert match, "Worklist record identifier is missing"
         identifier = match.group(1)
+        if destination == "Open Follow-ups":
+            selected = page.locator(f'[data-task-link="{identifier}"]')
+            selected.scroll_into_view_if_needed()
+            selected.focus()
+            origin_scroll = page.evaluate("scrollY")
+            page.keyboard.press("Enter")
+            task = page.locator(f'[data-task-id="{identifier}"]')
+            expect(task).to_be_focused()
+            page.go_back()
+            expect(selected).to_be_focused()
+            expect(summary).to_contain_text("Showing 7–")
+            assert abs(page.evaluate("scrollY") - origin_scroll) <= 2
+            page.go_forward()
+            expect(task).to_be_focused()
+            page.get_by_role("button", name="Back to open follow-ups", exact=False).click()
+            expect(selected).to_be_focused()
         pages.get_by_role("button", name="Previous", exact=True).click()
         search = page.get_by_role("searchbox", name=search_label, exact=True)
         query = f"{patient} {identifier}"
