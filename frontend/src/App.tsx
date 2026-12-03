@@ -193,7 +193,10 @@ function StaffApp({ isAdmin, signOutGuard, onReady }: { isAdmin: boolean; signOu
 
   const confirmNavigation = useCallback(() => {
     const forms = workspaceRef.current?.querySelectorAll<HTMLFormElement>('form:not(.search-form):not([data-view-filter])')
-    if (forms && Array.from(forms).some((form) => dirtyForms.current.has(form) && form.getClientRects().length > 0)) {
+    const pendingAddenda = workspaceRef.current?.querySelector('[data-unsaved-addenda="true"]')
+    const dirtyVisibleForm = forms && Array.from(forms).some(form =>
+      form.dataset.unsaved !== 'false' && dirtyForms.current.has(form) && form.getClientRects().length > 0)
+    if (pendingAddenda || dirtyVisibleForm) {
       return window.confirm('Leave this screen? Unsaved form changes will be discarded.')
     }
     return true

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Encounter } from '../types'
 import EncounterForm from './EncounterForm'
-import EncounterAddenda from './EncounterAddenda'
+import EncounterAddenda, { type AddendumDraft, type AddendumEditorProps } from './EncounterAddenda'
 import EncounterProblems from './EncounterProblems'
 import EncounterVitals from './EncounterVitals'
 import EncounterMedications from './EncounterMedications'
@@ -33,7 +33,8 @@ const noteSections: Array<{
 function EncounterDetails({
   encounter,
   focusRequest,
-}: {
+  ...editor
+}: AddendumEditorProps & {
   encounter: Encounter
   focusRequest: number | null
 }) {
@@ -75,8 +76,8 @@ function EncounterDetails({
         {isExpanded && <EncounterAllergies encounter={encounter} />}
         {isExpanded && <EncounterLabOrders encounter={encounter} />}
         {isExpanded && <EncounterReferrals encounter={encounter} />}
-        {encounter.finalized_at !== null && isExpanded && (
-          <EncounterAddenda encounterId={encounter.id} />
+        {encounter.finalized_at !== null && (isExpanded || editor.draft) && (
+          <EncounterAddenda encounterId={encounter.id} {...editor} />
         )}
       </div>
     </details>
@@ -89,6 +90,18 @@ function EncounterList({
   noteToStart = null,
   onNoteSaved,
 }: EncounterListProps) {
+  const [drafts, setDrafts] = useState<Record<number, AddendumDraft>>({})
+
+  function updateDraft(id: number, draft?: AddendumDraft, savedReference?: string) {
+    setDrafts(current => {
+      if (savedReference && current[id]?.reference !== savedReference) return current
+      const next = { ...current }
+      if (draft) next[id] = draft
+      else delete next[id]
+      return next
+    })
+  }
+
   const [encounters, setEncounters] = useState<Encounter[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -211,7 +224,7 @@ function EncounterList({
   )
 
   return (
-    <section className="overview-card encounter-card" ref={containerRef} aria-labelledby={headingId}>
+    <section className="overview-card encounter-card" data-unsaved-addenda={Object.keys(drafts).length > 0} ref={containerRef} aria-labelledby={headingId}>
       <div className="overview-card-header">
         <h2 id={headingId}>Visit Notes</h2>
         {!isAdding && !editing && (
@@ -330,6 +343,9 @@ function EncounterList({
 
                 <EncounterDetails
                   encounter={encounter}
+                  draft={drafts[encounter.id]}
+                  onDraftChange={draft => updateDraft(encounter.id, draft)}
+                  onSaved={reference => updateDraft(encounter.id, undefined, reference)}
                   focusRequest={
                     encounter.id === noteToReview?.id ? noteToReview.request : null
                   }

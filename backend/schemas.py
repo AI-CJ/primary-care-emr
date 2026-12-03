@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -519,7 +520,7 @@ class PortalVisitSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class EncounterAddendumCreate(BaseModel):
+class EncounterAddendumContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     content: str = Field(min_length=1, max_length=4000)
@@ -533,7 +534,11 @@ class EncounterAddendumCreate(BaseModel):
         return value
 
 
-class EncounterAddendumRead(EncounterAddendumCreate):
+class EncounterAddendumCreate(EncounterAddendumContent):
+    reference: UUID | None = None
+
+
+class EncounterAddendumRead(EncounterAddendumContent):
     id: int
     encounter_id: int
     created_at: datetime

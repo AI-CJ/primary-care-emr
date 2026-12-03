@@ -168,6 +168,11 @@ class EncounterAddendum(Base):
     """A permanent addition to a finalized visit note."""
 
     __tablename__ = "encounter_addenda"
+    __table_args__ = (
+        UniqueConstraint("encounter_id", "reference", name="uq_encounter_addendum_reference"),
+    )
+
+    reference: Mapped[str | None] = mapped_column(String(36))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     encounter_id: Mapped[int] = mapped_column(

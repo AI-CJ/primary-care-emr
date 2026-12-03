@@ -2,6 +2,7 @@
 
 import unittest
 from datetime import date
+from uuid import uuid4
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -114,6 +115,21 @@ class EncounterAddendumTests(unittest.TestCase):
                 "First clarification", "Second clarification"
             ])
             self.assertNotEqual(records[0].id, records[1].id)
+
+    def test_retry_returns_original_and_rejects_changed_text(self):
+        encounter_id = self.make_note()
+        reference = uuid4()
+        payload = EncounterAddendumCreate(content="Clarification", reference=reference)
+        with Session(self.engine) as session:
+            original_id = create_encounter_addendum(session, encounter_id, payload).id
+            session.commit()
+        with Session(self.engine) as session:
+            self.assertEqual(create_encounter_addendum(session, encounter_id, payload).id, original_id)
+            with self.assertRaises(HTTPException) as conflict:
+                create_encounter_addendum(session, encounter_id,
+                    EncounterAddendumCreate(content="Different", reference=reference))
+            self.assertEqual(conflict.exception.status_code, 409)
+            self.assertEqual(session.scalars(select(EncounterAddendum.id)).all(), [original_id])
 
     def test_draft_cannot_have_addendum(self):
         encounter_id = self.make_note(finalize=False)

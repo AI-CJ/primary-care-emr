@@ -150,8 +150,19 @@ def create_encounter_addendum(
             status_code=409, detail="Finalize the visit note before adding an addendum."
         )
 
+    reference = str(addendum_data.reference) if addendum_data.reference else None
+    if reference:
+        existing = session.scalar(select(EncounterAddendum).where(
+            EncounterAddendum.encounter_id == encounter_id,
+            EncounterAddendum.reference == reference,
+        ))
+        if existing is not None:
+            if existing.content == addendum_data.content:
+                return existing
+            raise HTTPException(409, "This addendum reference was used with different text.")
+
     addendum = EncounterAddendum(
-        encounter_id=encounter_id, **addendum_data.model_dump()
+        encounter_id=encounter_id, content=addendum_data.content, reference=reference
     )
     session.add(addendum)
     session.flush()
