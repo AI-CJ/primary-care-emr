@@ -341,6 +341,7 @@ export type Appointment = {
 }
 
 export type PatientAppointment = Appointment & {
+  visit_note_status: 'draft' | 'signed' | null
   visit_note_id: number | null
 }
 

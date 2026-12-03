@@ -1099,6 +1099,7 @@ class AppointmentRead(AppointmentBase):
 
 class PatientAppointmentRead(AppointmentRead):
     visit_note_id: int | None
+    visit_note_status: Literal["draft", "signed"] | None = None
 
 
 class PortalAppointmentSummary(BaseModel):

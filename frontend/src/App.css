@@ -1466,7 +1466,7 @@
 
 .pending-lab-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(155px, auto);
+  grid-template-columns: minmax(155px, 1fr) minmax(0, 3fr);
   gap: 20px;
   padding: 20px 4px;
   border-bottom: 1px solid var(--border);

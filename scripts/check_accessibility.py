@@ -339,7 +339,7 @@ def check_reduced_motion_navigation(page):
     keyboard_click(page, staff.get_by_role("button", name="Clinic Schedule", exact=True))
     keyboard_click(page, page.get_by_role("button", name="Jordan Lee", exact=True))
     expect(page.locator(".appointment-row-review")).to_be_focused()
-    keyboard_click(page, page.get_by_role("button", name=re.compile("^Open visit note #")).first)
+    keyboard_click(page, page.get_by_role("button", name=re.compile("^View signed note #")).first)
     expect(page.locator(".encounter-row-review .encounter-details > summary")).to_be_focused()
     calls = page.evaluate("window.__emrScrollCalls")
     assert len(calls) >= 2 and "smooth" not in calls, (

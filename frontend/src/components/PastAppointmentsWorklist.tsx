@@ -1,3 +1,4 @@
+import { appointmentNoteAction } from '../appointmentNote'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -230,7 +231,7 @@ function PastAppointmentsWorklist({
                           className="secondary-action-button"
                           type="button"
                           disabled={pendingNoShowId !== null || pendingCompleteId !== null}
-                          aria-label={`${appointment.visit_note_id === null ? 'Start visit note for' : 'Open visit note for'} ${patient.preferred_name || patient.first_name} ${patient.last_name}, appointment #${appointment.id}`}
+                          aria-label={`${appointmentNoteAction(appointment)} for ${patient.preferred_name || patient.first_name} ${patient.last_name}, appointment #${appointment.id}`}
                           onClick={() => {
                             if (appointment.visit_note_id === null) {
                               onStartVisitNote(patient.id, appointment.id)
@@ -239,7 +240,7 @@ function PastAppointmentsWorklist({
                             }
                           }}
                         >
-                          {appointment.visit_note_id === null ? 'Start Visit Note' : 'Open Visit Note'}
+                          {appointmentNoteAction(appointment)}
                         </button>
                       )}
                       {appointment.status === 'scheduled' && (

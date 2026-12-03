@@ -1,3 +1,4 @@
+import { appointmentNoteAction } from '../appointmentNote'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Appointment, AppointmentStatus, PatientAppointment } from '../types'
@@ -265,7 +266,7 @@ function AppointmentList({
                       className="secondary-action-button"
                       type="button"
                       aria-label={
-                        'Open visit note #' + appointment.visit_note_id +
+                        appointmentNoteAction(appointment) + ' #' + appointment.visit_note_id +
                         ' for ' + appointment.reason_for_visit
                       }
                       onClick={() => {
@@ -274,7 +275,7 @@ function AppointmentList({
                         }
                       }}
                     >
-                      Open Visit Note
+                      {appointmentNoteAction(appointment)}
                     </button>
                   )}
                   {appointment.visit_note_id === null &&
@@ -290,7 +291,7 @@ function AppointmentList({
                       }
                       onClick={() => onStartVisitNote(appointment.id)}
                     >
-                      Start Visit Note
+                      Start visit note
                     </button>
                   )}
                   {appointment.status === 'scheduled' && (

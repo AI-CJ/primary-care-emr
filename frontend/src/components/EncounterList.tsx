@@ -176,6 +176,15 @@ function EncounterList({
     return () => { active = false }
   }, [loadEncounters])
 
+  const [openedNote, setOpenedNote] = useState<typeof noteToReview>(null)
+  if (noteToReview && openedNote !== noteToReview) {
+    const note = encounters.find(item => item.id === noteToReview.id)
+    if (note) {
+      setOpenedNote(noteToReview)
+      if (!note.finalized_at) setEditing(note)
+    }
+  }
+
   useEffect(() => {
     if (!noteToStart || handledStartRequest.current === noteToStart.request) return
 
@@ -299,7 +308,7 @@ function EncounterList({
         />
       )}
 
-      {noteToReview && (isAdding || editing) && (
+      {noteToReview && (isAdding || (editing && editing.id !== noteToReview.id)) && (
         <p role="status">
           Close the current note form to open linked visit note #{noteToReview.id}.
         </p>

@@ -1979,6 +1979,22 @@ def complete_referral_request(referral_id: int, follow_up: ReferralComplete):
         return referral
 
 
+def appointment_notes(session, appointment_ids):
+    rows = session.execute(
+        select(Encounter.appointment_id, Encounter.id, Encounter.finalized_at)
+        .join(Appointment, Appointment.id == Encounter.appointment_id)
+        .where(Appointment.id.in_(appointment_ids), Encounter.patient_id == Appointment.patient_id)
+    )
+    return {appointment_id: (note_id, "signed" if signed_at else "draft")
+            for appointment_id, note_id, signed_at in rows}
+
+
+def appointment_with_note(appointment, notes):
+    note_id, status = notes.get(appointment.id, (None, None))
+    return PatientAppointmentRead(**AppointmentRead.model_validate(appointment).model_dump(),
+                                  visit_note_id=note_id, visit_note_status=status)
+
+
 @app.get(
     "/schedule",
     response_model=list[DailyScheduleEntryRead],
@@ -1987,20 +2003,10 @@ def read_daily_schedule(day: date):
     """Read all appointments for a clinic-local day."""
     with Session(engine) as session:
         entries = list_daily_schedule(session, day)
-        linked_notes = dict(session.execute(
-            select(Encounter.appointment_id, Encounter.id)
-            .join(Appointment, Appointment.id == Encounter.appointment_id)
-            .where(
-                Appointment.scheduled_date == day,
-                Encounter.patient_id == Appointment.patient_id,
-            )
-        ).all())
+        linked_notes = appointment_notes(session, [appointment.id for appointment, _ in entries])
         return [
             DailyScheduleEntryRead(
-                appointment=PatientAppointmentRead(
-                    **AppointmentRead.model_validate(appointment).model_dump(),
-                    visit_note_id=linked_notes.get(appointment.id),
-                ),
+                appointment=appointment_with_note(appointment, linked_notes),
                 patient=SchedulePatientRead.model_validate(patient),
             )
             for appointment, patient in entries
@@ -2016,21 +2022,10 @@ def read_past_appointments(before: date):
     """List earlier visits whose appointment status has not been resolved."""
     with Session(engine) as session:
         entries = list_past_appointments(session, before)
-        appointment_ids = [appointment.id for appointment, _ in entries]
-        linked_notes = dict(session.execute(
-            select(Encounter.appointment_id, Encounter.id)
-            .join(Appointment, Appointment.id == Encounter.appointment_id)
-            .where(
-                Appointment.id.in_(appointment_ids),
-                Encounter.patient_id == Appointment.patient_id,
-            )
-        ).all())
+        linked_notes = appointment_notes(session, [appointment.id for appointment, _ in entries])
         return [
             DailyScheduleEntryRead(
-                appointment=PatientAppointmentRead(
-                    **AppointmentRead.model_validate(appointment).model_dump(),
-                    visit_note_id=linked_notes.get(appointment.id),
-                ),
+                appointment=appointment_with_note(appointment, linked_notes),
                 patient=SchedulePatientRead.model_validate(patient),
             )
             for appointment, patient in entries
@@ -2126,18 +2121,9 @@ def read_patient_appointments(patient_id: int):
             )
         )
         appointments = list(session.scalars(query).all())
-        linked_notes = dict(session.execute(
-            select(Encounter.appointment_id, Encounter.id)
-            .where(
-                Encounter.patient_id == patient_id,
-                Encounter.appointment_id.is_not(None),
-            )
-        ).all())
+        linked_notes = appointment_notes(session, [appointment.id for appointment in appointments])
         return [
-            PatientAppointmentRead(
-                **AppointmentRead.model_validate(appointment).model_dump(),
-                visit_note_id=linked_notes.get(appointment.id),
-            )
+            appointment_with_note(appointment, linked_notes)
             for appointment in appointments
         ]
 
