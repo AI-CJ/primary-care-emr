@@ -246,6 +246,24 @@ jobs:
           printf '{"commit":"%s"}\n' "$(git rev-parse HEAD)" > frontend/dist/release.json
           python -m scripts.check_published_workspace --local --revision "$(git rev-parse HEAD)"
           python -m scripts.check_mobile_workspace --local --workflows --revision "$(git rev-parse HEAD)" --screenshots /tmp/emr-screenshots/mobile
+      - name: Read a lab result with Orca
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends orca at-spi2-core openbox pulseaudio pulseaudio-utils speech-dispatcher-espeak-ng xdotool xauth xvfb
+          python -m http.server 4174 --bind 127.0.0.1 --directory /tmp/emr-pages >/tmp/emr-orca-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          xvfb-run -a dbus-run-session -- bash -eu -o pipefail -c '
+            dbus-update-activation-environment DISPLAY XAUTHORITY
+            gsettings set org.gnome.desktop.interface toolkit-accessibility true
+            pulseaudio --start --exit-idle-time=-1
+            openbox >/dev/null 2>&1 &
+            orca --version
+            orca --enable=speech --disable=braille --debug --debug-file=/tmp/emr-orca.log &
+            reader_pid=$!
+            trap "kill $reader_pid" EXIT
+            python -m scripts.check_lab_speech /tmp/emr-orca.log
+          '
       - name: Archive reference screenshots
         uses: actions/upload-artifact@v4
         with:
