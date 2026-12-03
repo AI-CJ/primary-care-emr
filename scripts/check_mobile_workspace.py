@@ -224,7 +224,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     button("Preview Patient Portal").tap()
                     preview = page.get_by_role("navigation", name="Patient portal preview sections")
                     expect(preview).to_be_visible()
-                    button("Home", preview).tap()
+                    preview.get_by_label("Preview section").select_option(label="Home")
                     expect(preview.locator("button strong").first).to_be_visible()
                     preview_sections = preview.locator("button strong").all_text_contents()
                     assert len(preview_sections) == 6, preview_sections
@@ -232,7 +232,7 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                         button(label, preview).tap()
                         expect(page.locator(".portal-section-heading")).to_have_text(label)
                         capture(role + " preview " + label, page.locator(".portal-section-heading"))
-                        button("Home", preview).tap()
+                        preview.get_by_label("Preview section").select_option(label="Home")
                     button("Workspace home").tap()
             button("Sign out").tap()
         assert not errors, errors

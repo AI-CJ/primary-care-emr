@@ -105,7 +105,7 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
 
   return (
     <main className="portal-preview patient-workspace">
-      <div className="portal-shell">
+      <div className={section === 'home' ? 'portal-shell' : 'portal-shell preview-reading-room'}>
         <button type="button" className="back-button" onClick={onBack}>
           ← Back to staff chart
         </button>
@@ -115,6 +115,13 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
           <p><PatientDob value={patient.date_of_birth} /> · Chart #{patient.id}</p>
         </header>
         <p className="portal-help">Staff preview of the patient view. You remain signed in as staff.</p>
+
+        {section !== 'home' && <SectionNavigation label="Patient portal preview sections" compactLabel="Preview section"
+          options={portalSections.filter((option) => !['preferences', 'billing', 'messages'].includes(option.id))}
+          current={section} onChange={navigate} />}
+        <h2 className="portal-section-heading" tabIndex={-1} ref={sectionHeading}>
+          {portalSections.find(option => option.id === section)?.label}
+        </h2>
 
         {isLoading && <p role="status">Loading health summary...</p>}
         {error && (
@@ -129,13 +136,6 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
             </button>
           </div>
         )}
-
-        {section !== 'home' && <SectionNavigation label="Patient portal preview sections"
-          options={portalSections.filter((option) => !['preferences', 'billing', 'messages'].includes(option.id))}
-          current={section} onChange={navigate} />}
-        <h2 className="portal-section-heading" tabIndex={-1} ref={sectionHeading}>
-          {portalSections.find(option => option.id === section)?.label}
-        </h2>
 
         {section === 'documents' && <Documents patientId={patient.id} />}
         {hasOpenedHome && (

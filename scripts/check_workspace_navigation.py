@@ -17,10 +17,12 @@ def open_staff_destination(page, label):
 
 def open_billing_view(page, label):
     menu = page.get_by_role("combobox", name="Billing view", exact=True)
+    tabs = page.get_by_role("group", name="Billing views")
+    expect(menu.or_(tabs).first).to_be_visible()
     if menu.is_visible():
         menu.select_option(label=label)
     else:
-        page.get_by_role("group", name="Billing views").get_by_role("button", name=label, exact=True).click()
+        tabs.get_by_role("button", name=label, exact=True).click()
 
 
 def open_portal_destination(page, label):
