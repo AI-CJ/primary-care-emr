@@ -1,23 +1,26 @@
-
-
 :root {
-  --onyx: #171c1f;
-  --gunmetal: #2b3439;
-
-  --sea-glass: #72b5aa;
-  --deep-sea: #3d746f;
-
-  --coastal-blue: #5d8fa6;
-  --slate-blue: #496b79;
-
-  --pale-aqua: #e7f2f0;
-  --mist: #f3f7f6;
-  --surface: #fbfcfc;
-
-  --border: #d9e4e2;
-
-  --text: #1d272b;
-  --text-muted: #677378;
+  --onyx: #192b30;
+  --gunmetal: #24373e;
+  --sea-glass: #a4d3c6;
+  --deep-sea: #216557;
+  --coastal-blue: #376f88;
+  --slate-blue: #355d70;
+  --pale-aqua: #e9f3ee;
+  --mist: #eef2f2;
+  --surface: #ffffff;
+  --border: #ccd8d6;
+  --text: #243238;
+  --text-muted: #506269;
+  --workspace-nav: #1f3037;
+  --workspace-nav-text: #dce8e9;
+  --workspace-nav-muted: #a9bec3;
+  --control-border: #778e85;
+  --focus-ring: #126a60;
+  --surface-radius: 12px;
+  --control-radius: 8px;
+  --surface-shadow: 0 1px 2px #203e350a, 0 4px 12px #203e3507;
+  --portal-canvas: #f7f8f3;
+  --portal-radius: 18px;
 
   font-family:
     Inter,

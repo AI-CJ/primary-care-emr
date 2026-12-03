@@ -1,7 +1,7 @@
 import PatientDob from './PatientDob'
 import { useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
-import { useBillingRead as useRead } from '../billingData'
+import { useResource } from '../useResource'
 import { localDate } from '../date'
 import { formatPortalDate } from '../portalAppointments'
 import './Communication.css'
@@ -97,7 +97,7 @@ export function RecordActions({id, patientId, review, onReviewed}: {id: number; 
 type Submission = {id: number; patient_id: number; patient: string; date_of_birth: string; title: string; submitted_on: string; organization: string}
 export default function RecordQueue({onOpen, chartError}: {onOpen: (patientId: number, submissionId: number) => void; chartError: string | null}) {
   const [revision,setRevision] = useState(0)
-  const {data,error} = useRead<Submission[]>('/staff/record-intake',revision)
+  const {data,error} = useResource<Submission[]>('/staff/record-intake', revision, 'Submitted records could not be loaded.')
   const [notice,setNotice] = useState('')
   const [limit,setLimit] = useState(15)
   return <main className="search-page"><section className="search-panel"><h1>Submitted records</h1>

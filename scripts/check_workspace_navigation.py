@@ -119,7 +119,7 @@ def exercise_workspace_navigation(page, *, phone=None):
     expect(ready.get_by_role("button", name="Check out", exact=True)).to_have_count(1)
     return_home("Dashboard")
     page.get_by_role("button", name="Open clinic schedule", exact=False).click()
-    expect(page.get_by_role("heading", name="Clinic Schedule", exact=True)).to_be_focused()
+    expect(page.get_by_role("heading", name="Clinic schedule", exact=True)).to_be_focused()
     page.get_by_role("button", name="Sign out", exact=True).click()
 
     # All role destinations, including the mobile select and each deferred worklist.

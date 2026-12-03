@@ -167,10 +167,10 @@ def run(url=URL, *, phone=None):
         destinations = (
             ("Appointment requests", "Appointment change requests"),
             ("Lab results to review", "Lab results to review"),
-            ("Open follow-ups", "Open Follow-ups"),
+            ("Open follow-ups", "Open follow-ups"),
             ("Lab checkout", "Lab checkout"),
-            ("Pending referrals", "Pending Referrals"),
-            ("Active care goals", "Active Care Goals"),
+            ("Pending referrals", "Pending referrals"),
+            ("Active care goals", "Active care goals"),
         )
         for title, heading in destinations:
             page.locator(".dashboard-queue").filter(has_text=title).click()
@@ -199,8 +199,8 @@ def run(url=URL, *, phone=None):
             search(page, full_name)
             expect(directory.get_by_role("button")).to_have_count(1)
             expect(directory.get_by_role("button").first).to_contain_text("Lee, Jordan")
-        staff_section(page, "Clinic Schedule")
-        expect(page.get_by_role("heading", name="Clinic Schedule", exact=True)).to_be_visible()
+        staff_section(page, "Clinic schedule")
+        expect(page.get_by_role("heading", name="Clinic schedule", exact=True)).to_be_visible()
         page.get_by_role("button", name="Jordan Lee", exact=True).click()
         expect(page.get_by_role("navigation", name="Patient chart sections").get_by_role("button", name="Appointments", exact=True)).to_have_attribute("aria-current", "page")
         page.get_by_role("button", name="Back to clinic schedule", exact=False).click()
@@ -501,7 +501,7 @@ def run(url=URL, *, phone=None):
         mobile_nav = other.get_by_role("combobox", name="Staff workspace", exact=True)
         expect(mobile_nav).to_be_visible()
         mobile_nav.select_option("schedule")
-        expect(other.get_by_role("heading", name="Clinic Schedule", exact=True)).to_be_visible()
+        expect(other.get_by_role("heading", name="Clinic schedule", exact=True)).to_be_visible()
         mobile_nav.select_option("patients")
         search(other, "Avery")
         expect(other.get_by_text("No patients found.")).to_be_visible()

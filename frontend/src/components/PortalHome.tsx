@@ -1,5 +1,5 @@
 import clinicWelcome from '../assets/practice-welcome.webp'
-import { useBillingRead } from '../billingData'
+import { useResource } from '../useResource'
 import { groupPortalLabOrders, reportDay } from '../portalLabGroups'
 import { useEffect, useId, useState } from 'react'
 import { apiFetch, API_BASE_URL } from '../api'
@@ -54,7 +54,7 @@ function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen:
 
 export default function PortalHome({ onNavigate, onReport, onThread, patientId, active = true }: { onNavigate: (section: PortalSection) => void; onReport: (id?: number) => void; onThread?: (id: number) => void; patientId?: number; active?: boolean }) {
   const taskId = useId()
-  const inbox = useBillingRead<{ id: number; subject: string; awaiting_staff: boolean }[]>('/portal/messages', 0, active && patientId === undefined)
+  const inbox = useResource<{ id: number; subject: string; awaiting_staff: boolean }[]>('/portal/messages', 0, 'Messages could not be loaded.', active && patientId === undefined)
   const reply = inbox.data?.find(thread => !thread.awaiting_staff)
   const [result, setResult] = useState<AppointmentState>({ status: 'loading' })
   const [refresh, setRefresh] = useState(0)

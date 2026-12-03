@@ -227,7 +227,7 @@ function ClinicSchedule({
 
         <header className="schedule-header">
           <div>
-            <h1>Clinic Schedule</h1>
+            <h1>Clinic schedule</h1>
             <p>Review appointments, check in arrivals, complete visits, and open visit notes.</p>
           </div>
         </header>

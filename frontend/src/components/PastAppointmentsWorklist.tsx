@@ -152,7 +152,7 @@ function PastAppointmentsWorklist({
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="past-appointments-heading">Past Appointments to Review</h1>
+            <h1 id="past-appointments-heading">Past appointments to review</h1>
             <p className="pending-lab-intro">
               Appointments from previous days still marked scheduled or checked in.
               Review the patient chart before changing a status. Mark scheduled visits

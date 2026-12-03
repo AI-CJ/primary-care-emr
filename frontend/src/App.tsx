@@ -1,5 +1,6 @@
+import { directoryPageSize, usePatientDirectory } from './usePatientDirectory'
 import PatientDob from './components/PatientDob'
-import { useSessionHistory } from './useSessionHistory'
+import { useStaffHistory } from './useStaffHistory'
 import { initialWorklist, WorklistLocationContext } from './worklistLocation'
 import { readReturnPosition, restoreReturnPosition, type ReturnPosition } from './staffReturnPosition'
 import type { BillingDeskLocation } from './components/BillingDesk'
@@ -118,11 +119,8 @@ const chartSections: SectionOption<ChartSection>[] = [
 ]
 
 function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: RefObject<(() => void) | null>; isAdmin: boolean; signOutGuard: RefObject<(() => boolean) | null>; onReady: () => void }) {
-  const [search, setSearch] =
-    useState('')
 
   const [queueLocation, setQueueLocation] = useState(initialWorklist)
-  const returnPoint = useRef<ReturnPosition | null>(null)
   const pendingReturn = useRef<ReturnPosition | null>(null)
   const cancelFocusRestore = useRef<(() => void) | null>(null)
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
@@ -137,18 +135,8 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   const workspaceRef = useRef<HTMLDivElement>(null)
   const [focusRequest, setFocusRequest] = useState<{ target: 'page' | 'section'; revision: number }>({ target: 'page', revision: 0 })
   const openRequest = useRef(0)
-  const searchRequest = useRef(0)
-  const directoryQuery = useRef('')
-
   const [scheduleDay, setScheduleDay] =
     useState(localDate)
-
-  const [patients, setPatients] =
-    useState<Pick<Patient, 'id' | 'first_name' | 'last_name' | 'preferred_name' | 'date_of_birth' | 'archived_at'>[]>([])
-  const [directoryPage, setDirectoryPage] = useState(0)
-  const directoryPageSize = 25
-  const pageStart = directoryPage * directoryPageSize
-  const [directoryTotal, setDirectoryTotal] = useState(0)
 
   const [
     selectedPatient,
@@ -182,8 +170,10 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   const [error, setError] =
     useState<string | null>(null)
 
-  const [isSearching, setIsSearching] =
-    useState(true)
+  const {
+    search, setSearch, patients, setPatients, directoryPage, setDirectoryPage,
+    pageStart, directoryTotal, directoryQuery, isSearching, searchPatients, invalidateSearch,
+  } = usePatientDirectory(setError)
 
   const focusRevealedWorkspace = useCallback(() => {
     onReady()
@@ -229,24 +219,12 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     directoryQuery: directoryQuery.current, appointmentToReview, selectedTask, selectedSubmission,
     noteToStart, noteToReview, returnPoint: null as ReturnPosition | null,
   }
-  function screenKey(saved: typeof screen) {
-    return JSON.stringify([saved.destination, saved.selectedPatient?.id, saved.selectedPatient && saved.chartSection,
-      saved.isAddingPatient, saved.isEditingPatient, saved.showPortalPreview,
-      saved.destination === 'billing' && !saved.selectedPatient ? saved.billingLocation.view : null,
-      saved.billingLocation.view === 'claims' && saved.destination === 'billing' ? saved.billingLocation.open : null,
-      saved.appointmentToReview, saved.selectedPatient && saved.selectedTask, saved.selectedPatient && saved.selectedSubmission,
-      saved.noteToStart?.appointmentId, saved.noteToReview?.id])
-  }
-  const currentScreen = screenKey(screen)
-  const lastScreen = useRef(currentScreen)
-  const history = useSessionHistory(screen, confirmNavigation, saved => {
+  const history = useStaffHistory(screen, confirmNavigation, saved => {
     openRequest.current += 1
-    searchRequest.current += 1
+    invalidateSearch()
     cancelFocusRestore.current?.()
     dirtyForms.current = new WeakSet()
-    returnPoint.current = saved.returnPoint
     pendingReturn.current = saved.returnPoint
-    lastScreen.current = screenKey(saved)
     setDestination(saved.destination)
     setSelectedPatient(saved.selectedPatient)
     setChartSection(saved.chartSection)
@@ -271,19 +249,12 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     }
     requestFocus(saved.selectedPatient ? 'section' : 'page')
   })
-  useLayoutEffect(() => {
-    const same = currentScreen === lastScreen.current
-    if (!same) returnPoint.current = null
-    history.record({ ...screen, returnPoint: returnPoint.current }, same)
-    lastScreen.current = currentScreen
-  })
   useEffect(() => () => cancelFocusRestore.current?.(), [])
 
   function rememberOrigin() {
     const point = readReturnPosition(workspaceRef.current)
     if (!point) return
-    returnPoint.current = point
-    history.record({ ...screen, returnPoint: point }, true)
+    history.remember(point)
   }
 
   useLayoutEffect(() => {
@@ -293,7 +264,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   function navigate(next: StaffDestination, awaiting = false) {
     if (!confirmNavigation()) return
     openRequest.current += 1
-    searchRequest.current += 1
+    invalidateSearch()
     if (destination === 'billing' && next !== 'billing') setBillingLocation({ view: 'accounts' })
     setQueueLocation(initialWorklist)
     setUnansweredOnly(awaiting)
@@ -336,43 +307,6 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
       void searchPatients(directoryQuery.current, directoryPage)
     }
     requestFocus()
-  }
-
-
-  async function searchPatients(query = search, page = 0) {
-    setError(null)
-    setIsSearching(true)
-    const request = ++searchRequest.current
-
-    try {
-      const params = new URLSearchParams({ search: query, page: String(page), limit: String(directoryPageSize) })
-      const response = await apiFetch(API_BASE_URL + '/patients/directory?' + params)
-
-      if (request !== searchRequest.current) return
-      if (!response.ok) {
-        const message = await getApiErrorMessage(response)
-        if (request === searchRequest.current) setError(message)
-        return
-      }
-
-      const data: { items: typeof patients; total: number; page: number } = await response.json()
-
-      if (request === searchRequest.current) {
-        directoryQuery.current = query
-        setDirectoryPage(data.page)
-        setDirectoryTotal(data.total)
-        setPatients(data.items)
-      }
-    } catch (requestError) {
-      if (request !== searchRequest.current) return
-      console.error(requestError)
-
-      setError(
-        'The server could not be reached. Try again.'
-      )
-    } finally {
-      if (request === searchRequest.current) setIsSearching(false)
-    }
   }
 
 

@@ -117,7 +117,7 @@ function OpenFollowUpTasksWorklist({
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="open-follow-up-tasks-heading">Open Follow-ups</h1>
+            <h1 id="open-follow-up-tasks-heading">Open follow-ups</h1>
             <p className="pending-lab-intro">
               Outstanding patient follow-up tasks across the clinic, ordered by
               due date. Overdue tasks appear first, and tasks without due dates

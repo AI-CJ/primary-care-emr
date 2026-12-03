@@ -4,7 +4,8 @@ import type { MessageLocation, ReportContext } from '../portalNavigation'
 import PatientDob from './PatientDob'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
-import { useBillingRead as useRead, usePostingReference } from '../billingData'
+import { usePostingReference } from '../billingData'
+import { useResource } from '../useResource'
 import PracticeContacts from './PracticeContacts'
 import './Communication.css'
 
@@ -53,7 +54,7 @@ function Composer({base, thread, report, subject, reviewRenewal, onSent, onCance
 
 function Conversation({base, thread, staff, revision, refresh}: {base: string; thread: Thread; staff: boolean; revision: number; refresh: () => void}) {
   const [sentReplies, setSentReplies] = useState(0)
-  const {data, error} = useRead<Item[]>(base + '/thread?thread_id=' + thread.id, revision)
+  const {data, error} = useResource<Item[]>(base + '/thread?thread_id=' + thread.id, revision, 'This conversation could not be loaded.')
   const team = thread.recipient === 'provider' && staff ? 'Provider' : teams[thread.recipient]
   return <article className="conversation" aria-label="Open conversation"><h3 tabIndex={-1}>{thread.subject}</h3><p>{thread.patient} · <PatientDob value={thread.date_of_birth} /> · {team}</p>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Loading conversation…</p>}
@@ -79,7 +80,7 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
 export default function MessageCenter({staff = false, admin = false, active = true, initiallyAwaiting = false, location, onNavigate}: {location?: MessageLocation; onNavigate?: (view: MessageLocation, replace: boolean) => void; staff?: boolean; admin?: boolean; active?: boolean; initiallyAwaiting?: boolean}) {
   const base = staff ? '/staff/messages' : '/portal/messages'
   const [revision, setRevision] = useState(0)
-  const {data, error} = useRead<Thread[]>(base, revision, active)
+  const {data, error} = useResource<Thread[]>(base, revision, 'Messages could not be loaded.', active)
   const [local, setLocal] = useState<MessageLocation>({ thread: null, composing: false })
   const { thread: selected, composing: compose } = location ?? local
   function move(thread: number | null, composing: boolean, replace = false) {

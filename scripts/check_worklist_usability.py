@@ -15,9 +15,9 @@ else:
 def exercise_worklist_usability(page):
     """Use the signed-in disposable workspace; preserve its clinical records."""
     worklists = (
-        ("Open Follow-ups", "Open follow-ups", "Find a follow-up", "Open follow-up tasks", "Task"),
-        ("Active Care Goals", "Active care goals", "Find a care goal", "Active care goals", "Goal"),
-        ("Pending Referrals", "Pending referrals", "Find a referral", "Pending referrals", "Referral"),
+        ("Open follow-ups", "Open follow-ups", "Find a follow-up", "Open follow-up tasks", "Task"),
+        ("Active care goals", "Active care goals", "Find a care goal", "Active care goals", "Goal"),
+        ("Pending referrals", "Pending referrals", "Find a referral", "Pending referrals", "Referral"),
     )
     original_viewport = page.viewport_size
     for destination, label, search_label, list_label, record_label in worklists:
@@ -43,7 +43,7 @@ def exercise_worklist_usability(page):
         match = re.search(record_label + r" #(\d+)", rows.first.inner_text())
         assert match, "Worklist record identifier is missing"
         identifier = match.group(1)
-        if destination == "Open Follow-ups":
+        if destination == "Open follow-ups":
             selected = page.locator(f'[data-task-link="{identifier}"]')
             selected.scroll_into_view_if_needed()
             selected.focus()
@@ -88,7 +88,7 @@ def exercise_worklist_usability(page):
         for control in (search, clear, pages.get_by_role("button", name="Next", exact=True)):
             assert control.bounding_box()["height"] >= 44, "Worklist control below 44 CSS px"
         screenshots = os.environ.get("EMR_SCREENSHOT_DIR")
-        if screenshots and destination == "Open Follow-ups":
+        if screenshots and destination == "Open follow-ups":
             output = Path(screenshots)
             output.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(output / "15-follow-ups-mobile.png"), full_page=True,

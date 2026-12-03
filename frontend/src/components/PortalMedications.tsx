@@ -1,5 +1,5 @@
 import MedicationRenewal, { type Renewal } from './MedicationRenewal'
-import { useBillingRead } from '../billingData'
+import { useResource } from '../useResource'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import type { PortalMedicationSummary } from '../types'
@@ -25,7 +25,7 @@ export default function PortalMedications({ medications, patientId, onThread, on
   const [refreshCount, setRefreshCount] = useState(0)
 
   const renewalPath = patientId === undefined ? '/portal/medication-renewals' : `/patients/${patientId}/portal-preview/medication-renewals`
-  const renewals = useBillingRead<Renewal[]>(renewalPath, refreshCount)
+  const renewals = useResource<Renewal[]>(renewalPath, refreshCount, 'Renewal requests could not be loaded.')
   function renewal(item: PortalMedicationSummary) {
     if (!renewals.data) return null
     return <MedicationRenewal medicationId={item.id} active={item.status === 'active'}

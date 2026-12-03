@@ -186,7 +186,7 @@ The audited application revision [`1b68e37`](https://github.com/AI-CJ/primary-ca
 | Python dependency audit | Zero advisory or coverage findings across 29 server and 15 browser wheel distributions |
 | GitHub Pages verification | Exact revision, distributed notices, 400-chart search, clinician/patient workflows, historical reports, lab cancellation, preferences and reset |
 
-[Main Checks](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618206243) · [Published verification](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618722375) · [Engineering audit](docs/UX_AUDIT.md) · [Security review](docs/CLINICAL_SECURITY_REVIEW_2026-11-25.md)
+[Current pull request checks](https://github.com/AI-CJ/primary-care-emr/pull/115/checks) · [Historical main checks](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618206243) · [Published verification](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618722375) · [Engineering audit](docs/UX_AUDIT.md) · [Security review](docs/CLINICAL_SECURITY_REVIEW_2026-11-25.md)
 
 ### Run checks
 

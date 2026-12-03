@@ -76,7 +76,7 @@ function ActiveCareGoalsWorklist({
         </button>
         <div className="search-panel-header">
           <div>
-            <h1 id="active-care-goals-heading">Active Care Goals</h1>
+            <h1 id="active-care-goals-heading">Active care goals</h1>
             <p className="pending-lab-intro">
               Open goals across the clinic, ordered by target date. Overdue goals
               appear first, and goals without target dates appear last. Open a
