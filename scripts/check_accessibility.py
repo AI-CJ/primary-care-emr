@@ -161,12 +161,13 @@ def check_lab_review_reading_order(page):
     review_label = f"Review result: {test} for {name}"
     review = row.get_by_role("button", name=review_label, exact=True)
     dob = row.locator(".identity-dob").inner_text()
-    expect(patient).to_have_accessible_description(dob)
+    description = f"{dob} {test}"
+    expect(patient).to_have_accessible_description(description)
 
     nodes = ax_nodes(page)
     chart_index = next(index for index, node in enumerate(nodes)
                        if ax_value(node, "role") == "button" and ax_value(node, "name") == name
-                       and ax_value(node, "description") == dob)
+                       and ax_value(node, "description") == description)
     review_index = next(index for index, node in enumerate(nodes)
                         if ax_value(node, "role") == "button" and ax_value(node, "name") == review_label)
     assert any(ax_value(node, "name") == test for node in nodes[chart_index + 1:review_index])

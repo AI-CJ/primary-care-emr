@@ -241,7 +241,7 @@ function UnreleasedLabResultsWorklist({
                       <button
                         className="schedule-patient-link"
                         type="button"
-                        aria-describedby={'result-dob-' + result.order_id}
+                        aria-describedby={`result-dob-${result.order_id} result-test-${result.order_id}`}
                         onClick={() => onOpenPatient(result.patient_id)}
                       >
                         {result.patient_name}
@@ -250,7 +250,7 @@ function UnreleasedLabResultsWorklist({
                     </div>
                     <div>
                       <div className="pending-lab-title">
-                        <strong>{result.test_name}</strong>
+                        <strong id={'result-test-' + result.order_id}>{result.test_name}</strong>
                         <span className={result.priority === 'urgent'
                           ? 'pending-lab-priority pending-lab-priority-urgent'
                           : 'pending-lab-priority'}>
