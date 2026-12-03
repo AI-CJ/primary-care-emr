@@ -31,6 +31,17 @@ def await_speech(trace, offset, expected, *, timeout=12):
     raise AssertionError(f"Orca did not announce {expected!r}. Heard {lines!r}")
 
 
+def read_focused_control(trace, offset, expected):
+    # A live-region announcement can interrupt automatic focus speech. Ask Orca
+    # to read the same focused control using its desktop "Where Am I" command.
+    for _ in range(3):
+        try:
+            return await_speech(trace, offset, expected, timeout=3)
+        except AssertionError:
+            key("KP_Enter")
+    return await_speech(trace, offset, expected)
+
+
 def check_row(page, trace):
     row = page.locator(".pending-lab-row").first
     expect(row).to_be_visible()
@@ -40,28 +51,24 @@ def check_row(page, trace):
     test = row.locator(".pending-lab-title strong").inner_text()
     review = row.get_by_role("button", name=f"Review result: {test} for {name}", exact=True)
 
-    # Start at the first patient's chart control, then use native browse-mode keys.
+    search = page.get_by_role("searchbox", name="Search lab results")
+    search.click()
+    key("Tab")
+    pager = page.get_by_role("navigation", name="Lab review pages")
+    expect(pager.get_by_role("button", name="Next")).to_be_focused()
     offset = trace.seek(0, 2)
-    patient.focus()
-    await_speech(trace, offset, [name])
-    for _ in range(8):
-        try:
-            lines = await_speech(trace, offset, [name, dob, test], timeout=1)
-            break
-        except AssertionError:
-            key("Down")
-    else:
-        lines = await_speech(trace, offset, [name, dob, test])
+    key("Tab")
+    expect(patient).to_be_focused()
+    lines = read_focused_control(trace, offset, [name, dob, test])
     before_action = words(" ".join(lines)).partition("review result")[0]
     assert all(words(value) in before_action for value in (name, dob, test)), lines
     print("Orca reading the first lab row:", " | ".join(lines), flush=True)
 
-    # Return to the chart control so Tab takes the documented path to review.
-    patient.focus()
+    expect(patient).to_be_focused()
     offset = trace.seek(0, 2)
     key("Tab")
     expect(review).to_be_focused()
-    lines = await_speech(trace, offset, ["Review result", test, name])
+    lines = read_focused_control(trace, offset, ["Review result", test, name])
     print("Orca on the review control:", " | ".join(lines), flush=True)
     key("Return")
     confirmation = row.get_by_role("checkbox")
