@@ -15,6 +15,7 @@ type ScreenIdentity = {
   appointmentToReview: number | null
   selectedTask: number | null
   selectedSubmission: number | null
+  selectedApplication: number | null
   noteToStart: { appointmentId: number } | null
   noteToReview: { id: number } | null
   returnPoint: ReturnPosition | null
@@ -25,7 +26,7 @@ function screenKey(saved: ScreenIdentity) {
     saved.isAddingPatient, saved.isEditingPatient, saved.showPortalPreview,
     saved.destination === 'billing' && !saved.selectedPatient ? saved.billingLocation.view : null,
     saved.billingLocation.view === 'claims' && saved.destination === 'billing' ? saved.billingLocation.open : null,
-    saved.appointmentToReview, saved.selectedPatient && saved.selectedTask, saved.selectedPatient && saved.selectedSubmission,
+    saved.appointmentToReview, saved.selectedPatient && saved.selectedTask, saved.selectedPatient && saved.selectedSubmission, saved.selectedPatient && saved.selectedApplication,
     saved.noteToStart?.appointmentId, saved.noteToReview?.id])
 }
 

@@ -20,8 +20,22 @@ function documentIdentity(account: Account) {
   return `${account.patient_name} · DOB ${account.date_of_birth} · Chart #${account.patient_id}`
 }
 
+const statementMonth = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+function documentTitle(doc: Document) {
+  return doc.kind === 'Billing statement'
+    ? 'Account statement · ' + statementMonth.format(new Date(doc.day + 'T12:00:00Z'))
+    : doc.title
+}
+
+function jumpTo(element: HTMLElement | null) {
+  if (!element) return
+  element.focus({ preventScroll: true })
+  element.scrollIntoView({ block: 'start' })
+}
+
 function download(doc: Document, account: Account) {
-  const body = ['Primary Care EMR · Patient accounts', 'Fictional demonstration record', doc.title,
+  const body = ['Primary Care EMR · Patient accounts', 'Fictional demonstration record', documentTitle(doc),
     documentIdentity(account), formatPortalDate(doc.day), '',
     ...Object.entries(doc.fields).map(([name,value]) => name + ': ' + value)].join('\r\n')
   const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
@@ -49,7 +63,7 @@ function AccountActivity({ activity, base, save, busy, editable }: { activity: P
   const [limit, setLimit] = useState(rowsPerPage)
   const filtered = activity.filter(row => row.posted_on.startsWith(year))
   return <section className="billing-panel" aria-label="Account activity">
-    <header><h3>Account activity</h3><YearFilter label="Posting year" dates={activity.map(row => row.posted_on)}
+    <header><h3 id="bill-activity" tabIndex={-1}>Account activity</h3><YearFilter label="Posting year" dates={activity.map(row => row.posted_on)}
       value={year} onChange={next => { setYear(next); setLimit(rowsPerPage) }} /></header>
     {filtered.length === 0 ? <p>No transactions have posted.</p> :
       <ul className="bill-postings">{filtered.slice(0, limit).map(row => <li key={row.id}>
@@ -65,6 +79,27 @@ function AccountActivity({ activity, base, save, busy, editable }: { activity: P
   </section>
 }
 
+function DocumentDetails({ doc, activity }: { doc: Document; activity: Posting[] }) {
+  if (doc.kind !== 'Billing statement') {
+    return <dl>{Object.entries(doc.fields).map(([label, value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  }
+  const period = doc.day.slice(0, 7)
+  const entries = activity.filter(row => row.posted_on.startsWith(period)).reverse()
+  return <>
+    <dl className="statement-balances"><div><dt>Opening balance</dt><dd>{doc.fields['Opening balance']}</dd></div></dl>
+    <table className="statement-entries" aria-label="Statement transactions">
+      <thead><tr><th scope="col">Posted</th><th scope="col">Service</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{entries.map(entry => <tr key={entry.id}>
+        <td><time dateTime={entry.posted_on}>{formatPortalDate(entry.posted_on, true)}</time></td>
+        <td>{entry.description}<small>{entry.type} #{entry.id} · Service {formatPortalDate(entry.service_on, true)}</small></td>
+        <td>{money(entry.change_cents)}</td>
+      </tr>)}</tbody>
+    </table>
+    <dl className="statement-balances"><div className="closing-balance"><dt>Closing balance</dt><dd>{doc.fields['Closing balance']}</dd></div></dl>
+  </>
+}
+
 function BillingDocuments({ account }: { account: Account }) {
   const [filter, setFilter] = useState('')
   const [year, setYear] = useState('')
@@ -78,24 +113,24 @@ function BillingDocuments({ account }: { account: Account }) {
     return () => window.removeEventListener('afterprint', finish)
   }, [printDocument])
   const visible = account.documents.filter(d => (!filter || d.kind === filter) && d.day.startsWith(year))
-  return <section className="billing-panel"><header><h3>Statements, receipts and tax records</h3>
+  return <section className="billing-panel"><header><h3 id="bill-documents" tabIndex={-1}>Statements, receipts and tax records</h3>
     <div className="bill-document-filters"><YearFilter label="Document year" dates={account.documents.map(doc => doc.day)}
       value={year} onChange={next => { setYear(next); setLimit(rowsPerPage) }} />
     <label>Document type<select value={filter} onChange={e => { setFilter(e.target.value); setLimit(rowsPerPage) }}>
       <option value="">All documents</option>{['Billing statement','Itemized receipt','Annual payment summary','Shared document'].map(t => <option key={t} value={t}>{t === 'Annual payment summary' ? 'Annual tax records' : t}</option>)}
     </select></label></div></header>
     {visible.length === 0 && <p>No documents in this category.</p>}
-    {visible.slice(0, limit).map(d => <details key={d.kind + d.id} className="bill-document"><summary><strong>{d.title}</strong><small>{formatPortalDate(d.day)}</small></summary>
+    {visible.slice(0, limit).map(d => <details key={d.kind + d.id} className="bill-document"><summary><strong>{documentTitle(d)}</strong><small>{formatPortalDate(d.day)}</small></summary>
       <p>{documentIdentity(account)}</p>
-      <dl>{Object.entries(d.fields).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <DocumentDetails doc={d} activity={account.activity} />
       <div className="bill-actions"><button type="button" onClick={() => setPrintDocument(d)}>Print or save PDF</button>
         <button type="button" onClick={() => download(d, account)}>Download text copy</button></div>
     </details>)}
     {visible.length > limit && <button type="button" onClick={() => setLimit(limit + rowsPerPage)}>Show more documents</button>}
     {printDocument && createPortal(<article className="billing-printout">
-      <p>Primary Care EMR · Patient accounts</p><h1>{printDocument.title}</h1>
+      <p>Primary Care EMR · Patient accounts</p><h1>{documentTitle(printDocument)}</h1>
       <p>{documentIdentity(account)}<br/>{formatPortalDate(printDocument.day)}</p>
-      <dl>{Object.entries(printDocument.fields).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <DocumentDetails doc={printDocument} activity={account.activity} />
       <p>Fictional demonstration record</p>
     </article>, document.body)}
   </section>
@@ -113,7 +148,7 @@ function Coverage({ insurance, name, save, editable, busy }: { insurance: Insura
       setOriginal(undefined); setDirty(false)
     }
   }
-  return <section className="billing-panel"><header><h3>Insurance</h3>
+  return <section className="billing-panel"><header><h3 id="bill-insurance" tabIndex={-1}>Insurance</h3>
     {editable && !editing && <button type="button" onClick={() => setOriginal(insurance)}>{insurance ? 'Update insurance' : 'Add insurance'}</button>}</header>
     {editing && original?.revision !== insurance?.revision && <p role="status">Your saved coverage changed while you were editing. Cancel to open the latest version.</p>}
     {editing ? <form data-unsaved={dirty || undefined} onChange={() => setDirty(true)} onSubmit={submit}><fieldset disabled={busy}>
@@ -147,7 +182,11 @@ function Correspondence({application, base, staff, editable, save, busy}: {appli
         <button>Send message</button></fieldset></form></details>}</>
 }
 
-function Assistance({ account, staff, busy, archived, save, base }: { account: Account; staff: boolean; archived: boolean; busy: boolean; save: Save; base: string }) {
+function Assistance({ account, staff, busy, archived, save, base, applicationId }: { account: Account; applicationId: number | null; staff: boolean; archived: boolean; busy: boolean; save: Save; base: string }) {
+  const selectedHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (applicationId !== null) jumpTo(selectedHeading.current ?? document.getElementById('bill-assistance'))
+  }, [applicationId])
   const [applying, setApplying] = useState(false)
   const [dirty, setDirty] = useState(false)
   async function apply(e: FormEvent<HTMLFormElement>) {
@@ -157,7 +196,7 @@ function Assistance({ account, staff, busy, archived, save, base }: { account: A
       setApplying(false); setDirty(false)
     }
   }
-  return <section className="billing-panel"><h3>Financial assistance</h3>
+  return <section className="billing-panel"><h3 id="bill-assistance" tabIndex={-1}>Financial assistance</h3>
     {!staff && !applying && !account.applications.some(a => a.status === 'pending') && <>
       <p>Request help with your visit costs. Patient accounts will review your application.</p>
       <button onClick={() => setApplying(true)}>Apply for assistance</button></>}
@@ -167,7 +206,8 @@ function Assistance({ account, staff, busy, archived, save, base }: { account: A
       <label>Anything else to consider? (optional)<textarea name="note" maxLength={1000}/></label>
       <div className="bill-actions"><button>Submit application</button><button type="button" onClick={() => { setApplying(false); setDirty(false) }}>Cancel</button></div>
     </fieldset></form>}
-    {account.applications.map(a => <article key={a.id} className="bill-application"><h4>Application · {formatPortalDate(a.submitted_on)}</h4>
+    {account.applications.map(a => <article key={a.id} className="bill-application"><h4 ref={a.id === applicationId ? selectedHeading : undefined} tabIndex={-1}>Application · {formatPortalDate(a.submitted_on)}</h4>
+      {staff && a.id === applicationId && <p>{account.patient_name} · <PatientDob value={account.date_of_birth} /></p>}
       <p>{a.status === 'pending' ? 'Awaiting review' : a.status === 'approved' ? 'Approved · ' + money(a.award_cents) + ' credited' : 'Declined'}</p>
       {staff && <p>Household of {a.household_size} · Annual income {money(a.annual_income * 100)}</p>}
       {a.note && <p>{a.note}</p>}{a.decision_note && <p>{a.decision_note}</p>}
@@ -211,7 +251,7 @@ function EntryForm({ base, busy, save }: { base: string; busy: boolean; save: Sa
     <button>Post transaction</button></fieldset></form></details>
 }
 
-export default function Billing({ patientId, archived = false, active = true }: { patientId?: number; archived?: boolean; active?: boolean }) {
+export default function Billing({ patientId, applicationId = null, archived = false, active = true }: { patientId?: number; applicationId?: number | null; archived?: boolean; active?: boolean }) {
   const base = patientId === undefined ? '/portal/billing' : '/patients/' + patientId + '/billing'
   const [revision, setRevision] = useState(0)
   const {data: account, error} = useBillingRead<Account>(base, revision, active)
@@ -229,18 +269,34 @@ export default function Billing({ patientId, archived = false, active = true }: 
     } catch (err) { setActionError(err instanceof Error ? err.message : 'Unable to save.'); return false }
     finally { running.current = false; setBusy(false) }
   }
+  const staff = patientId !== undefined
   return <section className="billing" aria-label="Billing account">
     {error && <p role="alert">{error} <button onClick={() => setRevision(n => n+1)}>Retry billing</button></p>}
     {!account && !error && <p role="status">Loading account…</p>}
     {notice && <p role="status">{notice}</p>}{actionError && <p role="alert">{actionError} <button type="button" onClick={() => { setActionError(''); setRevision(n => n + 1) }}>Refresh billing</button></p>}
-    {account && <><div className={patientId === undefined ? 'patient-billing-overview' : ''}><div className="bill-balance"><div>{patientId !== undefined && <small>{account.patient_name} · <PatientDob value={account.date_of_birth} /></small>}<h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
-      <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong></div>
-      <VisitCosts charges={account.charge_costs} unapplied={account.unapplied_credit_cents} /></div>
-      <div className="bill-columns"><div><AccountActivity activity={account.activity} base={base} save={save} busy={busy} editable={patientId !== undefined && !archived}/>
-        {patientId !== undefined && !archived && <Allocate charges={account.charges ?? []} plans={account.plans} base={base} save={save} busy={busy}/>}
-        <PaymentPlans plans={account.plans}/><BillingDocuments account={account}/>{patientId !== undefined && !archived && <EntryForm base={base} busy={busy} save={save}/>}</div><div>
-        <Coverage insurance={account.insurance} name={account.patient_name} editable={patientId === undefined} busy={busy} save={save}/>
-        <Assistance account={account} staff={patientId !== undefined} archived={archived} busy={busy} base={base} save={save}/>
+    {account && <>
+      <div className={staff ? 'staff-billing-overview' : 'patient-billing-overview'}>
+        <div className="bill-balance">
+          <div>{staff && <small>{account.patient_name} · <PatientDob value={account.date_of_birth} /></small>}
+            <h3>{(account.balance_cents ?? 0) < 0 ? 'Account credit' : 'Current amount owed'}</h3></div>
+          <strong>{account.balance_cents === null ? 'No posted activity' : money(Math.abs(account.balance_cents))}</strong>
+          <nav className="account-jumps" aria-label="Billing account sections">
+            {[['activity', 'Activity'], ['documents', 'Statements'], ['insurance', 'Insurance'], ['assistance', 'Financial assistance']].map(([id, label]) =>
+              <button type="button" key={id} onClick={() => jumpTo(document.getElementById('bill-' + id))}>{label}</button>)}
+          </nav>
+        </div>
+        {staff && !archived && <div className="staff-posting-actions">
+          <EntryForm base={base} busy={busy} save={save}/>
+          <Allocate charges={account.charges ?? []} plans={account.plans} base={base} save={save} busy={busy}/>
+        </div>}
+        <VisitCosts charges={account.charge_costs} unapplied={account.unapplied_credit_cents} />
+      </div>
+      <div className="bill-columns"><div>
+        <AccountActivity activity={account.activity} base={base} save={save} busy={busy} editable={staff && !archived}/>
+        <PaymentPlans plans={account.plans}/><BillingDocuments account={account}/>
+      </div><div>
+        <Coverage insurance={account.insurance} name={account.patient_name} editable={!staff} busy={busy} save={save}/>
+        <Assistance account={account} staff={staff} applicationId={applicationId} archived={archived} busy={busy} base={base} save={save}/>
       </div></div></>}
   </section>
 }

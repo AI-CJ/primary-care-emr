@@ -125,6 +125,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   const cancelFocusRestore = useRef<(() => void) | null>(null)
   const [destination, setDestination] = useState<StaffDestination>('dashboard')
   const [selectedTask, setSelectedTask] = useState<number | null>(null)
+  const [selectedApplication, setSelectedApplication] = useState<number | null>(null)
   const [selectedSubmission, setSelectedSubmission] = useState<number | null>(null)
   const [unansweredOnly, setUnansweredOnly] = useState(false)
   const [billingLocation, setBillingLocation] = useState<BillingDeskLocation>({ view: 'accounts' })
@@ -216,7 +217,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   const screen = {
     destination, selectedPatient, chartSection, showPortalPreview, isAddingPatient, isEditingPatient,
     billingLocation, scheduleDay, queueLocation, unansweredOnly, search, directoryPage,
-    directoryQuery: directoryQuery.current, appointmentToReview, selectedTask, selectedSubmission,
+    directoryQuery: directoryQuery.current, appointmentToReview, selectedTask, selectedSubmission, selectedApplication,
     noteToStart, noteToReview, returnPoint: null as ReturnPosition | null,
   }
   const history = useStaffHistory(screen, confirmNavigation, saved => {
@@ -237,6 +238,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     setAppointmentToReview(saved.appointmentToReview)
     setSelectedTask(saved.selectedTask)
     setSelectedSubmission(saved.selectedSubmission)
+    setSelectedApplication(saved.selectedApplication)
     setNoteToStart(saved.noteToStart)
     setNoteToReview(saved.noteToReview)
     setScheduleDay(saved.scheduleDay)
@@ -289,6 +291,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   function selectChartSection(next: ChartSection) {
     if (next === chartSection || !confirmNavigation()) return
     setChartSection(next)
+    setSelectedApplication(null)
     setNoteToReview(null)
     setNoteToStart(null)
     setAppointmentToReview(null)
@@ -313,7 +316,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   async function openPatient(
     patientId: number,
     appointmentId: number | null = null,
-    target?: { kind: 'start' } | { kind: 'open' | 'submission' | 'task'; id: number },
+    target?: { kind: 'start' } | { kind: 'open' | 'submission' | 'task' | 'application'; id: number },
   ) {
     if (!confirmNavigation()) return
     const request = ++openRequest.current
@@ -338,10 +341,11 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
 
       setSelectedPatient(patient)
       setSelectedTask(target?.kind === 'task' ? target.id : null)
+      setSelectedApplication(target?.kind === 'application' ? target.id : null)
       setSelectedSubmission(target?.kind === 'submission' ? target.id : null)
       if (!target && appointmentId === null) requestFocus()
       setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
-      setChartSection(target?.kind === 'task' ? 'care' : target?.kind === 'submission' ? 'documents' : target ? 'notes'
+      setChartSection(target?.kind === 'task' ? 'care' : target?.kind === 'submission' ? 'documents' : target?.kind === 'application' ? 'billing' : target ? 'notes'
         : appointmentId !== null ? 'appointments'
         : ['desk', 'checkout', 'results', 'referrals'].includes(destination) ? 'orders'
         : ['goals', 'followups'].includes(destination) ? 'care'
@@ -533,7 +537,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
                   setPatients((current) => current.map((item) => item.id === patient.id ? patient : item))
                 }} />
             </>}
-            {isAdmin && chartSection === 'billing' && <Billing patientId={selectedPatient.id} archived={Boolean(selectedPatient.archived_at)} />}
+            {isAdmin && chartSection === 'billing' && <Billing patientId={selectedPatient.id} applicationId={selectedApplication} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'documents' && <Documents selectedSubmission={selectedSubmission} patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
@@ -695,7 +699,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
 
 
   if (destination === 'billing' && isAdmin) return <BillingQueue location={billingLocation} onNavigate={setBillingLocation}
-    onOpen={id => void openPatient(id)} chartError={error} />
+    onOpen={(id, applicationId) => void openPatient(id, null, applicationId === undefined ? undefined : { kind: 'application', id: applicationId })} chartError={error} />
   if (destination === 'audit' && isAdmin) return <AuditReview />
 
   return (

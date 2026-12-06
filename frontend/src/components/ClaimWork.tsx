@@ -100,8 +100,12 @@ export default function ClaimWork({ revision, location, onNavigate, refresh, onO
     <p role="status">{data ? total + ' matching encounters' : !error ? 'Loading signed encounters…' : ''}</p>
     <ul className="claim-list">{rows.map(v => <li key={v.id}>
       <button className="claim-toggle" aria-expanded={open === v.id} onClick={() => onNavigate({ ...location, open: open === v.id ? null : v.id })}>
-        <span><strong>{v.patient}</strong><small><PatientDob value={v.date_of_birth} id={'claim-dob-' + v.id} /></small><small>{formatPortalDate(v.service_on)} · {v.reason}</small></span>
-        <span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></button>
+        <span>
+          <span className="claim-patient"><strong>{v.patient}</strong><span className="claim-status" data-stage={v.stage}>{stages[v.stage]}</span></span>
+          <small><PatientDob value={v.date_of_birth} id={'claim-dob-' + v.id} /></small>
+          <small>{v.reason} · {formatPortalDate(v.service_on, true)}</small>
+        </span>
+      </button>
       {open === v.id && <><SelectedClaim key={v.id} id={v.id} revision={revision} refresh={refresh} />
         <button className="claim-account-link" aria-describedby={'claim-dob-' + v.id} onClick={() => onOpenAccount(v.patient_id)}>Open billing account for {v.patient}</button></>}</li>)}</ul>
     {total > 8 && <nav className="bill-actions" aria-label="Claim pages"><button disabled={!current} onClick={() => onNavigate({ ...location, page: current - 1 })}>Previous</button>

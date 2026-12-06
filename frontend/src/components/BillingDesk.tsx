@@ -63,9 +63,9 @@ function Installments({ revision, location, onNavigate, onOpen }: {
     {error && <p role="alert">{error}</p>}
     {data ? <><p role="status">{data.total} matching plans</p><ul className="bill-account-list">
       {data.items.map(row => <li key={row.charge_id}><div><button aria-describedby={'plan-dob-' + row.charge_id} onClick={() => onOpen(row.patient_id)}>{row.patient}</button>
-        <small><PatientDob value={row.date_of_birth} id={'plan-dob-' + row.charge_id} /> · Charge #{row.charge_id} · {money(row.remaining_cents)} remaining</small></div>
-        <div><strong>{row.past_due_cents ? money(row.past_due_cents) + ' past due' : money(row.due_cents) + ' next installment'}</strong>
-        <small>Due {formatPortalDate(row.due_on)}</small></div></li>)}</ul>
+        <small><PatientDob value={row.date_of_birth} id={'plan-dob-' + row.charge_id} /> · Charge #{row.charge_id}</small></div>
+        <div className="installment-amount" data-overdue={row.past_due_cents > 0}><strong>{row.past_due_cents ? money(row.past_due_cents) + ' past due' : money(row.due_cents) + ' next installment'}</strong>
+        <small>Due {formatPortalDate(row.due_on, true)}</small><small>{money(row.remaining_cents)} remaining</small></div></li>)}</ul>
       <BillingPages label="Installment pages" page={data.page} total={data.total}
         onPage={page => onNavigate({ ...location, page })} /></> : !error && <p>Loading installment plans…</p>}
   </section>
@@ -192,18 +192,18 @@ function Reconciliation({ revision }: { revision: number }) {
       <button>Run report</button>
     </form>
     {error && <p role="alert">{error}</p>}{!data && !error && <p role="status">Calculating totals…</p>}
-    {data && <><p>{formatPortalDate(data.start)} through {formatPortalDate(data.end)}</p>
-      <dl><div><dt>Opening net balance</dt><dd>{money(data.opening_cents)}</dd></div>
+    {data && <><p className="report-period">Posting period · {formatPortalDate(data.start, true)} to {formatPortalDate(data.end, true)}</p>
+      <dl className="reconciliation-lines"><div><dt>Opening net balance</dt><dd>{money(data.opening_cents)}</dd></div>
         {data.lines.map(row => <div key={row.kind}><dt>{row.label} ({row.count})</dt>
           <dd>{money(row.amount_cents)}</dd></div>)}
-        <div><dt>Closing net balance</dt><dd>{money(data.closing_cents)}</dd></div>
+        <div className="closing-balance"><dt>Closing net balance</dt><dd>{money(data.closing_cents)}</dd></div>
         <div><dt>Outstanding receivables</dt><dd>{money(data.receivable_cents)}</dd></div>
         <div><dt>Patient account credits</dt><dd>{money(data.credit_cents)}</dd></div></dl></>}
   </section>
 }
 
 export default function BillingDesk({ onOpen, chartError, location, onNavigate }: {
-  onOpen: (id: number) => void; chartError: string | null
+  onOpen: (id: number, applicationId?: number) => void; chartError: string | null
   location: BillingDeskLocation; onNavigate: (next: BillingDeskLocation) => void
 }) {
   const [revision, setRevision] = useState(0)
@@ -225,22 +225,8 @@ export default function BillingDesk({ onOpen, chartError, location, onNavigate }
       <button aria-pressed={view === 'report'} onClick={() => onNavigate({ view: 'report' })}>Reconciliation</button>
       <button aria-pressed={view === 'claims'} onClick={() => { if (view !== 'claims') onNavigate({ view: 'claims' }) }}>Encounter claims</button>
       <button aria-pressed={view === 'installments'} onClick={() => { if (view !== 'installments') onNavigate({ view: 'installments' }) }}>Installments</button></div>
-    {chartError && <p role="alert">{chartError}</p>}
-    {view === 'claims' ? <ClaimWork onOpenAccount={onOpen} revision={revision} location={location} onNavigate={onNavigate} refresh={() => setRevision(n => n + 1)} />
-      : view === 'installments' ? <Installments location={location} onNavigate={onNavigate} revision={revision} onOpen={onOpen}/>
-      : view === 'report' ? <Reconciliation revision={revision} /> : <><Accounts location={location} onNavigate={onNavigate} revision={revision} onOpen={onOpen} />
-      <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
-        {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
-        {data?.total === 0 && <p>No applications awaiting review.</p>}
-        {data?.items.map(a => <div className="bill-queue-row" key={a.id}><div><button aria-describedby={'assistance-dob-' + a.id} onClick={() => onOpen(a.patient_id)}>{a.patient_name}</button>
-          <small><PatientDob value={a.date_of_birth} id={'assistance-dob-' + a.id} /></small></div>
-          <span>{a.follow_up} · Submitted {formatPortalDate(a.submitted_on)}
-            {a.due_on && ' · Reply due ' + formatPortalDate(a.due_on)}</span></div>)}
-        {data && <BillingPages label="Assistance pages" page={data.page} total={data.total}
-          onPage={assistancePage => onNavigate({ ...location, assistancePage })} />}
-      </section></>}
-    <section className="billing-panel" aria-label="Practice billing overview">
-      <h2>Practice billing overview</h2><time dateTime={today}>{formatPortalDate(today)}</time>
+    <section className="practice-billing-summary" aria-label="Practice billing overview">
+      <div className="practice-billing-date"><h2>Practice billing overview</h2><time dateTime={today}>{formatPortalDate(today, true)}</time></div>
       {totals && <dl className="billing-desk-totals">
         <div><dt>Patient receivables</dt><dd>{money(totals.receivable_cents)}</dd></div>
         <div><dt>Account credits</dt><dd>{money(totals.credit_cents)}</dd></div>
@@ -249,8 +235,22 @@ export default function BillingDesk({ onOpen, chartError, location, onNavigate }
       {view === 'accounts' && <nav className="bill-priority" aria-label="Billing follow-up">
         <button onClick={() => onNavigate({ view: 'claims', filter: 'denied' })}><b>{totals?.denied ?? '—'}</b>Denials to resolve</button>
         <button onClick={() => onNavigate({ view: 'installments' })}><b>{totals?.past_due ?? '—'}</b>Plans past due</button>
-        <a href="#assistance-review-title"><b>{totals?.assistance ?? '—'}</b>Assistance reviews</a>
+        <button onClick={() => document.getElementById('assistance-review-title')?.focus()}><b>{totals?.assistance ?? '—'}</b>Assistance reviews</button>
       </nav>}
     </section>
+    {chartError && <p role="alert">{chartError}</p>}
+    {view === 'claims' ? <ClaimWork onOpenAccount={onOpen} revision={revision} location={location} onNavigate={onNavigate} refresh={() => setRevision(n => n + 1)} />
+      : view === 'installments' ? <Installments location={location} onNavigate={onNavigate} revision={revision} onOpen={onOpen}/>
+      : view === 'report' ? <Reconciliation revision={revision} /> : <><Accounts location={location} onNavigate={onNavigate} revision={revision} onOpen={onOpen} />
+      <section className="billing-panel" aria-label="Assistance review"><h2 id="assistance-review-title" tabIndex={-1}>Assistance applications</h2>
+        {error && <p role="alert">{error}</p>}{!error && !data && <p role="status">Loading applications…</p>}
+        {data?.total === 0 && <p>No applications awaiting review.</p>}
+        {data?.items.map(a => <div className="bill-queue-row" key={a.id}><div><button data-chart-link={'application-' + a.id} aria-describedby={'assistance-dob-' + a.id} onClick={() => onOpen(a.patient_id, a.id)}>{a.patient_name}</button>
+          <small><PatientDob value={a.date_of_birth} id={'assistance-dob-' + a.id} /></small></div>
+          <span>{a.follow_up} · Submitted {formatPortalDate(a.submitted_on)}
+            {a.due_on && ' · Reply due ' + formatPortalDate(a.due_on)}</span></div>)}
+        {data && <BillingPages label="Assistance pages" page={data.page} total={data.total}
+          onPage={assistancePage => onNavigate({ ...location, assistancePage })} />}
+      </section></>}
   </section></main>
 }
