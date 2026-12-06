@@ -359,7 +359,8 @@ export type AppointmentChangeRequest = {
   reviewed_at: string | null
 }
 
-export type StaffAppointmentChangeRequest = AppointmentChangeRequest & {
+export type StaffAppointmentChangeRequest = AppointmentChangeRequest & Pick<Appointment,
+  'scheduled_date' | 'start_time' | 'reason_for_visit'> & {
   patient_name: string
   date_of_birth: string
   patient_id: number

@@ -131,26 +131,6 @@
 .role-workspace .dashboard-heading .role-heading-icon { background: #ffffff16; border: 1px solid #ffffff65; }
 .role-workspace .dashboard-heading button { background: #fff; color: #263c41; }
 
-/* Administrative staff start with work that needs handoff, then the arrivals register. */
-@media(min-width:1050px) {
-  .role-admin .dashboard-columns { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; }
-  .role-admin .queue-section { border: 0; padding: 0; background: transparent; }
-  .role-admin .queue-section .dashboard-section-title { font-size: 1rem; }
-  .role-admin .dashboard-queue-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1px; border: 1px solid #cec2d3; background: #dcd2df; border-radius: 9px; overflow: hidden; }
-  .role-admin .dashboard-queue { background: #fbf9fc; padding: .7rem .85rem; align-content: center; }
-  .role-admin .dashboard-queue + .dashboard-queue { border-top: 0; }
-  .role-admin .dashboard-queue:focus-visible { outline-offset: -4px; }
-  .role-admin .dashboard-queue strong { font-weight: 600; font-size: 1.45rem; background: transparent; }
-  .role-admin .dashboard-queue .queue-heading { font-size: .86rem; }
-  .role-admin .dashboard-queue > span:last-child { font-size: .74rem; }
-  .role-admin .dashboard-schedule { display: grid; grid-template-columns: minmax(12rem,.65fr) minmax(0,2fr); align-items: start; gap: .2rem 1.6rem; }
-  .role-admin .dashboard-schedule .roster { grid-column: 2; grid-row: 1/span 4; margin-top: 0; min-width: 0; }
-  .role-admin .dashboard-schedule .dashboard-actions, .role-admin .dashboard-schedule .clinic-day-load { grid-column: 1; }
-  .role-admin .dashboard-schedule .dashboard-actions { flex-direction: column; align-items: stretch; }
-  .role-admin .dashboard-schedule .dashboard-actions button { justify-content: space-between; text-align: left; }
-  .role-admin .dashboard-schedule .clinic-day-load { grid-template-columns: minmax(0,1fr); }
-}
-
 .section-picker { display: none; }
 @media (max-width: 600px) {
   .portal-preview :is(.portal-reading-room, .preview-reading-room) > .section-nav { display: block; padding: 0; border: 0; background: transparent; }
@@ -171,21 +151,31 @@
   .role-patient .portal-next-visit .home-visit-group p { margin-block: .22rem; }
 }
 
-.role-admin .front-desk-queues { background: #faf7fc; border: 1px solid #ccc0d3; border-top: 3px solid #785b85; border-radius: .5rem; padding: 1rem; }
-.role-admin .front-desk-queues .dashboard-queue-grid, .role-admin .follow-up-queues .dashboard-queue-grid { display: grid; grid-template-columns: minmax(0, 1fr); border: 0; border-radius: 0; background: transparent; }
-.role-admin .front-desk-queues .dashboard-queue { min-height: 4rem; background: transparent; }
-.role-admin .front-desk-queues .dashboard-queue strong { font-size: 1.65rem; }
-.role-admin .follow-up-queues .dashboard-queue { background: transparent; }
-.role-admin .follow-up-queues .dashboard-queue strong { background: transparent; font-size: 1rem; }
-.role-admin .queue-section .dashboard-queue + .dashboard-queue { border-top: 1px solid #dbd2df; }
-.role-admin .queue-section .dashboard-queue:hover { background: #eee7f1; }
-@media (min-width: 1050px) {
-  .role-admin .dashboard-columns { display: grid; grid-template-columns: minmax(18rem,.85fr) minmax(0,1.8fr); grid-template-rows: auto 1fr; gap: 1rem 1.25rem; align-items: start; }
-  .role-admin .dashboard-columns .dashboard-schedule { display: block; grid-column: 2; grid-row: 1 / span 2; }
-  .role-admin .dashboard-schedule .dashboard-actions { flex-direction: row; flex-wrap: wrap; }
-  .role-admin .dashboard-schedule .clinic-day-load { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .role-admin .dashboard-schedule .roster { margin-top: .8rem; }
-  .role-admin .follow-up-queues { grid-column: 1; padding: .5rem 1rem; }
+.role-admin .front-desk-queues { background: #faf7fc; border-top: 3px solid #785b85; }
+.role-workspace .dashboard-columns { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 1rem; }
+.role-workspace .queue-section .dashboard-section-title { margin: 0; font-size: 1.1rem; }
+.role-workspace .dashboard-columns .dashboard-queue-grid { margin-top: .45rem; }
+.role-workspace .dashboard-queue .checkout-identities { font-size: .76rem; }
+.role-workspace .roster-all { margin-top: .6rem; }
+@media (min-width: 1020px) {
+  .role-workspace .dashboard-columns { grid-template-columns: minmax(15rem,.85fr) minmax(0,1.65fr); gap: 1rem 1.25rem; }
+  .role-workspace .dashboard-columns .dashboard-schedule { grid-column: 2; grid-row: 1 / span 2; }
+  .role-workspace .dashboard-columns .follow-up-queues { grid-column: 1; }
+}
+@media (max-width: 1019px) {
+  .role-workspace .dashboard-columns .dashboard-queue-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border: 0; gap: .35rem; }
+  .role-workspace .dashboard-columns .dashboard-queue { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+    min-height: 44px; padding: .4rem; border: 1px solid var(--border); border-radius: 5px; }
+  .role-workspace .dashboard-queue .queue-heading { display: block; font-size: .84rem; line-height: 1.25; }
+  .role-workspace .dashboard-queue .queue-icon, .role-workspace .dashboard-queue .queue-description { display: none; }
+  .role-workspace .dashboard-queue .checkout-description { grid-column: 1 / -1; margin: 0; }
+  .role-workspace .dashboard-queue .queue-count { font-size: 1rem; grid-row: 1; grid-column: 2; }
+  .role-workspace .dashboard-queue .queue-count-unavailable { font-size: .7rem; }
+}
+@media (max-width: 600px) {
+  .role-workspace .dashboard-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem; padding: .65rem .75rem; }
+  .role-workspace .dashboard-heading .role-heading-icon { display: none; }
+  .role-workspace .dashboard-heading button { width: auto; }
 }
 
 .portal-next-visit h2 .workspace-icon { vertical-align: -.18em; margin-right: .2rem; }

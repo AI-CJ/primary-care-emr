@@ -1,3 +1,4 @@
+import { formatTimestamp } from '../date'
 import type { Renewal } from './MedicationRenewal'
 import { reportDay } from '../portalLabGroups'
 import type { MessageLocation, ReportContext } from '../portalNavigation'
@@ -14,7 +15,6 @@ type Team = keyof typeof teams
 type Thread = { id: number; subject: string; patient: string; date_of_birth: string; recipient: Team; awaiting_staff: boolean; updated_at: string }
 type SharedReport = { kind: 'lab_report'; order_id: number; test_name: string; reported_at: string; collected_on: string; result_text: string }
 type Item = { renewal?: Renewal; report?: SharedReport | null; id: number; author?: string; patient_sender: boolean; sent_at: string; body: string }
-const when = (value: string) => new Date(value).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
 
 function Composer({base, thread, report, subject, reviewRenewal, onSent, onCancel}: {base: string; report?: ReportContext; subject?: string; reviewRenewal?: boolean; thread?: Thread; onSent: (id: number) => void; onCancel?: () => void}) {
   const [busy, setBusy] = useState(false)
@@ -68,7 +68,7 @@ function Conversation({base, thread, staff, revision, refresh}: {base: string; t
       <p>Collected {data[0].report.collected_on}</p><p>{data[0].report.result_text}</p>
     </details> : <p>The attached report is no longer available.</p>)}
     <ol className="message-history">{data?.map(item => <li key={item.id} data-own={item.patient_sender !== staff}>
-      <header><strong>{item.patient_sender ? (staff ? 'Patient' : 'You') : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{when(item.sent_at)}</time></header>
+      <header><strong>{item.patient_sender ? (staff ? 'Patient' : 'You') : (staff ? item.author ?? team : team)}</strong><time dateTime={item.sent_at}>{formatTimestamp(item.sent_at)}</time></header>
       <p>{item.body}</p></li>)}</ol>
     {data && <Composer key={sentReplies} reviewRenewal={staff && data[0]?.renewal?.status === 'awaiting_review'} base={base} thread={thread} onSent={() => {
       setSentReplies(value => value + 1)
@@ -123,24 +123,28 @@ export default function MessageCenter({staff = false, admin = false, active = tr
     move(id, writing); setNotice('')
   }
   const inner = <div className="comm-workspace" ref={container}>
-    <div className="comm-toolbar"><div><h3>{staff ? 'Team inbox' : 'Your conversations'}</h3><p>{staff ? (admin ? 'Office and billing messages' : 'Messages to the provider') : 'Send a non-urgent question to the practice.'}</p></div>
+    {!compose && !(staff && thread) && <div className="comm-toolbar"><div><h3>{staff ? 'Team inbox' : 'Your conversations'}</h3><p>{staff ? (admin ? 'Office and billing messages' : 'Messages to the provider') : 'Send a non-urgent question to the practice.'}</p></div>
       <div className="comm-actions">{!staff && <button className="new-message" onClick={() => open(null,true)}>New message</button>}
-        <button onClick={refresh}>Refresh inbox</button></div></div>
+        <button onClick={refresh}>Refresh inbox</button></div></div>}
     {error && <p role="alert">{error}</p>}{notice && <p className="comm-notice" role="status" tabIndex={-1}>{notice}</p>}
     {compose ? <Composer key={location?.report?.orderId ?? 'general'} subject={location?.subject} report={location?.report} base={base} onCancel={() => open(null)} onSent={id => {focusAfterAction.current = '.conversation h3';move(id, false, true);setNotice('Message sent.');refresh()}}/> :
       thread ? <><button className="comm-back" onClick={() => open(null)}>← Back to conversations</button>
         <Conversation key={thread.id} base={base} thread={thread} staff={staff} revision={revision} refresh={() => {focusAfterAction.current = '.comm-notice';setNotice('Reply sent.');refresh()}}/></> :
-      <>{staff && <label className="comm-filter">Reply status<select value={awaiting ? 'awaiting' : 'all'}
+      <><div className="inbox-filters">{staff && <label className="comm-filter">Reply status<select value={awaiting ? 'awaiting' : 'all'}
         onChange={event => setAwaiting(event.target.value === 'awaiting')}>
         <option value="all">All conversations</option><option value="awaiting">Awaiting staff reply</option>
       </select></label>}{admin && <label className="comm-filter">Mailbox<select value={filter} onChange={e => setFilter(e.target.value)}>
-        <option value="">Office and billing</option><option value="office">Office staff</option><option value="billing">Billing</option></select></label>}
+        <option value="">Office and billing</option><option value="office">Office staff</option><option value="billing">Billing</option></select></label>}</div>
       {!data && !error && <p role="status">Loading conversations…</p>}
       {rows?.length === 0 && <p>{awaiting ? 'No conversations awaiting a reply.' : 'No conversations in this inbox yet.'}</p>}
       <ul className="comm-list">{rows?.map(t => <li key={t.id}><button data-thread-id={t.id} onClick={() => open(t.id)}>
-        <span><strong>{t.subject}</strong><small>{staff && <>{t.patient} · <PatientDob value={t.date_of_birth} /> · </>}{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small></span>
+        <span className="thread-identity">
+          {staff && <span className="thread-patient"><strong>{t.patient}</strong> · <PatientDob value={t.date_of_birth} /></span>}
+          <strong>{t.subject}</strong>
+          <small>{t.recipient === 'provider' && staff ? 'Provider' : teams[t.recipient]}</small>
+        </span>
         <span><b className="comm-status" data-waiting={t.awaiting_staff}>{t.awaiting_staff ? 'Awaiting staff reply' : 'Staff replied'}</b>
-        <small>{when(t.updated_at)}</small></span></button></li>)}</ul></>}
+          <small><time dateTime={t.updated_at}>{formatTimestamp(t.updated_at)}</time></small></span></button></li>)}</ul></>}
   </div>
   return staff ? <main className="search-page"><section className="search-panel"><h1>Patient messages</h1>{inner}</section></main> :
     <>{inner}<PracticeContacts/></>

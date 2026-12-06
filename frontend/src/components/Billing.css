@@ -223,7 +223,7 @@
   .role-admin .billing-workspace > .bill-actions { display: none; }
   .billing-workspace .billing-mobile-view { display: block; flex: 1; min-width: 0; max-width: 13rem; min-height: 44px; }
   .role-admin .billing-workspace .billing-panel { padding: .55rem; margin: .5rem 0; }
-  .billing-workspace .account-filters { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "search find" "filters reset"; align-items: end; gap: .1rem .4rem; margin-block: .25rem; }
+  .billing-workspace .account-filters { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "label label" "search find" "filters reset"; align-items: end; gap: .1rem .4rem; margin-block: .25rem; }
   .billing-workspace .account-filter-actions button { width: auto; min-height: 44px; }
   .billing-workspace .account-mobile-sort { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem; align-items: end; margin-block: .3rem; }
   /* The select and direction button expose the same sort options above the mobile list. */
@@ -236,13 +236,25 @@
   .billing-workspace .billing-panel > p[role=status] { margin: .4rem 0; }
 
   .billing-workspace .billing-panel h2 { margin: .2rem 0; font-size: 1.15rem; }
-  .billing-workspace .account-filters .account-search { grid-area: search; }
+  .billing-workspace .account-filters .account-search { display: contents; }
+  .billing-workspace .account-search > span { grid-area: label; font-size: .86rem; }
+  .billing-workspace .account-search input { grid-area: search; min-width: 0; }
   .billing-workspace .account-filters .secondary-account-filters { grid-area: filters; align-self: center; }
-  .billing-workspace .account-filters:has(details[open]) { grid-template-areas: "search find" "filters filters" ". reset"; }
+  .billing-workspace .account-filters:has(details[open]) { grid-template-areas: "label label" "search find" "filters filters" ". reset"; }
   .billing-workspace .account-filter-actions { display: contents; }
   .billing-workspace .account-filter-actions button[type=submit] { grid-area: find; }
   .billing-workspace .account-filter-actions button[type=button] { grid-area: reset; }
-  .billing-workspace .secondary-account-filters .applied-account-filters { display: block; margin: 0; }
+  .billing-workspace .secondary-account-filters summary { min-height: 44px; padding-block: .55rem; }
+  /* The sort controls and filter fields present these values beside the results. */
+  .billing-workspace .account-order-status,
+  .billing-workspace .account-active-label,
+  .billing-workspace .account-sort-label > span,
+  .billing-workspace .applied-account-filters {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .billing-workspace .account-mobile-sort label { display: flex; align-items: center; gap: .35rem; }
+  .billing-workspace .account-mobile-sort select { flex: 1; min-width: 0; min-height: 44px; }
+
   .billing-workspace .account-filters button { padding: .35rem .5rem; }
 }
 

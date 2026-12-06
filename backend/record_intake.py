@@ -120,4 +120,5 @@ def queue(session):
     rows = session.execute(awaiting_review().add_columns(Patient.first_name, Patient.last_name, Patient.date_of_birth)
             .order_by(SubmittedRecord.submitted_on, SubmittedRecord.id))
     return [dict(id=row.id, patient_id=row.patient_id, patient=f"{first} {last}", date_of_birth=dob, title=row.title,
-                 submitted_on=row.submitted_on, organization=row.organization) for row, first, last, dob in rows]
+                 submitted_on=row.submitted_on, organization=row.organization,
+                 file_type=PurePath(row.filename).suffix.lstrip(".").upper()) for row, first, last, dob in rows]

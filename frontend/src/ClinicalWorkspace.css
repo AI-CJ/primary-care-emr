@@ -252,7 +252,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .dashboard-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .dashboard-heading h1 { font-size: clamp(1.75rem, 2.5vw, 2.15rem); letter-spacing: -.035em; line-height: 1.15; margin: 0; }
 .dashboard-schedule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, auto); gap: 26px; align-items: center; padding: clamp(20px, 3vw, 32px); border-radius: 14px; border: 1px solid #34594f; background: linear-gradient(125deg, #20383f, #16594e); color: #f5fffb; box-shadow: 0 8px 22px #203e351a; }
-.dashboard-kicker { display:flex; align-items:center; gap:7px; margin: 0 0 5px; color: #b8e5d9; font-size: .85rem; font-weight: 600; }
 .dashboard-schedule h2 { color: white; margin: 0; font-size: 1.35rem; }
 .dashboard-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 24px 0 0; }
 .dashboard-metrics div { min-width: 0; padding: 11px 12px; border: 1px solid #a4d3c64d; border-top: 2px solid #75b5a6; border-radius: 8px; background: #f5fffb0b; }
@@ -410,7 +409,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .timeline-count { margin:10px 0 0; color:var(--text-muted); font-size:.85rem; }
 .timeline-expand { margin-top:12px; width:100%; min-height:40px; }
 .portal-card .portal-unsaved { margin:0; padding:8px 10px; background:#fbf1e6; color:#734b20; border-left:3px solid #bb8450; border-radius:4px; }
-@media(max-width:540px) { .directory-clear { order:3; flex:0 0 100%; } .directory-page .search-form { flex-wrap:wrap; } }
+@media(max-width:540px) { .directory-clear { order:3; flex:0 0 100%; } .directory-page .search-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .directory-page .search-input, .directory-page .directory-clear { grid-column: 1 / -1; } }
 
 /* Programmatic focus following account changes and keyboard bypass. */
 .sign-in-panel h1[tabindex="-1"]:focus-visible,
@@ -473,15 +473,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   outline-offset: 2px;
 }
 .patient-workspace .portal-task-icon { background: #e0f1e8; color: #225d51; }
-/* Terracotta is a decorative accent here, never a replacement for a status label. */
-.dashboard-kicker::before {
-  content: '';
-  width: 3px;
-  height: 16px;
-  flex: 0 0 3px;
-  border-radius: 2px;
-  background: #e1ac91;
-}
 @media (pointer: coarse) {
   .workspace-content :is(.search-button, .save-patient-button, .add-patient-button, .secondary-action-button, .back-button),
   .workspace-nav button { min-height: 44px; }
@@ -569,10 +560,26 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 .lab-desk .form-field { max-width: 34rem; }
-.draw-patient { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; }
-.draw-patient header, .draw-patient footer, .draw-patient li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
-.draw-patient ul { padding: 0; list-style: none; }
-.draw-patient li { border-top: 1px solid var(--border); padding-block: .65rem; }
+.draw-patient { margin-block: .7rem; padding: .8rem; border: 1px solid var(--border); border-radius: 8px; }
+.draw-patient header, .draw-patient footer { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .75rem; }
+.draw-patient header { justify-content: space-between; }
+.draw-patient header h3, .draw-patient header p, .draw-patient .specimen-summary { margin: 0; }
+.draw-patient header p, .draw-patient li span, .draw-patient .specimen-summary { font-size: .86rem; }
+.draw-patient .draw-status { color: var(--deep-sea); font-size: .8rem; font-weight: 650; }
+.draw-patient .urgent-draw { color: #8c361f; font-weight: 700; }
+.draw-patient ul { padding: 0; margin: .55rem 0 .25rem; list-style: none; }
+.draw-patient li { display: grid; gap: .15rem; justify-items: start; border-top: 1px solid var(--border); padding: .35rem 0; }
+.draw-patient footer { margin-top: .45rem; }
+.draw-patient .draw-action { background: var(--deep-sea); color: #fff; border-color: var(--deep-sea); }
+.draw-patient .draw-action:hover:not(:disabled) { background: var(--slate-blue); color: #fff; }
+@media (max-width: 600px) {
+  .lab-desk .search-panel { padding: .8rem; }
+  .lab-desk .search-panel-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .45rem; align-items: start; }
+  .lab-desk .search-panel-header h1 { margin-bottom: .25rem; }
+  .lab-desk .search-panel-header p { margin: .2rem 0; }
+  .lab-desk .search-panel-header > button { width: auto; }
+  .lab-desk h2 { margin: .7rem 0 .4rem; }
+}
 
 .document-library { grid-column: 1 / -1; min-width: 0; }
 .document-filters, .document-form { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-block: 1rem; }
@@ -618,8 +625,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .role-workspace .dashboard-heading { align-items: center; }
 .dashboard-columns { display: grid; gap: clamp(1rem, 2.5vw, 2.5rem); align-items: start; }
 .role-workspace .dashboard-schedule { display: block; background: var(--surface); box-shadow: none; border: 1px solid var(--border); border-top: 3px solid var(--deep-sea); border-radius: var(--surface-radius); color: var(--text); }
-.role-workspace .dashboard-kicker { color: var(--deep-sea); }
-.role-workspace .dashboard-kicker::before { display: none; }
 .role-workspace .dashboard-schedule h2 { color: var(--text); }
 .role-workspace .dashboard-metrics { column-gap: 0; padding-block: 1rem; border-block: 1px solid var(--border); margin: 1.1rem 0; }
 .role-workspace .dashboard-metrics div { border: 0; border-radius: 0; background: transparent; padding: 0 .5rem; }

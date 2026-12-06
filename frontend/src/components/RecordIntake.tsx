@@ -94,7 +94,7 @@ export function RecordActions({id, patientId, review, onReviewed}: {id: number; 
       <button type="submit">Save review</button></fieldset></form>}{error && <p role="alert">{error}</p>}</div>
 }
 
-type Submission = {id: number; patient_id: number; patient: string; date_of_birth: string; title: string; submitted_on: string; organization: string}
+type Submission = {id: number; patient_id: number; patient: string; date_of_birth: string; title: string; submitted_on: string; organization: string; file_type: string}
 export default function RecordQueue({onOpen, chartError}: {onOpen: (patientId: number, submissionId: number) => void; chartError: string | null}) {
   const [revision,setRevision] = useState(0)
   const {data,error} = useResource<Submission[]>('/staff/record-intake', revision, 'Submitted records could not be loaded.')
@@ -104,8 +104,10 @@ export default function RecordQueue({onOpen, chartError}: {onOpen: (patientId: n
     <div className="comm-workspace"><div className="comm-toolbar"><h3>Awaiting review</h3><button onClick={() => setRevision(n => n + 1)}>Refresh submissions</button></div>
       {(error || chartError) && <p role="alert">{error || chartError}</p>}{notice && <p role="status">{notice}</p>}
       {!data && !error && <p>Loading submissions…</p>}{data && <p>{data.length} {data.length === 1 ? 'record' : 'records'} awaiting review</p>}
-      {data?.slice(0,limit).map(r => <details key={r.id} className="intake-row"><summary><strong>{r.title}</strong>
-        <small>{r.patient} · <PatientDob value={r.date_of_birth} id={'submission-dob-' + r.id} /> · Received {formatPortalDate(r.submitted_on)}</small></summary>
+      {data?.slice(0,limit).map(r => <details key={r.id} className="intake-row"><summary>
+        <span className="intake-row-heading"><strong>{r.patient}</strong> · <PatientDob value={r.date_of_birth} id={'submission-dob-' + r.id} /></span>
+        <span className="intake-document">{r.title}</span>
+        <small>{r.file_type} · Received {formatPortalDate(r.submitted_on, true)} · Awaiting review</small></summary>
         {r.organization && <p>From {r.organization}</p>}<button aria-describedby={'submission-dob-' + r.id} onClick={() => onOpen(r.patient_id, r.id)}>Open chart documents for {r.patient}</button>
         <RecordActions patientId={r.patient_id} id={r.id} review onReviewed={() => {setNotice('Review saved for ' + r.title + '.');setRevision(n => n + 1)}}/></details>)}
       {data && data.length > limit && <button onClick={() => setLimit(n => n + 15)}>Show more submissions</button>}</div></section></main>

@@ -138,9 +138,9 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
     filter.as_of !== localDate() && 'As of ' + formatPortalDate(filter.as_of)].filter(Boolean)
   return <section className="billing-panel" aria-label="Patient accounts worklist"><h2>Patient accounts</h2>
     <form data-view-filter className="account-filters" onSubmit={apply}>
-      <label className="account-search">Patient name or chart number<input name="search" type="search" value={draft.search}
+      <label className="account-search" htmlFor="billing-account-search"><span>Patient name or chart number</span><input id="billing-account-search" name="search" type="search" value={draft.search}
         maxLength={120} onChange={e => setDraft({ ...draft, search: e.target.value })}/></label>
-      <details className="secondary-account-filters"><summary>More filters ({applied.length} active)<span className="applied-account-filters">{applied.length ? applied.join(' · ') : 'All accounts'}</span></summary>
+      <details className="secondary-account-filters"><summary>More filters ({applied.length}<span className="account-active-label"> active</span>)<span className="applied-account-filters">{applied.length ? applied.join(' · ') : 'All accounts'}</span></summary>
         <div className="account-filter-fields">
       <label>Balance filter<select name="show" value={draft.show} onChange={e => setDraft({ ...draft, show: e.target.value })}>
         <option value="owed">Amount owed</option><option value="all">All accounts</option>
@@ -162,7 +162,7 @@ function Accounts({ revision, location, onNavigate, onOpen }: {
     {data && <><p role="status">{data.count} matching {data.count === 1 ? 'account' : 'accounts'} · As of {formatPortalDate(data.as_of, true)}
       <span className="account-order-status"> · {sortFields.find(item => item.field === data.sort)?.label}, {orderLabel(data)}</span></p>
       <div className="account-mobile-sort">
-        <label>Sort accounts by<select value={order.sort} onChange={e => sortBy(e.target.value as SortField)}>
+        <label><span className="account-sort-label">Sort<span> accounts by</span></span><select aria-label="Sort accounts by" value={order.sort} onChange={e => sortBy(e.target.value as SortField)}>
           {sortFields.map(({ field, label }) => <option key={field} value={field}>{label}</option>)}</select></label>
         <button type="button" aria-label={'Reverse sort order, currently ' + orderLabel(order)}
           onClick={() => sortBy(order.sort)}>{orderLabel(order)} <span aria-hidden="true">⇅</span></button>

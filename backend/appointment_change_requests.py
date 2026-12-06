@@ -1,6 +1,6 @@
 """Patient appointment change requests are an administrative queue, not schedule edits."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import Literal
 
 from fastapi import HTTPException
@@ -36,6 +36,9 @@ class StaffAppointmentChangeRequestRead(AppointmentChangeRequestRead):
 class PendingAppointmentChangeRequestRead(StaffAppointmentChangeRequestRead):
     patient_name: str
     date_of_birth: date
+    scheduled_date: date
+    start_time: time
+    reason_for_visit: str
 
 
 def submit_appointment_change_request(
@@ -91,7 +94,11 @@ def list_patient_change_requests(
 
 def list_pending_change_requests(session: Session) -> list[PendingAppointmentChangeRequestRead]:
     rows = session.execute(
-        select(AppointmentChangeRequest, Patient.first_name, Patient.last_name, Patient.date_of_birth)
+        select(
+            AppointmentChangeRequest, Patient.first_name, Patient.last_name, Patient.date_of_birth,
+            Appointment.scheduled_date, Appointment.start_time, Appointment.reason_for_visit,
+        )
+        .join(Appointment, Appointment.id == AppointmentChangeRequest.appointment_id)
         .join(Patient, Patient.id == AppointmentChangeRequest.patient_id)
         .where(
             AppointmentChangeRequest.status == "pending",
@@ -103,7 +110,8 @@ def list_pending_change_requests(session: Session) -> list[PendingAppointmentCha
     return [PendingAppointmentChangeRequestRead(
         **StaffAppointmentChangeRequestRead.model_validate(request).model_dump(),
         patient_name=f"{first} {last}", date_of_birth=dob,
-    ) for request, first, last, dob in rows]
+        scheduled_date=scheduled_date, start_time=start_time, reason_for_visit=reason,
+    ) for request, first, last, dob, scheduled_date, start_time, reason in rows]
 
 
 def review_change_request(session: Session, request_id: int) -> AppointmentChangeRequest:

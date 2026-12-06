@@ -37,3 +37,10 @@
 .intake-row { border-top:1px solid var(--border,#d0d9d4); padding:.5rem 0; }
 .intake-row summary { min-height:44px; cursor:pointer; }
 .intake-row summary small { display:block; color:var(--text-muted,#4b6357); }
+
+.inbox-filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.inbox-filters:empty { display: none; }
+.comm-list .thread-identity { display: grid; gap: .12rem; }
+.thread-patient .identity-dob, .intake-row-heading .identity-dob { color: var(--text-muted); font-size: .85rem; }
+.intake-row summary { padding-block: .25rem; }
+.intake-document, .intake-row summary small { display: block; margin: .2rem 0 0 1rem; }

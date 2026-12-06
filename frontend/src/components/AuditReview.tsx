@@ -34,6 +34,7 @@ export default function AuditReview() {
   const [events, setEvents] = useState<AuditEvent[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [eventType, setEventType] = useState<EventType | ''>('')
+  const [expandedEvent, setExpandedEvent] = useState<number | null>(null)
   const [before, setBefore] = useState<number | null>(null)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -93,6 +94,15 @@ export default function AuditReview() {
     }
   }
 
+  const pager = (
+    <div className="audit-pagination">
+      <button className="secondary-action-button" type="button" disabled={loading || before === null}
+        onClick={() => setBefore(null)}>Latest events</button>
+      <button className="secondary-action-button" type="button" disabled={loading || events.length < PAGE_SIZE}
+        onClick={() => setBefore(events[events.length - 1].id)}>Older events</button>
+    </div>
+  )
+
   return (
     <main className="chart-page">
       <section className="patient-chart">
@@ -125,6 +135,7 @@ export default function AuditReview() {
             <button type="button" className="secondary-action-button" disabled={loading || exporting || events.length === 0}
               onClick={() => void exportPage()}>{exporting ? 'Exporting…' : 'Export CSV'}</button>
           </div>
+          {pager}
           {error && <p role="alert" className="form-error">{error}</p>}
           {loading && <p role="status">Loading audit activity…</p>}
           {!loading && !error && (events.length === 0
@@ -134,22 +145,30 @@ export default function AuditReview() {
                   <thead role="rowgroup"><tr role="row">{columns.map(column =>
                     <th role="columnheader" scope="col" key={column}>{column}</th>)}</tr></thead>
                   <tbody role="rowgroup">{events.map(event => {
-                    const values = [
-                      <time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString()}</time>,
-                      labels[event.event_type], event.http_method + ' ' + event.route_template,
-                      event.status_code, event.actor_user_id ?? '—', event.subject_patient_id ?? '—',
-                    ]
-                    return <tr key={event.id} role="row">{values.map((value, index) =>
-                      <td key={columns[index]} role="cell"><span className="audit-field" aria-hidden="true">{columns[index]}</span>
-                        <span>{value}</span></td>)}</tr>
+                    const open = expandedEvent === event.id
+                    const date = new Date(event.occurred_at)
+                    const routeId = 'audit-route-' + event.id
+                    const actorId = 'audit-actor-' + event.id
+                    const patientId = 'audit-patient-' + event.id
+                    return <tr key={event.id} role="row" className={open ? 'audit-open' : undefined}>
+                      <td role="cell" className="audit-when"><time dateTime={event.occurred_at}>
+                        <span className="audit-precise-time">{date.toLocaleString()}</span>
+                        <span className="audit-short-time">{date.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}</span>
+                      </time></td>
+                      <td role="cell" className="audit-what"><span>{labels[event.event_type]}</span>
+                        <button type="button" className="audit-disclosure" aria-expanded={open} aria-controls={[routeId, actorId, patientId].join(' ')}
+                          aria-label={(open ? 'Hide' : 'Show') + ' details for ' + labels[event.event_type] + ' at ' + date.toLocaleString()}
+                          onClick={() => setExpandedEvent(open ? null : event.id)}>{open ? 'Hide details' : 'Details'}</button>
+                      </td>
+                      <td role="cell" id={routeId} className="audit-detail"><span className="audit-field">Route</span><span>{event.http_method} {event.route_template}</span></td>
+                      <td role="cell" className="audit-status"><span>{event.status_code >= 400 ? 'Failed' : event.status_code >= 300 ? 'Redirected' : 'Success'} · {event.status_code}</span></td>
+                      <td role="cell" id={actorId} className="audit-detail"><span className="audit-field">Actor ID</span>{event.actor_user_id ?? '—'}</td>
+                      <td role="cell" id={patientId} className="audit-detail"><span className="audit-field">Patient ID</span>{event.subject_patient_id ?? '—'}</td>
+                    </tr>
                   })}</tbody>
                 </table>
               </div>)}
-          <div className="audit-pagination">
-            <button className="secondary-action-button" type="button" disabled={loading || before === null} onClick={() => setBefore(null)}>Latest events</button>
-            <button className="secondary-action-button" type="button" disabled={loading || events.length < PAGE_SIZE}
-              onClick={() => setBefore(events[events.length - 1].id)}>Older events</button>
-          </div>
+          {events.length > 0 && pager}
         </section>
       </section>
     </main>

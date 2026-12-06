@@ -480,7 +480,11 @@ def run(url=URL, *, phone=None):
         staff_section(page, "Audit activity")
         expect(page.get_by_role("heading", name="Audit activity")).to_be_visible()
         page.get_by_label("Event type").select_option("clinical_write")
-        expect(page.get_by_role("cell", name="POST /patients", exact=True)).to_be_visible()
+        audit_table = page.get_by_role("table", name="Audit events")
+        created = audit_table.locator("tbody tr").filter(has=page.get_by_text("POST /patients", exact=True)).first
+        if phone:
+            created.get_by_role("button", name=re.compile("Show details")).click()
+        expect(created.get_by_text("POST /patients", exact=True)).to_be_visible()
         with page.expect_download() as download:
             page.get_by_role("button", name="Export CSV").click()
         assert download.value.suggested_filename == "audit-events.csv"

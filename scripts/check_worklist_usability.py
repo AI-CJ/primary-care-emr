@@ -76,6 +76,7 @@ def exercise_worklist_usability(page):
         expect(rows).to_have_count(0)
         expect(summary).to_contain_text("0 matching")
         clear = page.get_by_role("button", name="Clear search", exact=True)
+        assert clear.bounding_box()["height"] >= 44
         clear.focus()
         page.keyboard.press("Enter")
         expect(search).to_be_focused()
@@ -85,7 +86,10 @@ def exercise_worklist_usability(page):
 
         page.set_viewport_size({"width": 320, "height": 800})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        for control in (search, clear, pages.get_by_role("button", name="Next", exact=True)):
+        expect(clear).to_have_count(0)
+        assert pages.bounding_box()["y"] > rows.last.bounding_box()["y"]
+        for control in (search, rows.first.locator(".schedule-patient-link"),
+                        pages.get_by_role("button", name="Next", exact=True)):
             assert control.bounding_box()["height"] >= 44, "Worklist control below 44 CSS px"
         screenshots = os.environ.get("EMR_SCREENSHOT_DIR")
         if screenshots and destination == "Open follow-ups":

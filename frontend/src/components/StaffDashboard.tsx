@@ -6,7 +6,7 @@ import type { StaffDestination } from '../workspaceNavigation'
 import type { DailyScheduleEntry } from '../types'
 import { WorkspaceIcon } from './WorkspaceIcon'
 import { destinationIcon } from '../workspaceIcons'
-import { formatPortalDate } from '../portalAppointments'
+import { formatPortalDate, formatPortalTime } from '../portalAppointments'
 import { formatWorkQueueCount } from '../workQueueCount'
 
 const queues = {
@@ -21,10 +21,13 @@ const queues = {
 } as const
 type QueueId = keyof typeof queues
 type QueueSummary = Record<QueueId, number> & { checkout_patients?: { name: string; date_of_birth: string }[] }
-const deskQueues: QueueId[] = ['checkout', 'requests']
-const followUpQueues: QueueId[] = ['messages', 'records', 'referrals', 'followups', 'results', 'goals']
+const deskQueues: QueueId[] = ['checkout', 'requests', 'messages', 'records']
+const followUpQueues: QueueId[] = ['results', 'followups', 'referrals', 'goals']
 const adminQueues = [...deskQueues, ...followUpQueues]
-const clinicianQueues: QueueId[] = ['messages', 'records', 'results', 'followups', 'referrals', 'goals', 'requests']
+const clinicalInbox: QueueId[] = ['results', 'messages', 'records']
+const careQueues: QueueId[] = ['followups', 'referrals', 'goals', 'requests']
+const clinicianQueues = [...clinicalInbox, ...careQueues]
+const previewLimit = 3
 type LoadState<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: T }
 
 async function loadRows<T>(path: string, signal: AbortSignal): Promise<T[]> {
@@ -95,6 +98,8 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
   const roster = entries.filter(({appointment}) =>
     (arrivalFilter === 'all' || appointment.status === 'checked_in') &&
     (!periodFilter || (appointment.start_time < '12:00' ? 'Morning' : 'Afternoon') === periodFilter))
+  const openVisits = roster.filter(({ appointment }) => ['checked_in', 'scheduled'].includes(appointment.status))
+  const preview = openVisits.length ? openVisits.slice(0, previewLimit) : roster.slice(-previewLimit)
   const dayLoad = [
     { label: 'Morning', count: entries.filter(({ appointment }) => appointment.start_time < '12:00').length },
     { label: 'Afternoon', count: entries.filter(({ appointment }) => appointment.start_time >= '12:00').length },
@@ -116,7 +121,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
         return <button className="dashboard-queue" key={id} type="button" onClick={() => onNavigate(id)}>
           <span className="queue-heading"><span className="queue-icon"><WorkspaceIcon name={destinationIcon(id)} size={22} /></span><span>{queues[id].title}</span><WorkspaceIcon name="arrow" size={15} /></span>
           <strong className={counts.status === 'ready' ? 'queue-count' : 'queue-count queue-count-unavailable'}>{counts.status === 'ready' ? formatWorkQueueCount(counts.data[id]) : counts.status === 'error' ? 'Unavailable' : 'Loading…'}</strong>
-          <span>{description}</span>
+          <span className={id === 'checkout' ? 'checkout-description' : 'queue-description'}>{description}</span>
         </button>
       })}</div>
     </section>
@@ -124,13 +129,13 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
   return <main className="staff-dashboard">
     <header className="dashboard-heading">
       <div className="role-heading"><span className="role-heading-icon"><WorkspaceIcon name={isAdmin ? 'audit' : 'clinician'} size={27} /></span>
-        <div><p className="workspace-eyebrow">{isAdmin ? 'Practice administration' : 'Care team workspace'}</p><h1>Dashboard</h1></div></div>
+        <div><p className="workspace-eyebrow"><time dateTime={day}>{formatPortalDate(day)}</time></p><h1>Dashboard</h1></div></div>
       <button type="button" className="secondary-action-button" onClick={refresh}>Refresh dashboard</button>
     </header>
     <div className="dashboard-columns">
-    {isAdmin && queueGroup('Front desk', deskQueues, 'front-desk-queues')}
+    {isAdmin ? queueGroup('Front desk', deskQueues, 'front-desk-queues') : queueGroup('Clinical work queues', clinicalInbox, 'clinical-inbox')}
     <section className="dashboard-schedule" aria-labelledby="dashboard-schedule-title">
-      <div><p className="dashboard-kicker"><WorkspaceIcon name="calendar" size={17} /> {formatPortalDate(day)}</p><h2 id="dashboard-schedule-title">Today's schedule</h2>
+      <div><h2 id="dashboard-schedule-title">Today's schedule</h2>
         {schedule.status === 'loading' && <p role="status">Loading schedule…</p>}
         {schedule.status === 'error' && <p role="alert">Schedule unavailable. {schedule.message}</p>}
         {schedule.status === 'ready' && <dl className="dashboard-metrics">
@@ -139,7 +144,7 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
           <div><dt>Checked in</dt><dd>{checkedIn}</dd></div>
         </dl>}
       </div>
-      <div className="dashboard-actions"><button type="button" onClick={() => onNavigate('schedule')}>Open clinic schedule <span aria-hidden="true">→</span></button>
+      <div className="dashboard-actions">
         {isAdmin && <button type="button" onClick={() => onNavigate('desk')}>Lab check-in and collection <span aria-hidden="true">→</span></button>}
         <button type="button" onClick={() => onNavigate('patients')}>Find a patient <span aria-hidden="true">→</span></button></div>
       {schedule.status === 'ready' && entries.length > 0 && <div className="clinic-day-load" aria-label="Appointments by time of day" role="group">
@@ -156,8 +161,8 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
         </div>
         {roster.length ? <table aria-label="Today's appointments">
           <thead><tr><th scope="col">Time</th><th scope="col">Patient / visit</th><th scope="col">Status</th></tr></thead>
-          <tbody>{roster.map(({ appointment, patient }) => <tr key={appointment.id} data-status={appointment.status}>
-            <td><time dateTime={appointment.start_time}>{appointment.start_time.slice(0, 5)}</time></td>
+          <tbody>{preview.map(({ appointment, patient }) => <tr key={appointment.id} data-status={appointment.status}>
+            <td><time dateTime={appointment.start_time}>{formatPortalTime(appointment.start_time)}</time></td>
             <td><button type="button" className="roster-patient" aria-describedby={'roster-dob-' + appointment.id} onClick={() => onOpenVisit(patient.id, appointment.id)}>
               {patient.preferred_name || patient.first_name} {patient.last_name}</button>
               <small><PatientDob value={patient.date_of_birth} id={'roster-dob-' + appointment.id} /></small>
@@ -168,8 +173,11 @@ export default function StaffDashboard({ onNavigate, onOpenVisit, chartError, is
           </tr>)}</tbody>
         </table> : <p>{periodFilter ? 'No matching appointments for this part of the day.' : arrivalFilter === 'all' ? 'No appointments scheduled today.' : 'No patients are currently checked in.'}</p>}
       </div>}
+      <div className="dashboard-actions roster-all"><button type="button" onClick={() => onNavigate('schedule')}>
+        Open clinic schedule{schedule.status === 'ready' && entries.length > 0 ? ' (' + entries.length + ')' : ''} <span aria-hidden="true">→</span>
+      </button></div>
     </section>
-    {isAdmin ? queueGroup('Clinical follow-up', followUpQueues, 'follow-up-queues') : queueGroup('Clinical work queues', clinicianQueues, '')}
+    {isAdmin ? queueGroup('Clinical follow-up', followUpQueues, 'follow-up-queues') : queueGroup('Care follow-up', careQueues, 'follow-up-queues')}
     </div>
   </main>
 }

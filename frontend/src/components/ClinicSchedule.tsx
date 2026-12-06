@@ -2,6 +2,7 @@ import { appointmentNoteAction } from '../appointmentNote'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { localDate } from '../date'
+import { formatPortalTime as formatTime } from '../portalAppointments'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { AppointmentStatus, DailyScheduleEntry } from '../types'
 
@@ -28,13 +29,6 @@ function moveDate(day: string, offset: number): string {
   return new Date(Date.UTC(year, month - 1, date + offset))
     .toISOString()
     .slice(0, 10)
-}
-
-function formatTime(value: string): string {
-  const [hourText, minute] = value.split(':')
-  const hour = Number(hourText)
-  const hour12 = hour % 12 || 12
-  return `${hour12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`
 }
 
 function ClinicSchedule({
@@ -225,20 +219,16 @@ function ClinicSchedule({
           Patient directory
         </button>
 
-        <header className="schedule-header">
-          <div>
-            <h1>Clinic schedule</h1>
-            <p>Review appointments, check in arrivals, complete visits, and open visit notes.</p>
-          </div>
-        </header>
+        <h1>Clinic schedule</h1>
 
         <div className="schedule-controls">
           <button
             className="secondary-action-button"
             type="button"
+            aria-label="Previous day"
             onClick={() => onDayChange(moveDate(day, -1))}
           >
-            ← Previous day
+            <span aria-hidden="true">‹</span><span className="schedule-step-label"> Previous day</span>
           </button>
           <label className="schedule-date-field" htmlFor="schedule-day">
             <span>Schedule date</span>
@@ -261,9 +251,10 @@ function ClinicSchedule({
           <button
             className="secondary-action-button"
             type="button"
+            aria-label="Next day"
             onClick={() => onDayChange(moveDate(day, 1))}
           >
-            Next day →
+            <span className="schedule-step-label">Next day </span><span aria-hidden="true">›</span>
           </button>
         </div>
 
@@ -298,6 +289,9 @@ function ClinicSchedule({
             <p className="schedule-count" role="status">
               {entries.length} appointment{entries.length === 1 ? '' : 's'}
             </p>
+            <div className="clinic-schedule-head" aria-hidden="true">
+              <span>Time</span><span>Patient / DOB</span><span>Visit</span><span>Status</span><span>Actions</span>
+            </div>
             <ol className="clinic-schedule-list">
               {entries.map((entry) => {
                 const { appointment, patient } = entry
@@ -319,7 +313,12 @@ function ClinicSchedule({
                         {patient.preferred_name || patient.first_name} {patient.last_name}
                       </button>
                       <div><PatientDob value={patient.date_of_birth} id={'schedule-dob-' + appointment.id} /></div>
-                      <p>{appointment.reason_for_visit}</p>
+                    </div>
+                    <p className="schedule-reason">{appointment.reason_for_visit}</p>
+                    <span className={`appointment-status appointment-status-${appointment.status}`}>
+                      {statusLabels[appointment.status]}
+                    </span>
+                    <div className="schedule-row-actions">
                       {day === localDate() &&
                         (appointment.status === 'scheduled' ||
                           (appointment.status === 'checked_in' &&
@@ -388,9 +387,6 @@ function ClinicSchedule({
                         </div>
                       )}
                     </div>
-                    <span className={`appointment-status appointment-status-${appointment.status}`}>
-                      {statusLabels[appointment.status]}
-                    </span>
                   </li>
                 )
               })}

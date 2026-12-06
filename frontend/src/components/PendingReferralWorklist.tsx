@@ -1,3 +1,5 @@
+import { formatTimestamp } from '../date'
+import { formatPortalDate } from '../portalAppointments'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -69,19 +71,13 @@ function PendingReferralWorklist({
   return (
     <main className="search-page">
       <section
-        className="search-panel schedule-panel"
+        className="search-panel schedule-panel clinical-worklist"
         aria-labelledby="pending-referrals-heading"
       >
-        <button className="back-button" type="button" onClick={onBack}>
-          Patient directory
-        </button>
         <div className="search-panel-header">
           <div>
             <h1 id="pending-referrals-heading">Pending referrals</h1>
-            <p className="pending-lab-intro">
-              Outstanding specialist referrals, urgent first and oldest within
-              each priority. Open a chart to record follow-up or cancel a request.
-            </p>
+            <p className="pending-lab-intro">Urgent referrals appear first, then the oldest requests.</p>
           </div>
           <button
             className="secondary-action-button"
@@ -114,10 +110,9 @@ function PendingReferralWorklist({
           </div>
         )}
         {referrals && (
-          <>
-            <WorklistControls {...worklist.controls} label="Pending referrals"
-              searchLabel="Find a referral" placeholder="Patient, specialty or referral number"
-              summary={<>{referrals.length} pending referral{referrals.length === 1 ? '' : 's'}</>} />
+          <WorklistControls {...worklist.controls} label="Pending referrals"
+            searchLabel="Find a referral" placeholder="Patient, specialty or referral number"
+            summary={<>{referrals.length} pending referral{referrals.length === 1 ? '' : 's'}</>}>
             {worklist.rows.length === 0 ? (
               <p className="empty-message">{referrals.length ? 'No referrals match your search.' : 'No pending referrals.'}</p>
             ) : (
@@ -125,49 +120,37 @@ function PendingReferralWorklist({
                 {worklist.rows.map((referral) => (
                   <li className="pending-lab-row" key={referral.id}>
                     <div>
-                      <div className="pending-lab-title">
-                        <strong>{referral.specialty}</strong>
-                        <span
-                          className={referral.priority === 'urgent'
-                            ? 'pending-lab-priority pending-lab-priority-urgent'
-                            : 'pending-lab-priority'}
+                      <div className="worklist-identity">
+                        <button
+                          className="schedule-patient-link"
+                          type="button"
+                          aria-describedby={'referral-dob-' + referral.id}
+                          onClick={() => onOpenPatient(referral.patient_id)}
+                          aria-label={'Open chart for ' + referral.patient_name}
                         >
-                          {referral.priority === 'urgent' ? 'Urgent' : 'Routine'}
-                        </span>
+                          {referral.patient_name}
+                        </button>
+                        <PatientDob value={referral.date_of_birth} id={'referral-dob-' + referral.id} />
                       </div>
-                      <p className="pending-lab-meta">
-                        Visit <time dateTime={referral.visit_date}>
-                          {referral.visit_date}
-                        </time>
-                        {' · '}
-                        Requested <time dateTime={referral.requested_at}>
-                          {new Date(referral.requested_at).toLocaleString()}
-                        </time>
-                        {' · '}
-                        Referral #{referral.id}
-                      </p>
-                      <p className="pending-lab-reason">
-                        Reason: {referral.reason}
-                      </p>
+                      <div className="pending-lab-title"><strong>{referral.specialty}</strong></div>
+                      <p className="pending-lab-reason">{referral.reason}</p>
                     </div>
-                    <div className="pending-lab-patient">
-                      <button
-                        className="schedule-patient-link"
-                        type="button"
-                        aria-describedby={'referral-dob-' + referral.id}
-                        onClick={() => onOpenPatient(referral.patient_id)}
-                        aria-label={'Open chart for ' + referral.patient_name}
-                      >
-                        {referral.patient_name}
-                      </button>
-                      <PatientDob value={referral.date_of_birth} id={'referral-dob-' + referral.id} />
+                    <div className="worklist-timing">
+                      <span className={'pending-lab-priority' + (referral.priority === 'urgent' ? ' pending-lab-priority-urgent' : '')}>
+                        {referral.priority === 'urgent' ? 'Urgent' : 'Routine'}
+                      </span>
+                      <p className="pending-lab-meta">Requested <time dateTime={referral.requested_at}>{formatTimestamp(referral.requested_at)}</time></p>
+                      <small className="worklist-reference">Visit {formatPortalDate(referral.visit_date, true)} · Referral #{referral.id}</small>
                     </div>
                   </li>
                 ))}
               </ol>
             )}
-          </>
+          </WorklistControls>
         )}
+        <button className="back-button" type="button" onClick={onBack}>
+          Patient directory
+        </button>
       </section>
     </main>
   )

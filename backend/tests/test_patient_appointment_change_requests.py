@@ -97,6 +97,9 @@ class PatientAppointmentChangeRequestTests(unittest.TestCase):
             self.assertEqual(queue.status_code, 200)
             self.assertEqual(len(queue.json()), 1)
             self.assertEqual(queue.json()[0]["patient_id"], self.first_id)
+            self.assertEqual(queue.json()[0]["scheduled_date"], (date.today() + timedelta(days=14)).isoformat())
+            self.assertEqual(queue.json()[0]["start_time"], "10:00:00")
+            self.assertEqual(queue.json()[0]["reason_for_visit"], "Private synthetic visit A")
             request_id = submitted.json()["id"]
             reviewed = client.post(f"/appointment-change-requests/{request_id}/review",
                                    headers=staff)

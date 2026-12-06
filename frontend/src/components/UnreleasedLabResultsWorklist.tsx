@@ -1,3 +1,5 @@
+import { formatTimestamp } from '../date'
+import { formatPortalDate } from '../portalAppointments'
 import { useWorklistLocation } from '../worklistLocation'
 import PatientDob from './PatientDob'
 import DiagnosisIndications from './DiagnosisIndications'
@@ -178,16 +180,11 @@ function UnreleasedLabResultsWorklist({
 
   return (
     <main className="search-page">
-      <section className="search-panel schedule-panel" aria-labelledby="unreleased-labs-heading">
-        <button className="back-button" type="button" onClick={onBack}>
-          Patient directory
-        </button>
+      <section className="search-panel schedule-panel clinical-worklist" aria-labelledby="unreleased-labs-heading">
         <div className="search-panel-header">
           <div>
             <h1 id="unreleased-labs-heading">Lab results to review</h1>
-            <p className="pending-lab-intro">
-              Review returned results from signed visits and release them to the patient portal. Results from urgent orders appear first.
-            </p>
+            <p className="pending-lab-intro">Review results for release to the patient portal. Urgent orders appear first.</p>
           </div>
           <button
             className="secondary-action-button"
@@ -217,27 +214,28 @@ function UnreleasedLabResultsWorklist({
         )}
         {releaseMessage && <p role="status">{releaseMessage}</p>}
         {results && (
-          <>
-            <label>Order urgency
-              <select value={priority} onChange={event => {
-                const filter = event.target.value
-                update(current => ({ ...current, filter, page: 0 }))
-              }}>
-                <option value="all">All orders</option>
-                <option value="urgent">Urgent</option>
-                <option value="routine">Routine</option>
-              </select>
-            </label>
-            <WorklistControls {...controls} label="Lab review" searchLabel="Search lab results"
-              placeholder="Patient, date of birth, test or request number"
-              summary={`${results.length} ${results.length === 1 ? 'result' : 'results'} awaiting release`} />
+          <WorklistControls {...controls} label="Lab review" searchLabel="Search lab results"
+            placeholder="Patient, date of birth, test or request number"
+            filter={
+              <label className="worklist-filter">Order urgency
+                <select value={priority} onChange={event => {
+                  const filter = event.target.value
+                  update(current => ({ ...current, filter, page: 0 }))
+                }}>
+                  <option value="all">All orders</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="routine">Routine</option>
+                </select>
+              </label>
+            }
+            summary={`${results.length} ${results.length === 1 ? 'result' : 'results'} awaiting release`}>
             {rows.length === 0 ? (
               <p className="empty-message">{results.length === 0 ? 'No lab results are awaiting release.' : 'No results match these filters.'}</p>
             ) : (
               <ol className="pending-lab-list lab-review-list" start={controls.start + 1}>
                 {rows.map((result) => (
                   <li className="pending-lab-row" key={result.order_id}>
-                    <div className="pending-lab-patient">
+                    <div className="worklist-identity">
                       <button
                         className="schedule-patient-link"
                         type="button"
@@ -258,17 +256,12 @@ function UnreleasedLabResultsWorklist({
                         </span>
                       </div>
                       <p className="pending-lab-meta">
-                        Visit <time dateTime={result.visit_date}>{result.visit_date}</time>
-                        {' · '}
-                        Reported <time dateTime={result.reported_at}>
-                          {new Date(result.reported_at).toLocaleString()}
-                        </time>
-                        {' · '}
-                        Request #{result.order_id}
+                        Reported <time dateTime={result.reported_at}>{formatTimestamp(result.reported_at)}</time>
                       </p>
                       <button
                         type="button"
                         className="secondary-action-button"
+                        aria-label={(reviewOrderId === result.order_id ? 'Hide result' : 'Review result') + ': ' + result.test_name + ' for ' + result.patient_name}
                         aria-expanded={reviewOrderId === result.order_id}
                         aria-controls={'lab-review-' + result.order_id}
                         disabled={isReleasing}
@@ -278,7 +271,7 @@ function UnreleasedLabResultsWorklist({
                             current === result.order_id ? null : result.order_id)
                         }}
                       >
-                        {reviewOrderId === result.order_id ? 'Hide result' : 'Review result'}: {result.test_name} for {result.patient_name}
+                        {reviewOrderId === result.order_id ? 'Hide result' : 'Review result'}
                       </button>
                       {reviewOrderId === result.order_id && (
                         <div id={'lab-review-' + result.order_id} className="patient-lab-result">
@@ -298,16 +291,14 @@ function UnreleasedLabResultsWorklist({
                           {!isReviewLoading && !reviewError &&
                             reviewResult?.lab_order_id === result.order_id && (
                             <>
+                              <p className="pending-lab-reason">{reviewResult.result_text}</p>
                               <p className="encounter-meta">
                                 Collected <time dateTime={reviewResult.collected_on}>
-                                  {reviewResult.collected_on}
+                                  {formatPortalDate(reviewResult.collected_on, true)}
                                 </time>
-                                {' · '}
-                                Reported <time dateTime={reviewResult.reported_at}>
-                                  {new Date(reviewResult.reported_at).toLocaleString()}
-                                </time>
+                                {' · '}Visit {formatPortalDate(result.visit_date, true)} · Request #{result.order_id}
                               </p>
-                              <p className="pending-lab-reason">{reviewResult.result_text}</p>
+                              <DiagnosisIndications records={result.indications} compact />
                               {reviewResult.released_at ? (
                                 <p role="status">
                                   This result has already been released. Refresh the worklist.
@@ -341,14 +332,16 @@ function UnreleasedLabResultsWorklist({
                           )}
                         </div>
                       )}
-                    <DiagnosisIndications records={result.indications} compact />
                     </div>
                   </li>
                 ))}
               </ol>
             )}
-          </>
+          </WorklistControls>
         )}
+        <button className="back-button" type="button" onClick={onBack}>
+          Patient directory
+        </button>
       </section>
     </main>
   )

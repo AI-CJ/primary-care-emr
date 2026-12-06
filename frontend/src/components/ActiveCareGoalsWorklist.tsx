@@ -1,3 +1,4 @@
+import { formatPortalDate } from '../portalAppointments'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
@@ -68,20 +69,13 @@ function ActiveCareGoalsWorklist({
   return (
     <main className="search-page">
       <section
-        className="search-panel schedule-panel"
+        className="search-panel schedule-panel clinical-worklist"
         aria-labelledby="active-care-goals-heading"
       >
-        <button className="back-button" type="button" onClick={onBack}>
-          Patient directory
-        </button>
         <div className="search-panel-header">
           <div>
             <h1 id="active-care-goals-heading">Active care goals</h1>
-            <p className="pending-lab-intro">
-              Open goals across the clinic, ordered by target date. Overdue goals
-              appear first, and goals without target dates appear last. Open a
-              chart to review progress or update an outcome.
-            </p>
+            <p className="pending-lab-intro">Goals in target-date order, with overdue goals first.</p>
           </div>
           <button
             className="secondary-action-button"
@@ -110,11 +104,10 @@ function ActiveCareGoalsWorklist({
           </div>
         )}
         {goals && (
-          <>
-            <WorklistControls {...worklist.controls} label="Active care goals"
-              searchLabel="Find a care goal" placeholder="Patient, goal or goal number"
-              summary={<>{goals.length} active goal{goals.length === 1 ? '' : 's'}
-                {goals.some(goal => goal.is_overdue) && <> · {goals.filter(goal => goal.is_overdue).length} overdue</>}</>} />
+          <WorklistControls {...worklist.controls} label="Active care goals"
+            searchLabel="Find a care goal" placeholder="Patient, goal or goal number"
+            summary={<>{goals.length} active goal{goals.length === 1 ? '' : 's'}
+              {goals.some(goal => goal.is_overdue) && <> · {goals.filter(goal => goal.is_overdue).length} overdue</>}</>}>
             {worklist.rows.length === 0 ? (
               <p className="empty-message">{goals.length ? 'No care goals match your search.' : 'No active care goals.'}</p>
             ) : (
@@ -122,45 +115,36 @@ function ActiveCareGoalsWorklist({
                 {worklist.rows.map((goal) => (
                   <li className="pending-lab-row" key={goal.id}>
                     <div>
-                      <div className="pending-lab-title">
-                        <strong>{goal.title}</strong>
-                        {goal.is_overdue && (
-                          <span className="pending-lab-priority pending-lab-priority-urgent">
-                            Overdue
-                          </span>
-                        )}
+                      <div className="worklist-identity">
+                        <button
+                          className="schedule-patient-link"
+                          type="button"
+                          aria-describedby={'goal-dob-' + goal.id}
+                          onClick={() => onOpenPatient(goal.patient_id)}
+                          aria-label={'Open chart for ' + goal.patient_name}
+                        >
+                          {goal.patient_name}
+                        </button>
+                        <PatientDob value={goal.date_of_birth} id={'goal-dob-' + goal.id} />
                       </div>
-                      <p className="pending-lab-meta">
-                        {goal.target_date ? (
-                          <>Target <time dateTime={goal.target_date}>
-                            {goal.target_date}
-                          </time></>
-                        ) : 'No target date'}
-                        {' · '}
-                        Added <time dateTime={goal.created_at}>
-                          {goal.created_at.slice(0, 10)}
-                        </time>
-                        {' · '}Goal #{goal.id}
-                      </p>
+                      <div className="pending-lab-title"><strong>{goal.title}</strong></div>
                     </div>
-                    <div className="pending-lab-patient">
-                      <button
-                        className="schedule-patient-link"
-                        type="button"
-                        aria-describedby={'goal-dob-' + goal.id}
-                        onClick={() => onOpenPatient(goal.patient_id)}
-                        aria-label={'Open chart for ' + goal.patient_name}
-                      >
-                        {goal.patient_name}
-                      </button>
-                      <PatientDob value={goal.date_of_birth} id={'goal-dob-' + goal.id} />
+                    <div className="worklist-timing">
+                      <p className="pending-lab-meta">{goal.target_date
+                        ? <>Target <time dateTime={goal.target_date}>{formatPortalDate(goal.target_date, true)}</time></>
+                        : 'No target date'}</p>
+                      {goal.is_overdue && <span className="pending-lab-priority pending-lab-priority-urgent">Overdue</span>}
+                      <small className="worklist-reference">Added {formatPortalDate(goal.created_at.slice(0, 10), true)} · Goal #{goal.id}</small>
                     </div>
                   </li>
                 ))}
               </ol>
             )}
-          </>
+          </WorklistControls>
         )}
+        <button className="back-button" type="button" onClick={onBack}>
+          Patient directory
+        </button>
       </section>
     </main>
   )

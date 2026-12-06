@@ -706,11 +706,8 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     <main className="search-page directory-page">
       <section className="search-panel directory-panel">
         <div className="search-panel-header">
-          <div><p className="workspace-eyebrow">Patient registry</p><h1>Patient Search</h1><p className="workspace-description">Find a patient by name or chart number.</p></div>
+          <div><h1>Patient Search</h1></div>
 
-          <button className="add-patient-button" type="button" onClick={() => { setIsAddingPatient(true); requestFocus() }}>
-            + Add Patient
-          </button>
         </div>
 
 
@@ -744,6 +741,9 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
             {isSearching
               ? 'Searching...'
               : 'Search'}
+          </button>
+          <button className="add-patient-button" type="button" onClick={() => { setIsAddingPatient(true); requestFocus() }}>
+            + Add Patient
           </button>
         </form>
 

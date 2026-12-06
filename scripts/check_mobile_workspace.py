@@ -182,6 +182,8 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                 capture(role + " " + name, title)
                 if name == "Audit activity":
                     event = page.get_by_role("table", name="Audit events").locator("tbody tr").first
+                    expect(event.get_by_role("cell")).to_have_count(3)
+                    event.get_by_role("button", name=re.compile("Show details")).tap()
                     expect(event.get_by_role("cell")).to_have_count(6)
                     capture("Mobile audit event detail", event)
                 if name == "Billing":

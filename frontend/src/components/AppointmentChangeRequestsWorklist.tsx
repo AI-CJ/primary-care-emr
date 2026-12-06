@@ -1,3 +1,6 @@
+import { formatTimestamp } from '../date'
+import { formatPortalAppointment } from '../portalAppointments'
+import './WorklistControls.css'
 import PatientDob from './PatientDob'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
@@ -66,17 +69,11 @@ export default function AppointmentChangeRequestsWorklist({
 
   return (
     <main className="search-page">
-      <section className="search-panel schedule-panel" aria-labelledby="change-worklist-heading">
-        <button type="button" className="back-button" onClick={onBack}>
-          Patient directory
-        </button>
+      <section className="search-panel schedule-panel clinical-worklist" aria-labelledby="change-worklist-heading">
         <div className="search-panel-header">
           <div>
             <h1 id="change-worklist-heading">Appointment change requests</h1>
-            <p className="pending-lab-intro">
-              Review patient requests. Open the chart to make any scheduling changes.
-              Marking a request reviewed only acknowledges it.
-            </p>
+            <p className="pending-lab-intro">Open the appointment to make a scheduling change.</p>
           </div>
           <button type="button" className="secondary-action-button"
             disabled={reviewingId !== null}
@@ -101,19 +98,18 @@ export default function AppointmentChangeRequestsWorklist({
             <ol className="pending-lab-list">
               {requests.map((request) => <li key={request.id} className="pending-lab-row">
                 <div>
-                  <div className="pending-lab-title">
-                    <strong>{request.kind === 'cancel' ? 'Cancellation' : 'Rescheduling'} request</strong>
-                    <span className="pending-lab-priority">Pending</span>
+                  <div className="worklist-identity">
+                    <strong>{request.patient_name}</strong>
+                    <PatientDob value={request.date_of_birth} id={'request-dob-' + request.id} />
                   </div>
+                  <p className="pending-lab-meta"><strong>{request.reason_for_visit}</strong> · {formatPortalAppointment(request)}</p>
                   <p className="pending-lab-meta">
-                    {request.patient_name} · <PatientDob value={request.date_of_birth} id={'request-dob-' + request.id} /> · Chart #{request.patient_id} {' · '}Appointment #{request.appointment_id}
-                    {' · '}Sent <time dateTime={request.created_at}>
-                      {new Date(request.created_at).toLocaleString()}
-                    </time>
+                    <span>{request.kind === 'cancel' ? 'Cancellation request' : 'Rescheduling request'}</span>
+                    {' · '}Sent <time dateTime={request.created_at}>{formatTimestamp(request.created_at)}</time>
                   </p>
                 </div>
                 <div className="pending-lab-patient">
-                  <button type="button" className="schedule-patient-link"
+                  <button type="button" className="secondary-action-button"
                     aria-describedby={'request-dob-' + request.id} onClick={() => onOpenPatient(request.patient_id, request.appointment_id)}>
                     Open appointment in chart
                   </button>
@@ -126,9 +122,10 @@ export default function AppointmentChangeRequestsWorklist({
             </ol>
           )}
         </>}
-        <p className="pending-lab-disclaimer">
-          Acknowledgment does not cancel or reschedule a visit.
-        </p>
+        {requests && requests.length > 0 && <p className="pending-lab-disclaimer">Mark reviewed acknowledges a request. Scheduling changes are made in the chart.</p>}
+        <button type="button" className="back-button" onClick={onBack}>
+          Patient directory
+        </button>
       </section>
     </main>
   )

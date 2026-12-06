@@ -79,7 +79,7 @@ function PastAppointmentsWorklist({
     const confirmed = window.confirm(
       `Mark the appointment for ${patientName} (DOB ${patient.date_of_birth}) on ${appointment.scheduled_date} ` +
       `at ${formatTime(appointment.start_time)} as no-show?\n\n` +
-      'Confirm the patient did not attend before making this permanent change.'
+      'Confirm the patient did not attend. This permanent change is recorded in the appointment history.'
     )
     if (!confirmed) return
 
@@ -116,7 +116,7 @@ function PastAppointmentsWorklist({
       `Mark the appointment for ${patientName} (DOB ${patient.date_of_birth}) on ${appointment.scheduled_date} ` +
       `at ${formatTime(appointment.start_time)} complete?\n\n` +
       'Confirm the visit occurred. This change cannot be undone, and visit note ' +
-      'finalization is a separate step.',
+      'finalization is a separate step. The change is recorded in the appointment history.',
     )
     if (!confirmed) return
 
@@ -153,13 +153,6 @@ function PastAppointmentsWorklist({
         <div className="search-panel-header">
           <div>
             <h1 id="past-appointments-heading">Past appointments to review</h1>
-            <p className="pending-lab-intro">
-              Appointments from previous days still marked scheduled or checked in.
-              Review the patient chart before changing a status. Mark scheduled visits
-              no-show only after confirming the patient did not attend, or complete checked-in
-              visits after confirming they occurred. Completing an appointment does not
-              finalize its visit note.
-            </p>
           </div>
           <button
             className="secondary-action-button"
@@ -192,11 +185,11 @@ function PastAppointmentsWorklist({
         )}
         {appointments && (
           <>
-            <p className="schedule-count" role="status">
+            {appointments.length > 0 && <p className="schedule-count" role="status">
               {appointments.length} appointment{appointments.length === 1 ? '' : 's'} to review
-            </p>
+            </p>}
             {appointments.length === 0 ? (
-              <p className="empty-message">No past appointments need status review.</p>
+              <p className="empty-message" role="status">No past appointments need status review.</p>
             ) : (
               <ol className="pending-lab-list">
                 {appointments.map(({ appointment, patient }) => (
@@ -272,9 +265,7 @@ function PastAppointmentsWorklist({
             )}
           </>
         )}
-        <p className="pending-lab-disclaimer">
-          Appointment status changes require staff confirmation and are recorded in status history.
-        </p>
+
       </section>
     </main>
   )

@@ -155,6 +155,8 @@ class CommunicationTests(TestCase):
         self.assertEqual(self.client.get(f"/patients/2/records/{record}/file", headers=self.roles["admin"]).status_code, 404)
         self.assertEqual(base64.b64decode(self.client.get(path, headers=self.roles["jordan.lee"]).json()["content"]), pdf)
         self.assertNotIn(data["content"], self.client.get("/portal/documents", headers=self.roles["jordan.lee"]).text)
+        queue = self.client.get("/staff/record-intake", headers=self.roles["clinician"]).json()
+        self.assertEqual(next(row for row in queue if row["id"] == record)["file_type"], "PDF")
         path = f"/patients/1/records/{record}/review"
         self.post(path, "maria.thompson", {"status":"filed"}, 403)
         self.post(path, "admin", {"status":"returned"}, 422)

@@ -1166,11 +1166,6 @@
   width: min(1060px, 100%);
 }
 
-.schedule-header p {
-  margin: -12px 0 24px;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
 
 .schedule-controls {
   display: flex;
@@ -1217,14 +1212,19 @@
   list-style: none;
 }
 
-.clinic-schedule-row {
+.clinic-schedule-row, .clinic-schedule-head {
   display: grid;
-  grid-template-columns: 115px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(58px,.65fr) minmax(110px,1.4fr) minmax(88px,1.25fr) minmax(65px,.8fr) minmax(92px,1fr);
   align-items: start;
-  gap: 18px;
-  padding: 20px 4px;
-  border-bottom: 1px solid var(--border);
+  gap: clamp(8px, 1.1vw, 16px);
 }
+.clinic-schedule-row { padding: .8rem .45rem; border-bottom: 1px solid var(--border); }
+.clinic-schedule-head { padding: .5rem .45rem; margin-top: .5rem; background: var(--mist); color: var(--text-muted); font-weight: 650; font-size: .8rem; }
+.schedule-reason, .clinic-schedule-row .appointment-actions { margin: 0; }
+.clinic-schedule-row .appointment-status { justify-self: start; }
+.clinic-schedule-row .schedule-patient-link { min-height: 44px; text-align: left; }
+.schedule-row-actions { display: grid; gap: .35rem; }
+.schedule-time { font-variant-numeric: tabular-nums; }
 
 .schedule-time {
   display: grid;
@@ -1241,10 +1241,6 @@
   font-size: 0.85rem;
 }
 
-.schedule-entry-detail p {
-  margin: 6px 0;
-  line-height: 1.5;
-}
 
 .schedule-patient-link {
   padding: 0;
@@ -1271,20 +1267,20 @@
   white-space: nowrap;
 }
 
+@media (max-width: 840px) {
+  .clinic-schedule-head { display: none; }
+  .clinic-schedule-row { grid-template-columns: minmax(0,1fr) auto; gap: .2rem .55rem; }
+  .clinic-schedule-row .schedule-time { grid-column: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem; }
+  .clinic-schedule-row > .appointment-status { grid-column: 2; grid-row: 1; }
+  .schedule-entry-detail, .schedule-reason, .schedule-row-actions { grid-column: 1 / -1; }
+  .schedule-row-actions { margin-top: .25rem; }
+}
 @media (max-width: 600px) {
-  .clinic-schedule-row {
-    grid-template-columns: 1fr;
-    gap: 9px;
-  }
-
-  .schedule-time {
-    display: flex;
-    gap: 12px;
-  }
-
-  .schedule-controls > button {
-    flex: 1 1 auto;
-  }
+  .schedule-controls { display: grid; grid-template-columns: 44px minmax(100px,1fr) auto 44px; gap: .35rem; padding-bottom: .6rem; }
+  .schedule-controls .secondary-action-button { min-height: 44px; width: auto; padding: .35rem; }
+  .schedule-controls .schedule-step-label { display: none; }
+  .schedule-controls .schedule-date-field { min-width: 0; }
+  .schedule-controls .schedule-date-field input { min-height: 44px; }
 }
 
 .encounter-referrals {
@@ -1730,18 +1726,29 @@
   vertical-align: top;
 }
 .audit-table th { background: var(--pale-aqua); }
-.audit-field { display: none; }
+.audit-field, .audit-disclosure, .audit-short-time { display: none; }
+.audit-pagination { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .65rem; }
 @media (max-width: 680px) {
+  .audit-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .35rem; margin: .5rem 0 .75rem; }
+  .audit-summary > div { display: flex; align-items: center; justify-content: space-between; gap: .35rem; padding: .45rem; }
+  .audit-summary div dd { margin: 0; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .audit-toolbar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .35rem; margin-bottom: .4rem; }
+  .audit-toolbar label { grid-column: 1 / -1; }
   .audit-table, .audit-table tbody { display: block; }
   .audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .audit-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem .65rem;
-    padding: .8rem .3rem; border-bottom: 1px solid var(--border); }
+  .audit-table tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .18rem .65rem;
+    padding: .6rem .25rem; border-bottom: 1px solid var(--border); }
   .audit-table td { display: block; padding: 0; border: 0; }
-  .audit-table td:nth-child(-n+3) { grid-column: 1 / -1; }
-  .audit-table td:nth-child(2) { grid-row: 1; font-weight: 700; }
-  .audit-field { display: block; font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+  .audit-table .audit-what { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; grid-row: 1; font-weight: 650; }
+  .audit-table .audit-status { grid-column: 2; grid-row: 1; align-self: center; font-size: .8rem; }
+  .audit-table .audit-when { grid-column: 1 / -1; grid-row: 2; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .audit-table .audit-detail, .audit-precise-time, .audit-open .audit-short-time { display: none; }
+  .audit-open .audit-detail { display: block; grid-column: 1 / -1; }
+  .audit-short-time, .audit-open .audit-precise-time { display: inline; }
+  .audit-field { display: inline-block; min-width: 5em; margin-right: .5rem; color: var(--text-muted); }
+  .audit-disclosure { display: inline-block; min-height: 44px; padding-inline: .35rem; font: inherit; font-size: .8rem; font-weight: 500;
+    background: transparent; border: 0; color: var(--deep-sea); text-decoration: underline; cursor: pointer; }
 }
-.audit-pagination { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 
 /* Result entry and cancellation within the patient chart. */
 .lab-resolution-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }

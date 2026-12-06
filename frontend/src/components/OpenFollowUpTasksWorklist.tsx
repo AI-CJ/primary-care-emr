@@ -1,3 +1,4 @@
+import { formatPortalDate } from '../portalAppointments'
 import { useWorklistLocation } from '../worklistLocation'
 import PatientDob from './PatientDob'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -109,20 +110,13 @@ function OpenFollowUpTasksWorklist({
   return (
     <main className="search-page">
       <section
-        className="search-panel schedule-panel"
+        className="search-panel schedule-panel clinical-worklist"
         aria-labelledby="open-follow-up-tasks-heading"
       >
-        <button className="back-button" type="button" onClick={onBack}>
-          Patient directory
-        </button>
         <div className="search-panel-header">
           <div>
             <h1 id="open-follow-up-tasks-heading">Open follow-ups</h1>
-            <p className="pending-lab-intro">
-              Outstanding patient follow-up tasks across the clinic, ordered by
-              due date. Overdue tasks appear first, and tasks without due dates
-              appear last. Open a chart to record a completion note.
-            </p>
+            <p className="pending-lab-intro">Open tasks in due-date order, with overdue tasks first.</p>
           </div>
           <button
             className="secondary-action-button"
@@ -152,18 +146,23 @@ function OpenFollowUpTasksWorklist({
           </div>
         )}
         {tasks && (
-          <>
-            <label>Assigned team<select value={owner} onChange={event => {
-              const filter = event.target.value
-                update(current => ({ ...current, filter, page: 0 }))
-            }}>
-              <option value="all">All teams</option><option value="unassigned">Unassigned</option>
-              <option value="clinical">Clinical team</option><option value="front_desk">Front desk</option>
-            </select></label>
-            <WorklistControls {...worklist.controls} label="Open follow-ups"
-              searchLabel="Find a follow-up" placeholder="Patient, task or task number"
-              summary={<>{tasks.length} open task{tasks.length === 1 ? '' : 's'}
-                {overdueCount > 0 && <> · {overdueCount} overdue</>}</>} />
+          <WorklistControls {...worklist.controls} label="Open follow-ups"
+            searchLabel="Find a follow-up" placeholder="Patient, task or task number"
+            filter={
+              <label className="worklist-filter">Assigned team
+                <select value={owner} onChange={event => {
+                  const filter = event.target.value
+                  update(current => ({ ...current, filter, page: 0 }))
+                }}>
+                  <option value="all">All teams</option>
+                  <option value="unassigned">Unassigned</option>
+                  <option value="clinical">Clinical team</option>
+                  <option value="front_desk">Front desk</option>
+                </select>
+              </label>
+            }
+            summary={<>{tasks.length} open task{tasks.length === 1 ? '' : 's'}
+              {overdueCount > 0 && <> · {overdueCount} overdue</>}</>}>
             {worklist.rows.length === 0 ? (
               <p className="empty-message">{tasks.length ? 'No follow-up tasks match your search.' : 'No open follow-up tasks.'}</p>
             ) : (
@@ -171,49 +170,43 @@ function OpenFollowUpTasksWorklist({
                 {worklist.rows.map((task, row) => (
                   <li className="pending-lab-row" key={task.id}>
                     <div>
-                      <div className="pending-lab-title">
-                        <strong>{task.title}</strong>
-                        {task.is_overdue && (
-                          <span className="pending-lab-priority pending-lab-priority-urgent">
-                            Overdue
-                          </span>
-                        )}
+                      <div className="worklist-identity">
+                        <button
+                          className="schedule-patient-link"
+                          type="button"
+                          aria-describedby={'task-dob-' + task.id}
+                          data-task-link={task.id}
+                          onClick={() => void openTask(task, row)}
+                          aria-label={'Open chart for ' + task.patient_name}
+                        >
+                          {task.patient_name}
+                        </button>
+                        <PatientDob value={task.date_of_birth} id={'task-dob-' + task.id} />
                       </div>
-                      <p className="pending-lab-meta">
-                        {task.due_date ? (
-                          <>Due <time dateTime={task.due_date}>{task.due_date}</time></>
-                        ) : 'No due date'}
-                        {' · '}Added <time dateTime={task.created_at}>
-                          {task.created_at.slice(0, 10)}
-                        </time>
-                        {' · '}Task #{task.id} · {task.team?.replace('_', ' ') ?? 'Unassigned'} · {task.priority}
-                      </p>
-                      {task.details && (
-                        <p className="pending-lab-reason">{task.details}</p>
-                      )}
+                      <div className="pending-lab-title"><strong>{task.title}</strong></div>
+                      {task.details && <p className="pending-lab-reason">{task.details}</p>}
                     </div>
-                    <div className="pending-lab-patient">
-                      <button
-                        className="schedule-patient-link"
-                        type="button"
-                        aria-describedby={'task-dob-' + task.id}
-                        data-task-link={task.id}
-                        onClick={() => void openTask(task, row)}
-                        aria-label={'Open chart for ' + task.patient_name}
-                      >
-                        {task.patient_name}
-                      </button>
-                      <PatientDob value={task.date_of_birth} id={'task-dob-' + task.id} />
+                    <div className="worklist-timing">
+                      <p className="pending-lab-meta">{task.due_date
+                        ? <>Due <time dateTime={task.due_date}>{formatPortalDate(task.due_date, true)}</time></>
+                        : 'No due date'}</p>
+                      {task.is_overdue && <span className="pending-lab-priority pending-lab-priority-urgent">Overdue</span>}
+                      <p className="pending-lab-meta">{task.team === 'clinical' ? 'Clinical team' : task.team === 'front_desk' ? 'Front desk' : 'Unassigned'}
+                        {' · '}{task.priority === 'urgent' ? 'Urgent' : 'Routine'}</p>
+                      <small className="worklist-reference">Added {formatPortalDate(task.created_at.slice(0, 10), true)} · Task #{task.id}</small>
                     </div>
                   </li>
                 ))}
               </ol>
             )}
-          </>
+          </WorklistControls>
         )}
         <p className="pending-lab-disclaimer">
           These tasks do not send notifications.
         </p>
+        <button className="back-button" type="button" onClick={onBack}>
+          Patient directory
+        </button>
       </section>
     </main>
   )

@@ -53,9 +53,6 @@ def check_row(page, trace):
 
     search = page.get_by_role("searchbox", name="Search lab results")
     search.click()
-    key("Tab")
-    pager = page.get_by_role("navigation", name="Lab review pages")
-    expect(pager.get_by_role("button", name="Next")).to_be_focused()
     offset = trace.seek(0, 2)
     key("Tab")
     expect(patient).to_be_focused()
