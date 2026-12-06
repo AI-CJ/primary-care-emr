@@ -13,8 +13,6 @@ from typing import NamedTuple
 from fastapi import HTTPException
 
 RELEASE = "FY2027"
-EFFECTIVE_FROM = "2026-10-01"
-EFFECTIVE_THROUGH = "2027-09-30"
 CATALOG_PATH = Path(__file__).resolve().parent / "data" / "icd10cm-fy2027.tsv"
 CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9]{2,6}")
 CATALOG_SHA256 = "623c7f250b800aa44e5c34efd7c37f168ceb2c41f33a8de11f9a9b4b6115e353"

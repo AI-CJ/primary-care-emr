@@ -353,7 +353,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .worklist-grid .panel + .panel { margin-top: 0; }
 .worklist-count { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 0.8rem; border-radius: 14px; font-size: 1.25rem; font-weight: 850; }
 .terracotta-bg { color: var(--terracotta); background: var(--terracotta-soft); }
-.aqua-bg { color: var(--aqua); background: var(--aqua-soft); }
 .emerald-bg { color: var(--emerald); background: var(--emerald-soft); }
 .purple-bg { color: var(--purple); background: var(--purple-soft); }
 .worklist-card p { color: var(--muted); }

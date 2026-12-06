@@ -5,7 +5,7 @@ export type PortalSection = 'home' | 'messages' | 'billing' | 'documents' | 'hea
 
 export type ReportContext = { orderId: number; name: string; reportedAt: string }
 export type MessageLocation = { thread: number | null; composing: boolean; report?: ReportContext; subject?: string }
-export type PortalLocation = { section: PortalSection; messages: MessageLocation; visitsOffset?: number; referralsOffset?: number; source?: PlanSource; reportId?: number }
+type PortalLocation = { section: PortalSection; messages: MessageLocation; visitsOffset?: number; referralsOffset?: number; source?: PlanSource; reportId?: number }
 export const portalHome: PortalLocation = { section: 'home', messages: { thread: null, composing: false } }
 
 export const portalSections: SectionOption<PortalSection>[] = [

@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/AI-CJ/primary-care-emr/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/AI-CJ/primary-care-emr/actions/workflows/checks.yml)
 
-Primary Care EMR is a full-stack electronic medical record and patient portal for a fictional outpatient practice. The application brings scheduling, longitudinal patient charts, visit documentation, clinical orders, immunizations care coordination and patient accounts together in one workspace.
+Primary Care EMR is a full-stack electronic medical record and patient portal for a fictional outpatient practice. The application brings scheduling, longitudinal patient charts, visit documentation, clinical orders, immunizations, care coordination and patient accounts together in one workspace.
 
 **[Open the live EMR](https://ai-cj.github.io/primary-care-emr/)** · [Design rationale](docs/UX_DESIGN.md) · [Release audit](docs/UX_AUDIT.md)
 
@@ -40,7 +40,7 @@ The seed includes healthy patients and patients with multiple chronic conditions
 
 ### Patient portal
 
-The patient experience uses a lighter visual treatment and plain-language navigation. Home emphasizes the next appointment and common tasks. Patients can review their own recorded conditions, medications, allergies, vital signs, vaccinations, appointments, visits, released lab results, shared historical imaging reports, referrals and care goals. They can request appointment changes and save communication preferences. Clinical records are read-only from patient accounts; appointment requests require staff action. Staff have a chart-scoped read-only portal preview.
+The patient experience uses a lighter visual treatment and plain-language navigation. Home emphasizes the next appointment and common tasks. Patients can review their own recorded conditions, medications, allergies, vital signs, vaccinations, appointments, visits, released lab results, shared historical imaging reports, referrals and care goals. They can request appointment changes and medication renewals, ask about a specific lab result, message the office, their provider or billing, and submit outside records for review. Patients can also save their contact preferences. Staff must review appointment requests and make any changes to the schedule. Staff have a chart-scoped read-only portal preview.
 
 ### Billing
 
@@ -167,26 +167,9 @@ The build script prepares the official references, pinned browser runtime and lo
 
 ## Verification and release
 
-The November 28 optimization pass reduces initial JavaScript from 501,446 to 261,679 bytes and dashboard queue data from six responses totaling 73,417 bytes to one 78-byte response in the measured fixture. Larger clinical screens and diagnosis terminology load on demand. The first dashboard stays ready before sign-in, and inline chart editors now preserve keyboard focus. Local validation passed **405 backend tests, 48 frontend tests**, full packaged browser/clinical workflows, and expanded keyboard, narrow-screen, reduced-motion and forced-colors checks.
+The main-branch checks exercise the API and browser builds, PostgreSQL migrations, clinical workflows, accessibility and dependencies. After they pass, the Pages workflow publishes the tested commit and verifies the live workspace against its release manifest. [Main checks](https://github.com/AI-CJ/primary-care-emr/actions/workflows/checks.yml?query=branch%3Amain) · [Pages deployments](https://github.com/AI-CJ/primary-care-emr/actions/workflows/pages.yml) · [Live revision](https://ai-cj.github.io/primary-care-emr/release.json)
 
-See the [optimization review and comparable measurements](docs/OPTIMIZATION_2026-11-28.md) and [PR 93](https://github.com/AI-CJ/primary-care-emr/pull/93) for scope and evidence. The existing seven CI jobs and published-workspace verification remain release gates. Full Python startup is still the main delay; the controlled profile did not show a material reduction in complete cold workspace readiness.
-
-### Historical November 25 application release
-
-The audited application revision [`1b68e37`](https://github.com/AI-CJ/primary-care-emr/commit/1b68e37f8ed2adf144f4f7d67b10683656730688) passed all seven main-branch CI jobs and was deployed and verified on November 25, 2026, at 7:59 AM Eastern. The evidence below refers to that application revision, not to a subsequent documentation-only commit.
-
-| Check | Verified result |
-| --- | --- |
-| Backend tests | 400 passed |
-| Frontend tests | 41 passed; lint and production build passed |
-| PostgreSQL migration and API-backed browser workflow | Passed |
-| Browser-only clinical API, interactive workflow, startup profile and accessibility checks | Passed |
-| Historical static preview smoke | Passed |
-| npm dependency audit | Zero reported advisories in full and production trees |
-| Python dependency audit | Zero advisory or coverage findings across 29 server and 15 browser wheel distributions |
-| GitHub Pages verification | Exact revision, distributed notices, 400-chart search, clinician/patient workflows, historical reports, lab cancellation, preferences and reset |
-
-[Current pull request checks](https://github.com/AI-CJ/primary-care-emr/pull/115/checks) · [Historical main checks](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618206243) · [Published verification](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618722375) · [Engineering audit](docs/UX_AUDIT.md) · [Security review](docs/CLINICAL_SECURITY_REVIEW_2026-11-25.md)
+The [November 25 release audit](docs/UX_AUDIT.md) records the individual checks, screenshots and timings for that revision. The [November 28 optimization review](docs/OPTIMIZATION_2026-11-28.md) compares bundle size, dashboard requests and startup performance before and after that release.
 
 ### Run checks
 
@@ -214,22 +197,9 @@ python -m scripts.check_published_workspace --revision <full-commit-sha>
 
 The [November 28 comparison](docs/OPTIMIZATION_2026-11-28.md#measurements) uses the same controlled profiler for both builds. It measured a 0.314 s sign-in shell, 15.219 s cold workspace readiness and 0.158 s prepared sign-in under a shared 20 Mbit/s local payload budget with 40 ms per-request delay. These individual observations are not public-network guarantees. The five-second readiness stretch target remains unmet.
 
-The following table retains the earlier November 25 measurements for provenance; it is not the latest optimization comparison.
-
-Startup preparation starts before the user signs in. The runtime downloads its independent backend archive concurrently, derives the fixed demo account hashes without weakening the existing PBKDF2 parameters, and defers full medication and vaccine lookup assets until requested. The current build contains about 18.2 MiB of on-disk runtime assets, including 1,038,479 bytes of deferred diagnosis, medication and vaccine archives.
-
-| Measured procedure | Sign-in shell visible | Workspace ready | Prepared sign-in |
-| --- | ---: | ---: | ---: |
-| Local fresh-tab browser smoke | Not separately measured | 9.08 s | 0.40 s |
-| Controlled cold profile | 0.410 s | 16.303 s | 0.383 s |
-| Controlled cached-repeat profile | 0.127 s | 13.012 s | 0.378 s |
-| Published Pages browser | Not separately measured | 10.24 s | 0.40 s |
-
-Same-worker patient sign-in measured 0.17 s. The controlled profile uses a shared 20 Mbit/s local payload budget and a 40 ms delay per request; it observed 19,201,069 bytes served cold and 9,605,141 bytes on the cached repeat. These are measured observations from CI, not guaranteed timings or an assertion of a controlled speedup over the original release. Runtime initialization remains above the five-second stretch target. Network quality, CPU and browser cache behavior affect readiness. [Profile source](scripts/profile_browser_startup.py) · [Main measurements](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618206243/job/139219037552)
-
 ## Reference screenshots
 
-The [verified application screenshot archive](https://github.com/AI-CJ/primary-care-emr/actions/runs/45618206243/artifacts/15022229992) contains 14 actual Chromium captures, including the staff and patient sign-in screens, dashboard, chart, directory, coded health record, prior imaging, vaccination history, settings and mobile workflows. These are rendered application captures, not mockups. The archive is retained for 30 days; the [frontend screenshot instructions](frontend/README.md#capture-reference-screenshots) explain how to reproduce it. Current main-branch runs also publish the `emr-workspace-screenshots` artifact.
+Successful main-branch checks publish desktop and mobile Chromium captures in the `emr-workspace-screenshots` artifact for 30 days. The [frontend screenshot instructions](frontend/README.md#capture-reference-screenshots) explain how to reproduce them locally.
 
 ## Repository guide
 
@@ -255,9 +225,9 @@ The [verified application screenshot archive](https://github.com/AI-CJ/primary-c
 - Only fictional records belong in the application, repository, screenshots and logs.
 - The public workspace is disposable and has no durable shared storage. Its browser-side checks are not production security controls.
 - The local API has authorization, session revocation, chart lifecycle safeguards and privacy-minimal audit events. Neither mode has received an independent penetration test or HIPAA compliance assessment. Passing advisory scans do not rule out unknown vulnerabilities.
-- Manual screen-reader speech testing and representative clinician/patient usability evaluation remain outstanding. Some chart and interactive worklist screens still require substantial vertical scrolling; follow-up, care-goal and referral queues now use bounded pages. Automated checks do not establish full WCAG conformance.
+- CI verifies spoken patient and test identification in the lab review queue with Orca. Broader manual screen-reader testing and representative clinician/patient usability evaluation remain outstanding. Some chart and interactive worklist screens still require substantial vertical scrolling; follow-up, care-goal and referral queues now use bounded pages. Automated checks do not establish full WCAG conformance.
 - Patient histories and imaging findings are fictional and not independently physician-validated. Imaging records contain report text, not diagnostic images or PACS/DICOM integration. Historical background and imaging records are read-only in this release.
-- Terminology lookup is not electronic prescribing, dosing or interaction checking, clinical decision support, vaccine eligibility forecasting or registry reporting. Payment processing, payer eligibility checks, insurance claim submission, secure messaging and external clinical integrations are outside scope.
+- Terminology lookup is not electronic prescribing, dosing or interaction checking, clinical decision support, vaccine eligibility forecasting or registry reporting. Payment processing, payer eligibility checks, insurance claim submission, message delivery to outside services and other external clinical integrations are outside scope.
 
 The repository is public; third-party packages retain their own licenses. Distributed notices are included with the public build at [third-party-notices](https://ai-cj.github.io/primary-care-emr/third-party-notices/README.txt). No repository-level license is declared.
 

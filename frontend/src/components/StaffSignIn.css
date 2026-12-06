@@ -3,16 +3,11 @@
 .sign-in-intro { padding: clamp(24px, 3.2vw, 42px); background: radial-gradient(ellipse at 90% 100%, #20594d 0, transparent 58%), linear-gradient(150deg, #182a31, #17453e 88%); color: #d6e9e4; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .sign-in-brand { display: flex; align-items: center; gap: 12px; color: white; font-weight: 700; font-size: 1.08rem; margin-bottom: 26px; }
 .sign-in-brand svg { flex-shrink: 0; }
-.sign-in-kicker { color: #a8ded0; font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; margin: 0 0 12px; font-weight: 700; }
-.sign-in-kicker::after { content: ""; display: block; width: 42px; height: 3px; margin-top: 12px; background: #e1ac91; border-radius: 2px; }
 .sign-in-intro .sign-in-headline { color: white; font-size: clamp(1.8rem, 3vw, 2.7rem); line-height: 1.12; letter-spacing: -.045em; margin: 0; font-weight: 670; }
-.sign-in-intro p:not(.sign-in-kicker, .sign-in-headline) { margin: 12px 0 0; max-width: 38ch; font-size: 1rem; line-height: 1.6; }
+.sign-in-intro p:not(.sign-in-headline) { margin: 12px 0 0; max-width: 38ch; font-size: 1rem; line-height: 1.6; }
 .care-illustration { display: block; width: 100%; max-height: 210px; height: auto; margin: 18px 0 0; }
-.sign-in-intro-rule { height: 1px; background: #527773; margin-top: 16px; }
-.sign-in-intro .sign-in-intro-detail { color: #c4ded7; font-size: .85rem; }
 .sign-in-panel { min-width: 0; padding: clamp(24px, 3vw, 40px); align-self: center; }
 .sign-in-panel h1 { color: #20363a; font-size: clamp(1.75rem, 2.7vw, 2.3rem); line-height: 1.15; letter-spacing: -.035em; margin: 9px 0 12px; }
-.sign-in-eyebrow { margin: 0; color: #216557; font-size: .76rem; letter-spacing: .085em; text-transform: uppercase; font-weight: 700; }
 .sign-in-description { color: #495d60; margin: 0 0 14px; font-size: .96rem; line-height: 1.5; }
 .account-choices { display: grid; gap: 10px; margin: 0 0 18px; }
 .sign-in-panel button { cursor: pointer; font: inherit; }
@@ -38,14 +33,9 @@
 .sign-in-status-ready::before { background:#26735f; }
 .sign-in-status-unavailable { color:#873c2e; background:#fff5ef; border-color:#dfbdaf; }
 .sign-in-status-unavailable::before { background:#a54c34; }
-.sign-in-panel .sign-in-switch { min-height: 44px; padding: 8px 0; margin-top: 7px; background: transparent; border: 0; color: #195e50; text-decoration: underline; text-underline-offset: 3px; text-align: left; font-weight: 650; }
 .sign-in-panel :is(button, input):focus-visible { outline: 3px solid #167760; outline-offset: 3px; }
 .sign-in-patient .sign-in-intro { background: radial-gradient(ellipse at 0 0, #faf6e9 0, transparent 58%), linear-gradient(150deg, #edf5e8, #cce8db); color: #345d51; }
 .sign-in-patient .sign-in-brand, .sign-in-patient .sign-in-intro .sign-in-headline { color: #214d41; }
-.sign-in-patient .sign-in-kicker, .sign-in-patient .sign-in-intro-detail { color: #315d50; }
-.sign-in-patient .sign-in-intro-rule { background: #a3c6b8; }
-.sign-in-patient .account-choice-icon { background:#e3f2e9; }
-.sign-in-patient .sign-in-kicker::after { background:#b66d50; }
 .sign-in-patient .sign-in-panel :is(label, input, button) { font-size: 1rem; }
 .sign-in-patient .account-choices small { font-size: .95rem; }
 @media (max-width: 680px) {
@@ -53,7 +43,7 @@
   .sign-in-layout { display: block; border-radius: 16px; }
   .sign-in-intro { padding: 17px 22px; }
   .sign-in-brand { margin-bottom: 0; }
-  .sign-in-intro :is(h2, p, .sign-in-intro-rule, .care-illustration) { display: none; }
+  .sign-in-intro :is(h2, p, .care-illustration) { display: none; }
   .sign-in-panel { padding: 24px 20px; }
 }
 

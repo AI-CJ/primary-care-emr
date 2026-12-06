@@ -1,7 +1,7 @@
 import type { PortalLabOrder, PortalLabResult } from './types'
 
 // SQLite stores UTC without an offset. PostgreSQL includes the connection's offset.
-export function reportInstant(stamp: string) {
+function reportInstant(stamp: string) {
   return new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(stamp) ? stamp : stamp + 'Z')
 }
 

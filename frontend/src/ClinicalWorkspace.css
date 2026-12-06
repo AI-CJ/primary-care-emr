@@ -34,19 +34,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   min-width: 0;
 }
 .workspace-brand strong { color: white; font-size: 1rem; letter-spacing: 0.015em; }
-.workspace-mark {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: #193d34;
-  background: #b0dbce;
-  font-size: 1.35rem;
-  line-height: 1;
-  font-weight: 700;
-}
 .workspace-product { color: #c3d2d7; font-size: 0.8rem; padding-left: 12px; border-left: 1px solid #52636a; }
 .session-account { display: flex; flex-direction: column; align-items: flex-end; gap: 0; min-width: 0; }
 .session-account strong { color: #fff; font-size: 0.85rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -666,11 +653,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .role-patient { background: #fcf9f3; --portal-canvas: #fcf9f3; --focus-ring: #235f50; }
 .role-patient .session-bar { background: #fffdf8; border-bottom: 1px solid #d6dfd2; }
 .role-patient .portal-header { border: 0; background: transparent; padding: .5rem 0; box-shadow: none; }
-.role-patient .portal-welcome { display: grid; grid-template-columns: minmax(0,1fr) minmax(135px,27%); align-items: center; gap: 1rem; overflow: hidden; padding: 0 0 0 clamp(1.2rem,3.3vw,3rem); background: #ecf3e8; border: 1px solid #c9d8c5; border-radius: 24px; }
-.role-patient .portal-welcome > div { padding-block: 1.5rem; }
-.role-patient .portal-welcome h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; font-size: clamp(2rem,4vw,3.1rem); letter-spacing: -.04em; }
-.role-patient .portal-welcome p:last-child { max-width: 48ch; }
-.role-patient .portal-welcome .care-illustration { display: block; align-self: end; width: 100%; max-height: 180px; margin: 0; }
 .role-patient .portal-next-visit { background: #fffdfa; border: 1px solid #d4c6ad; border-left: 5px solid #a66c45; color: #423b30; box-shadow: none; }
 .role-patient .portal-next-visit :is(h2,p,.next-visit-date) { color: #473a2d; }
 .role-patient .portal-next-visit button { color: white; background: #2b6555; border: 1px solid #2b6555; }
@@ -681,17 +663,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .role-patient .portal-task:nth-child(3n+1) .portal-task-icon { background: #f5e5d9; color: #794a32; }
 .role-patient .portal-task:nth-child(3n) .portal-task-icon { background: #e7eaf4; color: #4c5778; }
 @media (max-width: 540px) {
-  .role-patient .portal-welcome { grid-template-columns: minmax(0,1fr); position: relative; }
-  .role-patient .portal-welcome > div { padding-right: 20%; }
-  .role-patient .portal-welcome .care-illustration { position: absolute; width: 22%; right: 0; bottom: 0; }
   .role-workspace .dashboard-queue strong.queue-count-unavailable { font-size: .85rem; }
 }
-
-.arrival-list { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: .9rem; }
-.arrival-list h3 { margin: 0; font-size: .96rem; }
-.arrival-list p, .arrival-list ul { margin: .4rem 0 0; font-size: .9rem; color: var(--text-muted); }
-.arrival-list ul { list-style: none; padding: 0; }
-.arrival-list li { display: flex; align-items: baseline; gap: .65rem; padding-block: .25rem; }
 
 .session-bar .workspace-home-action { min-height: 44px; }
 

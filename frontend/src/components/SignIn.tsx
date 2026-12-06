@@ -3,7 +3,7 @@ import { API_BASE_URL, BROWSER_MODE, apiFetch, getApiErrorMessage, setAccessToke
 import demoPatients from '../../../backend/data/demo-patients.json'
 import './StaffSignIn.css'
 import clinicWelcome from '../assets/practice-welcome.webp'
-import { BrandMark, CareIllustration } from './BrandArtwork'
+import { BrandMark, StaffSignInIllustration } from './BrandArtwork'
 import { WorkspaceIcon } from './WorkspaceIcon'
 
 export type SignedInAccount = {
@@ -107,7 +107,7 @@ export default function SignIn({ mode, onModeChange, onSignedIn }: SignInProps) 
           <p className="sign-in-headline">{mode === 'patient' ? 'Your patient portal' : 'Clinical workspace'}</p>
           <p>{mode === 'patient' ? 'Your appointments, health records and billing in one place.' : 'Patient records, clinical documentation and practice operations.'}</p>
         </div>
-        {mode === 'patient' ? <img className="clinic-photo" src={clinicWelcome} alt="" fetchPriority="high" /> : <CareIllustration patient={false} />}
+        {mode === 'patient' ? <img className="clinic-photo" src={clinicWelcome} alt="" fetchPriority="high" /> : <StaffSignInIllustration />}
       </div>
       <section className="sign-in-panel" aria-labelledby="sign-in-title">
         <div className="workspace-switch" role="group" aria-label="Sign-in workspace">

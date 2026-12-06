@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 
-export type ReferenceKind = 'rxnorm' | 'cvx' | 'mvx'
+type ReferenceKind = 'rxnorm' | 'cvx' | 'mvx'
 export type ReferenceChoice = { code: string; name: string; kind: string; release: string; short_name?: string }
 type Entry = Omit<ReferenceChoice, 'release'>
 type Result = { query: string; status: 'ready'; release: string; results: Entry[] }

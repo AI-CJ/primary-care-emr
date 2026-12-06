@@ -52,14 +52,13 @@ function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen:
   </section>
 }
 
-export default function PortalHome({ onNavigate, onReport, onThread, patientId, active = true }: { onNavigate: (section: PortalSection) => void; onReport: (id?: number) => void; onThread?: (id: number) => void; patientId?: number; active?: boolean }) {
+export default function PortalHome({ onNavigate, onReport, onThread, patientId }: { onNavigate: (section: PortalSection) => void; onReport: (id?: number) => void; onThread?: (id: number) => void; patientId?: number }) {
   const taskId = useId()
-  const inbox = useResource<{ id: number; subject: string; awaiting_staff: boolean }[]>('/portal/messages', 0, 'Messages could not be loaded.', active && patientId === undefined)
+  const inbox = useResource<{ id: number; subject: string; awaiting_staff: boolean }[]>('/portal/messages', 0, 'Messages could not be loaded.', patientId === undefined)
   const reply = inbox.data?.find(thread => !thread.awaiting_staff)
   const [result, setResult] = useState<AppointmentState>({ status: 'loading' })
   const [refresh, setRefresh] = useState(0)
   useEffect(() => {
-    if (!active) return
     const controller = new AbortController()
     async function load() {
       setResult({ status: 'loading' })
@@ -75,7 +74,7 @@ export default function PortalHome({ onNavigate, onReport, onThread, patientId, 
     }
     void load()
     return () => controller.abort()
-  }, [patientId, active, refresh])
+  }, [patientId, refresh])
 
   const { todayOpen, upcoming } = groupPortalAppointments(result.status === 'ready' ? result.appointments : [], localDate())
   const next = upcoming[0]
@@ -112,7 +111,7 @@ export default function PortalHome({ onNavigate, onReport, onThread, patientId, 
         </button>)}
     </nav>}
     {patientId === undefined && <img className="portal-home-photo" src={clinicWelcome} alt="" loading="lazy" />}
-    {active && <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={onReport} />}
+    <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={onReport} />
     </div>
     <div className="portal-directory"><h2 className="portal-home-heading">Explore your portal</h2>
     <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing', 'messages'].includes(action.section)).map(action =>
