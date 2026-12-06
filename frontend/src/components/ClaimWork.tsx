@@ -11,7 +11,7 @@ const stages = {
 type Stage = keyof typeof stages
 type ClaimEvent = { stage: Exclude<Stage, 'review'>; at: string; operator: string; note?: string;
   amount_cents?: number; payer?: string; payer_cents?: number; adjustment_cents?: number }
-export type Visit = { id: number; patient: string; date_of_birth: string; patient_id: number; service_on: string; reason: string;
+type Visit = { id: number; patient: string; date_of_birth: string; patient_id: number; service_on: string; reason: string;
   payer: string | null; stage: Stage; history: ClaimEvent[] }
 
 function ClaimDetail({ visit, refresh }: { visit: Visit; refresh: () => void }) {

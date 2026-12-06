@@ -71,14 +71,6 @@
   .portal-home .portal-directory .portal-task-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Patient home uses natural light and warmer surfaces. Staff workspaces keep the schedule prominent. */
-.role-patient .portal-header.portal-welcome {
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-  padding: 0; gap: 0; border-radius: 18px; background: #ecf0e5;
-  border-color: #c9d7c8; box-shadow: 0 3px 16px #2146330b;
-}
-.portal-header.portal-welcome > div { padding: clamp(20px,3.2vw,44px); }
-.portal-welcome-photo { width: 100%; height: 100%; min-height: 158px; max-height: 255px; align-self: stretch; object-fit: cover; object-position: 50% 57%; }
 .role-patient .portal-shell .portal-next-visit { background: #164d43; border: 1px solid #174d41; color: #fff; }
 .role-patient .portal-shell .portal-next-visit :is(h2, p, time) { color: #fff; }
 .role-patient .portal-shell .portal-next-visit .portal-next-label { color: #ccede0; }
@@ -104,11 +96,6 @@
   .role-patient .portal-shell > .section-nav { display: flex; flex-wrap: wrap; align-items: stretch; gap: 3px; padding: 4px; }
   .role-patient .portal-shell > .section-nav button { flex: 1 1 auto; width: auto; padding-inline: .6rem; min-height: 44px; }
 }
-@media (max-width:540px) {
-  .role-patient .portal-header.portal-welcome { grid-template-columns: 1fr; }
-  .role-patient .portal-header.portal-welcome > div { padding: 1rem 1.15rem; }
-  .portal-welcome-photo { max-height: 76px; min-height: 76px; object-position: 50% 53%; }
-}
 
 .chart-workbench .chart-identity { background: var(--surface); border-inline-start: 4px solid var(--deep-sea); }
 .chart-context-label { display: flex; gap: .6rem; align-items: center; margin: 0 0 .55rem; }
@@ -117,13 +104,6 @@
 .chart-workbench .chart-demographics { padding-top: .55rem; border-top: 1px solid var(--border); }
 .chart-demographics dd { font-variant-numeric: tabular-nums; }
 .role-workspace :is(.portal-section-heading h2, .portal-header h1, .chart-section-heading h2) { width: fit-content; max-width: 100%; }
-
-.role-patient .portal-header.portal-welcome { isolation: isolate; position: relative; display: grid; grid-template-columns: minmax(0,1fr); border: 0; background: #163e35; min-height: clamp(11rem,19vw,16rem); }
-.role-patient .portal-header.portal-welcome > div { z-index: 1; color: white; align-self: end; padding: clamp(1.4rem,3vw,2.8rem); max-width: min(38rem,95%); }
-.role-patient .portal-header.portal-welcome :is(h1,p) { color: #fff; }
-.role-patient .portal-header.portal-welcome .portal-eyebrow { color: #c3e9cd; }
-.role-patient .portal-welcome-photo { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 100%; max-height: none; object-position: center 51%; z-index: -2; }
-.role-patient .portal-welcome::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(80deg,#12362ff7 12%,#16392fed 35%,#20453847 74%); }
 .role-patient .portal-reading-content { min-width: 0; }
 .role-patient .portal-feed { position: relative; padding-left: 1.2rem; border-left: 1px solid #78998a; margin-left: .3rem; }
 .role-patient .portal-feed > section { position: relative; }
@@ -180,17 +160,11 @@
   .section-picker select:focus-visible { outline: 3px solid #167289; outline-offset: 2px; }
 }
 
-/* The welcome photograph and frequently used destinations share the first screen. */
-.role-patient .portal-header.portal-welcome { min-height: clamp(5.75rem, 10vw, 9rem); margin-bottom: 0; }
-.role-patient .portal-header.portal-welcome > div { align-self: center; padding: 1rem clamp(1rem, 3vw, 2rem); }
-.role-patient .portal-header.portal-welcome h1 { font-size: clamp(1.45rem, 3vw, 2.6rem); margin: .15rem 0 0; }
 .portal-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .65rem 0 1rem; }
 .role-patient .portal-shortcuts button { display: flex; align-items: center; justify-content: center; gap: .55rem; min-height: 48px; min-width: 0; padding: .5rem .2rem; background: #faf6ec; color: #254c3f; border: 1px solid #b9c8b9; border-radius: .5rem; font-family: inherit; font-size: .95rem; line-height: 1.2; font-weight: 650; cursor: pointer; }
 .role-patient .portal-shortcuts button:hover { background: #e7eee3; }
 .role-patient .portal-shortcuts button:focus-visible { outline: 3px solid #126879; outline-offset: 2px; }
 @media (max-width: 600px) {
-  .role-patient .portal-header.portal-welcome { min-height: 4.7rem; }
-  .role-patient .portal-header.portal-welcome > div { max-width: 74%; padding: .55rem .9rem; }
   .role-patient .portal-shortcuts button { flex-direction: column; gap: .22rem; font-size: .84rem; }
   .role-patient .portal-next-visit { padding: .9rem; }
   .role-patient .portal-next-visit .home-visit-group { padding-block-start: .4rem; }

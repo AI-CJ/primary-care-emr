@@ -376,15 +376,10 @@ export type AppointmentStatusChange = {
 }
 
 
-export type SchedulePatient = Pick<
+type SchedulePatient = Pick<
   Patient,
   'id' | 'first_name' | 'preferred_name' | 'last_name' | 'date_of_birth'
 >
-
-export type ScheduleEntry = {
-  appointment: Appointment
-  patient: SchedulePatient
-}
 
 export type DailyScheduleEntry = {
   appointment: PatientAppointment

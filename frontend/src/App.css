@@ -1162,14 +1162,6 @@
 
 /* Clinic daily schedule */
 
-.search-header-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .schedule-panel {
   width: min(1060px, 100%);
 }
@@ -1244,8 +1236,7 @@
   font-weight: 700;
 }
 
-.schedule-time span,
-.schedule-dob {
+.schedule-time span {
   color: var(--text-muted);
   font-size: 0.85rem;
 }
@@ -1281,11 +1272,6 @@
 }
 
 @media (max-width: 600px) {
-  .search-header-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .clinic-schedule-row {
     grid-template-columns: 1fr;
     gap: 9px;

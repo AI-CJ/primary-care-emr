@@ -1,4 +1,4 @@
-export const WORKLIST_PAGE_SIZE = 6
+const WORKLIST_PAGE_SIZE = 6
 
 /** Keep the API's clinical ordering while searching the complete worklist. */
 export function filterWorklist<T>(rows: readonly T[], query: string, searchText: (row: T) => string): T[] {

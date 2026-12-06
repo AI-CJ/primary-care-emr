@@ -72,7 +72,7 @@
 .billing .bill-actions { align-items: center; }
 .billing .bill-actions [aria-pressed=true] { background: #225e4f; color: white; }
 
-.role-admin .billing { --bill-ink: #553765; --bill-wash: #f3edf5; }
+.role-admin .billing { --bill-ink: #553765; }
 .role-admin .billing-panel { border-color: #d8ccdd; border-radius: 10px; }
 .role-admin .billing .bill-balance { color: #42284c; background: #f3edf5; border-color: #c9b7cf; }
 .role-admin .billing .bill-balance small { color: #684c70; }
@@ -90,7 +90,6 @@
 .billing-desk-totals dt { color: #e8ddea; font-size: .8rem; }
 .billing-desk-totals dd { color: #fff; font-size: clamp(1.2rem,2vw,1.75rem); font-weight: 650; font-variant-numeric: tabular-nums; }
 .billing .billing-desk-masthead button { background: #55485e; color: white; border-color: #bbabbe; }
-.billing .billing-assistance-link { display: inline-flex; align-items: center; min-height: 44px; padding: .35rem .4rem; color: #553765; }
 @media (max-width:700px) {
   .billing-desk-masthead { align-items: flex-start; justify-content: space-between; gap: .8rem; }
   .billing .billing-desk-totals { flex-basis: 100%; order: 1; margin: 0; }

@@ -1,6 +1,6 @@
 import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
 
-export type WorklistLocation = { query: string; page: number; filter: string }
+type WorklistLocation = { query: string; page: number; filter: string }
 export const initialWorklist: WorklistLocation = { query: '', page: 0, filter: 'all' }
 export const WorklistLocationContext = createContext<{
   location: WorklistLocation
