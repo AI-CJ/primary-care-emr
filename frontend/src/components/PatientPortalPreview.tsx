@@ -31,8 +31,7 @@ type PortalOverview = {
 }
 
 function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
-  const [section, setSection] = useState<PortalSection>('health')
-  const [hasOpenedHome, setHasOpenedHome] = useState(false)
+  const [section, setSection] = useState<PortalSection>('home')
   const [visitsOffset, setVisitsOffset] = useState(0)
   const [referralsOffset, setReferralsOffset] = useState(0)
   const [reportId, setReportId] = useState<number>()
@@ -42,7 +41,6 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
 
   function navigate(next: PortalSection) {
     if (next === section) return
-    if (next === 'home') setHasOpenedHome(true)
     setReportId(undefined)
     setSource(undefined)
     moveFocus.current = true
@@ -59,8 +57,10 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
+  const showingHealth = section === 'health'
 
   useEffect(() => {
+    if (!showingHealth) return
     const controller = new AbortController()
 
     async function loadRecords<T>(resource: string): Promise<T> {
@@ -99,22 +99,21 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
 
     void loadOverview()
     return () => controller.abort()
-  }, [patient.id, reloadCount])
+  }, [patient.id, reloadCount, showingHealth])
 
   const displayName = (patient.preferred_name || patient.first_name) + ' ' + patient.last_name
 
   return (
     <main className="portal-preview patient-workspace">
       <div className={section === 'home' ? 'portal-shell' : 'portal-shell preview-reading-room'}>
-        <button type="button" className="back-button" onClick={onBack}>
-          ← Back to staff chart
-        </button>
-        <header className="portal-header">
-          <p className="portal-eyebrow">Patient portal preview</p>
-          <h1>Welcome, {displayName}</h1>
-          <p><PatientDob value={patient.date_of_birth} /> · Chart #{patient.id}</p>
+        <header className="staff-preview-strip">
+          <div>
+            <p>Read-only patient portal preview</p>
+            <h1>{displayName}</h1>
+            <span><PatientDob value={patient.date_of_birth} /> · Chart #{patient.id}</span>
+          </div>
+          <button type="button" className="back-button" onClick={onBack}>← Back to staff chart</button>
         </header>
-        <p className="portal-help">Staff preview of the patient view. You remain signed in as staff.</p>
 
         {section !== 'home' && <SectionNavigation label="Patient portal preview sections" compactLabel="Preview section"
           options={portalSections.filter((option) => !['preferences', 'billing', 'messages'].includes(option.id))}
@@ -123,8 +122,8 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
           {portalSections.find(option => option.id === section)?.label}
         </h2>
 
-        {isLoading && <p role="status">Loading health summary...</p>}
-        {error && (
+        {showingHealth && isLoading && <p role="status">Loading health summary...</p>}
+        {showingHealth && error && (
           <div className="portal-message">
             <p role="alert">{error}</p>
             <button
@@ -138,22 +137,20 @@ function PatientPortalPreview({ patient, onBack }: PatientPortalPreviewProps) {
         )}
 
         {section === 'documents' && <Documents patientId={patient.id} />}
-        {hasOpenedHome && (
-          <div hidden={section !== 'home'}>
-            <PortalHome
-              key={patient.id}
-              patientId={patient.id}
-              onNavigate={navigate}
-              onReport={id => {
-                navigate('results')
-                setReportId(id)
-              }}
-            />
-          </div>
-        )}
-        {section !== 'home' && !isLoading && overview && (
+        <div hidden={section !== 'home'}>
+          <PortalHome
+            key={patient.id}
+            patientId={patient.id}
+            onNavigate={navigate}
+            onReport={id => {
+              navigate('results')
+              setReportId(id)
+            }}
+          />
+        </div>
+        {section !== 'home' && (
           <div className="portal-grid" key={section}>
-            {section === 'health' && <>
+            {showingHealth && overview && <>
               <PortalProblemList problems={overview.problems} />
               <PortalMedications key={patient.id} patientId={patient.id} medications={overview.medications} />
               <PortalAllergies allergies={overview.allergies} />

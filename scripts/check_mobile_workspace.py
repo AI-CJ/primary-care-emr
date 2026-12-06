@@ -18,7 +18,7 @@ def exercise_chart_transactions(page, capture):
     def tap(name, scope=page):
         scope.get_by_role("button", name=name, exact=True).tap()
 
-    tap("Appointments", chart)
+    chart.get_by_role("combobox", name="Chart section", exact=True).select_option(label="Appointments")
     appointments = page.get_by_role("region", name="Appointments", exact=True)
     tap("+ Schedule Appointment", appointments)
     reason = "Mobile scheduling follow-up"
@@ -46,7 +46,7 @@ def exercise_chart_transactions(page, capture):
     tap("View status history", today)
     expect(today).to_contain_text("Checked in", ignore_case=True)
 
-    tap("Care plan", chart)
+    chart.get_by_role("combobox", name="Chart section", exact=True).select_option(label="Care plan")
     title = "Bring the home readings to the follow-up"
     tap("+ Add Goal")
     page.get_by_label("Goal *", exact=True).fill(title)
@@ -57,9 +57,9 @@ def exercise_chart_transactions(page, capture):
     tap("Add Progress Update", goal)
     expect(goal.get_by_text("Patient brought the written readings.", exact=True)).to_be_visible()
     expect(goal.get_by_label("New progress note *")).to_have_value("")
-    tap("Visit notes", chart)
+    chart.get_by_role("combobox", name="Chart section", exact=True).select_option(label="Visit notes")
     expect(page.locator(".chart-section-heading h2")).to_have_text("Visit notes")
-    tap("Care plan", chart)
+    chart.get_by_role("combobox", name="Chart section", exact=True).select_option(label="Care plan")
     task_name = "Review the home log"
     tap("+ Add Task")
     page.get_by_label("Task *", exact=True).fill(task_name)
@@ -81,7 +81,7 @@ def exercise_chart_transactions(page, capture):
     expect(goal.locator(".care-goal-status")).to_have_text("Completed")
     expect(goal.locator(".care-goal-notes")).to_contain_text("Readings reviewed at follow-up.")
 
-    tap("Visit notes", chart)
+    chart.get_by_role("combobox", name="Chart section", exact=True).select_option(label="Visit notes")
     note = page.locator(".encounter-row").filter(has_text="Annual physical").first
     note.get_by_text("View note", exact=True).tap()
     referrals = note.get_by_role("region", name="Visit referrals")
@@ -214,19 +214,22 @@ def tour(url, width, screenshots=None, *, engine="chromium"):
                     page.get_by_role("button", name=re.compile("Lee, Jordan")).tap()
                     chart = page.get_by_role("navigation", name="Patient chart sections")
                     expect(chart).to_be_visible()
-                    tabs = chart.get_by_role("button").all_text_contents()
+                    page.evaluate("scrollTo(0, 0)")
+                    first_condition = page.get_by_role("region", name="Active conditions").locator("li strong").first
+                    expect(first_condition).to_be_in_viewport(ratio=1)
+                    sections = chart.get_by_role("combobox", name="Chart section", exact=True)
+                    tabs = sections.locator("option").all_text_contents()
                     assert len(tabs) == (9 if role == "Administrator" else 8), tabs
                     for tab in tabs:
-                        link = button(tab, chart)
-                        link.tap()
-                        expect(link).to_have_attribute("aria-current", "page")
+                        sections.select_option(label=tab)
+                        expect(sections.locator("option:checked")).to_have_text(tab)
                         capture(role + " chart " + tab, page.locator(".chart-section-heading"))
                     if role == "Clinician":
                         exercise_chart_transactions(page, capture)
+                    page.get_by_text("Chart actions", exact=True).tap()
                     button("Preview Patient Portal").tap()
                     preview = page.get_by_role("navigation", name="Patient portal preview sections")
                     expect(preview).to_be_visible()
-                    preview.get_by_label("Preview section").select_option(label="Home")
                     expect(preview.locator("button strong").first).to_be_visible()
                     preview_sections = preview.locator("button strong").all_text_contents()
                     assert len(preview_sections) == 6, preview_sections

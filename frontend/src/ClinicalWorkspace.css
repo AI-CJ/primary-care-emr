@@ -338,12 +338,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Overview: compact current-state summary above the longitudinal record. */
 .clinical-snapshot { grid-column:1 / -1; min-width:0; margin-bottom:4px; }
-.clinical-snapshot-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:0 0 12px; }
-.clinical-snapshot-heading h3 { margin:0; font-size:1rem; color:var(--onyx); }
-.clinical-snapshot-heading p { margin:3px 0 0; color:var(--text-muted); font-size:.84rem; }
 .clinical-snapshot-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:start; }
 .snapshot-card { padding:16px; min-width:0; overflow-wrap:anywhere; border-top:3px solid #82ae9e; }
-.snapshot-card h4 { color:var(--onyx); margin:0 0 9px; font-size:1rem; font-weight:700; }
+.snapshot-card h3 { color:var(--onyx); margin:0 0 9px; font-size:1rem; font-weight:700; }
 .snapshot-card p { margin:7px 0; font-size:.84rem; }
 .snapshot-card .snapshot-count { color:#245e52; font-size:.8rem; font-weight:650; }
 .snapshot-card ul { margin:8px 0 0; list-style:none; padding:0; }
@@ -512,8 +509,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .immunization-form input, .immunization-form textarea, .immunization-form select { max-width: 100%; min-width: 0; }
 .immunization-list { list-style: none; display: grid; gap: 12px; padding: 0; margin: 16px 0 0; }
 .immunization-list > li { min-width: 0; border: 1px solid var(--border); border-radius: var(--surface-radius); padding: 16px; background: #f8faf9; }
-.immunization-row-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.immunization-row-heading strong { flex: 1 1 240px; min-width: 0; color: var(--onyx); }
 .immunization-details { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 14px 0; }
 .immunization-details dt { color: var(--text-muted); font-size: .83rem; font-weight: 650; }
 .immunization-details dd { margin: 4px 0 0; }
@@ -552,7 +547,6 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .patient-chart > .section-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .patient-chart > .section-nav button { min-width: 0; overflow-wrap: anywhere; }
   .patient-chart > .section-nav button:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .clinical-snapshot-heading { gap: 8px; }
   .snapshot-card { padding: 14px; }
   .snapshot-card li { padding: 6px 0; }
   .snapshot-card[aria-labelledby="snapshot-vitals"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
@@ -584,6 +578,11 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .document-library { grid-column: 1 / -1; min-width: 0; }
 .document-filters, .document-form { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-block: 1rem; }
 .document-filters .form-field { flex: 1 1 12rem; }
+.lab-history-summary { cursor: pointer; padding: .45rem 0; min-height: 44px; font-variant-numeric: tabular-nums; }
+.document-month { margin: 1rem 0 .3rem; color: var(--text-muted); font-size: .88rem; }
+.document-list .document-status { color: var(--deep-sea); font-weight: 650; }
+.vaccination-summary { padding-block: .45rem; min-height: 44px; cursor: pointer; }
+.vaccination-summary .portal-record-status { display: inline-block; margin-inline-start: .4rem; }
 .document-list { list-style: none; padding: 0; margin: 0; }
 .document-list li { border-top: 1px solid var(--border, #cbd6d5); }
 .document-list summary { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .4rem 1rem; padding: .8rem .25rem; cursor: pointer; }

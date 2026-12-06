@@ -8,11 +8,11 @@ from playwright.sync_api import expect, sync_playwright
 if __package__:
     from .check_worklist_usability import exercise_worklist_usability
     from .check_screen_loading import exercise_screen_loading
-    from .check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations, open_staff_destination, open_portal_destination
+    from .check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations, open_staff_destination, open_portal_destination, open_chart_section, expect_chart_section
 else:
     from check_worklist_usability import exercise_worklist_usability
     from check_screen_loading import exercise_screen_loading
-    from check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations, open_staff_destination, open_portal_destination
+    from check_workspace_navigation import exercise_workspace_navigation, verify_home_destinations, open_staff_destination, open_portal_destination, open_chart_section, expect_chart_section
 
 URL = "http://127.0.0.1:4174/primary-care-emr/"
 TIMEOUT = 120_000
@@ -31,10 +31,8 @@ def search(page, name):
 
 
 def chart_section(page, name):
-    nav = page.get_by_role("navigation", name="Patient chart sections")
-    button = nav.get_by_role("button", name=name, exact=True)
-    button.click()
-    expect(button).to_have_attribute("aria-current", "page")
+    open_chart_section(page, name)
+    expect_chart_section(page, name)
 
 
 def portal_section(page, name):
@@ -202,7 +200,7 @@ def run(url=URL, *, phone=None):
         staff_section(page, "Clinic schedule")
         expect(page.get_by_role("heading", name="Clinic schedule", exact=True)).to_be_visible()
         page.get_by_role("button", name="Jordan Lee", exact=True).click()
-        expect(page.get_by_role("navigation", name="Patient chart sections").get_by_role("button", name="Appointments", exact=True)).to_have_attribute("aria-current", "page")
+        expect_chart_section(page, "Appointments")
         page.get_by_role("button", name="Back to clinic schedule", exact=False).click()
         staff_section(page, "Patients")
         search(page, "Jordan")
@@ -226,8 +224,8 @@ def run(url=URL, *, phone=None):
         collapse.click()
         expect(rows).to_have_count(5)
         capture_reference(page, "03-patient-chart")
-        snapshot.get_by_role("button", name="Open full health record").click()
-        expect(page.get_by_role("navigation", name="Patient chart sections").get_by_role("button", name="Health record", exact=True)).to_have_attribute("aria-current", "page")
+        page.get_by_role("button", name="Open full health record").click()
+        expect_chart_section(page, "Health record")
         expect(page.locator(".chart-section-heading h2")).to_be_focused()
         expect(page.get_by_text("Essential hypertension", exact=True).first).to_be_visible()
         expect(page.get_by_text("Lisinopril 20 mg", exact=True).first).to_be_visible()
@@ -266,7 +264,7 @@ def run(url=URL, *, phone=None):
         sign_out(page)
         expect(page.get_by_label("Problem *")).to_have_value("Seasonal allergies")
         page.once("dialog", lambda dialog: dialog.dismiss())
-        page.get_by_role("navigation", name="Patient chart sections").get_by_role("button", name="Summary", exact=True).click()
+        open_chart_section(page, "Summary")
         expect(page.get_by_label("Problem *")).to_have_value("Seasonal allergies")
         expect(page.get_by_role("button", name="Add Problem", exact=True)).to_be_disabled()
         page.get_by_label("Record without a diagnosis code").check()
@@ -314,6 +312,7 @@ def run(url=URL, *, phone=None):
         expect(page.get_by_text("Vaccination recorded.", exact=True)).to_be_visible()
         capture_reference(page, "11-immunizations")
         chart_section(page, "Health record")
+        page.get_by_text("Chart actions", exact=True).click()
         page.get_by_role("button", name="Edit Patient").click()
         page.get_by_label("Preferred name").fill("Jo")
         page.get_by_role("button", name="Save Changes", exact=True).click()

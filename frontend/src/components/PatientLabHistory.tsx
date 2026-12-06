@@ -1,3 +1,4 @@
+import { formatPortalDate } from '../portalAppointments'
 import LabPriorityButton from './LabPriorityButton'
 import DiagnosisIndications from './DiagnosisIndications'
 import { useEffect, useRef, useState } from 'react'
@@ -73,6 +74,14 @@ function PatientLabHistory({ patientId, archived = false }: PatientLabHistoryPro
     return () => controller.abort()
   }, [patientId, reloadCount])
 
+  const pending = orders.filter(order => order.status === 'ordered')
+  const history = orders.filter(order => order.status !== 'ordered').sort((a, b) => {
+    const dateA = a.result?.reported_at ?? a.cancelled_at ?? a.ordered_at
+    const dateB = b.result?.reported_at ?? b.cancelled_at ?? b.ordered_at
+    return dateB.localeCompare(dateA) || b.id - a.id
+  })
+  const latestResultId = history.find(order => order.result)?.id
+
   return (
     <section className="overview-card patient-lab-card" aria-labelledby="patient-lab-heading">
       <div className="overview-card-header">
@@ -106,73 +115,56 @@ function PatientLabHistory({ patientId, archived = false }: PatientLabHistoryPro
       )}
       {!isLoading && !error && orders.length > 0 && (
         <ul className="patient-lab-list">
-          {orders.map((order) => (
-            <li className="patient-lab-row" key={order.id}>
-              <div className="patient-lab-row-header">
-                <strong>{order.test_name}</strong>
-                <span className="patient-lab-status">{order.status === 'ordered' && order.specimen_collected_on ? 'Collected · Awaiting result' : statusLabels[order.status]}</span>
-              </div>
-              <p className="encounter-meta">
-                {order.specimen_collected_on
-                  ? <>Collected in office <time dateTime={order.specimen_collected_on}>{order.specimen_collected_on}</time></>
-                  : <>Collection due {order.due_on ? <time dateTime={order.due_on}>{order.due_on}</time> : 'date not recorded'}</>}
-                {' · '}
-                {order.priority === 'urgent' ? 'Urgent' : 'Routine'}
-                {' · '}
-                Request #{order.id}
-              </p>
-              {order.status === 'ordered' && !archived && <LabPriorityButton order={order} onSaved={updated =>
-                setOrders(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item))} />}
-              <DiagnosisIndications records={order.indications} />
-              {order.clinical_reason && (
-                <p className="patient-lab-details">
-                  Reason: {order.clinical_reason}
-                </p>
-              )}
-              {order.status === 'cancelled' && (
-                <p className="patient-lab-details">
-                  Cancelled: {order.cancellation_reason ?? 'Reason not recorded'}
-                  {order.cancelled_at && <> · <time dateTime={order.cancelled_at}>{order.cancelled_at.slice(0, 10)}</time></>}
-                </p>
-              )}
-              {order.result && (
-                <div className="patient-lab-result">
+          {pending.map(order => <li className="patient-lab-row" key={order.id}>
+            <div className="patient-lab-row-header">
+              <strong>{order.test_name}</strong>
+              <span className="patient-lab-status">{order.specimen_collected_on ? 'Collected · Awaiting result' : statusLabels.ordered}</span>
+            </div>
+            <p className="encounter-meta">
+              {order.specimen_collected_on
+                ? <>Collected in office <time dateTime={order.specimen_collected_on}>{formatPortalDate(order.specimen_collected_on, true)}</time></>
+                : <>Collection due {order.due_on ? <time dateTime={order.due_on}>{formatPortalDate(order.due_on, true)}</time> : 'date not recorded'}</>}
+              {' · '}{order.priority === 'urgent' ? 'Urgent' : 'Routine'} · Request #{order.id}
+            </p>
+            <DiagnosisIndications records={order.indications} />
+            {order.clinical_reason && <p className="patient-lab-details">Reason: {order.clinical_reason}</p>}
+            {!archived && <>
+              <LabPriorityButton order={order} onSaved={updated =>
+                setOrders(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item))} />
+              <PendingLabActions order={order} visitDate={order.visit_date}
+                active={activeOrder === order.id} disabled={activeOrder !== null}
+                onBegin={() => { setActiveOrder(order.id); setNotice('') }}
+                onDismiss={() => setActiveOrder(null)} onResolved={resolution => resolved(order, resolution)} />
+            </>}
+          </li>)}
+          {history.map(order => {
+            const day = (order.result?.reported_at ?? order.cancelled_at ?? order.ordered_at).slice(0, 10)
+            return <li className="patient-lab-row" key={order.id}>
+              <details open={order.id === latestResultId}>
+                <summary className="lab-history-summary">
+                  <strong>{order.test_name}</strong> · <time dateTime={day}>{formatPortalDate(day, true)}</time>
+                  {' · '}<span className="patient-lab-status">{statusLabels[order.status]}</span>{order.priority === 'urgent' && ' · Urgent'}
+                  {order.result && (order.result.released_at ? ' · Shared' : ' · Awaiting release')}
+                </summary>
+                <p className="encounter-meta">Visit {formatPortalDate(order.visit_date, true)} · Request #{order.id} · {order.priority === 'urgent' ? 'Urgent' : 'Routine'}</p>
+                {order.due_on && <p className="encounter-meta">Collection due <time dateTime={order.due_on}>{formatPortalDate(order.due_on, true)}</time></p>}
+                {order.specimen_collected_on && <p className="encounter-meta">Collected in office <time dateTime={order.specimen_collected_on}>{formatPortalDate(order.specimen_collected_on, true)}</time></p>}
+                <DiagnosisIndications records={order.indications} />
+                {order.clinical_reason && <p className="patient-lab-details">Reason: {order.clinical_reason}</p>}
+                {order.status === 'cancelled' && <p>Cancellation reason: {order.cancellation_reason || 'Not recorded'}</p>}
+                {order.result ? <div className="patient-lab-result">
                   <strong>Result</strong>
-                  <p className="encounter-meta">
-                    Collected <time dateTime={order.result.collected_on}>
-                      {order.result.collected_on}
-                    </time>
-                    {' · '}
-                    Reported <time dateTime={order.result.reported_at}>
-                      {order.result.reported_at.slice(0, 10)}
-                    </time>
-                  </p>
                   <p className="patient-lab-details">{order.result.result_text}</p>
-                  <p className="encounter-meta">
-                    {order.result.released_at ? (
-                      <>
-                        Released to patient portal{' '}
-                        <time dateTime={order.result.released_at}>
-                          {new Date(order.result.released_at).toLocaleString()}
-                        </time>
-                      </>
-                    ) : (
-                      'Not released to portal preview.'
-                    )}
+                  <p className="encounter-meta">Collected <time dateTime={order.result.collected_on}>{formatPortalDate(order.result.collected_on, true)}</time>
+                    {' · '}Reported <time dateTime={order.result.reported_at}>{new Date(order.result.reported_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</time>
                   </p>
-                </div>
-              )}
-              {order.status === 'ordered' && !archived && (
-                <PendingLabActions order={order} visitDate={order.visit_date}
-                  active={activeOrder === order.id} disabled={activeOrder !== null}
-                  onBegin={() => { setActiveOrder(order.id); setNotice('') }}
-                  onDismiss={() => setActiveOrder(null)} onResolved={resolution => resolved(order, resolution)} />
-              )}
-              {order.status === 'resulted' && !order.result && (
-                <p>Result details are unavailable.</p>
-              )}
+                  <p className="encounter-meta">{order.result.released_at
+                    ? <>Released to patient portal <time dateTime={order.result.released_at}>{new Date(order.result.released_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</time></>
+                    : 'Not released to portal preview.'}</p>
+                </div> : order.status === 'resulted' && <p>Result details are unavailable.</p>}
+              </details>
             </li>
-          ))}
+          })}
         </ul>
       )}
     </section>

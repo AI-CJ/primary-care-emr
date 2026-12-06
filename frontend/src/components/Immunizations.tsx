@@ -164,11 +164,14 @@ export default function Immunizations({ patientId, staff = false, archived = fal
     {current.status === 'ready' && !rows.length && <p>No vaccinations are recorded in this chart.</p>}
     {current.status === 'ready' && Boolean(rows.length) && <ul className="immunization-list">
       {rows.map(row => <li key={row.id} className={row.voided_at ? 'immunization-voided' : ''}>
-        <div className="immunization-row-heading"><strong>{row.vaccine_name}</strong>
-          <span className="portal-record-status">{row.voided_at ? 'Entered in error' : sourceLabels[row.source]}</span></div>
-        <p><time dateTime={row.administered_on}>{formatPortalDate(row.administered_on)}</time>
-          {staff && <> · CVX {row.cvx_code}</>}{row.dose_number && <> · Dose {row.dose_number}</>}</p>
+        <details><summary className="vaccination-summary" onClick={event => { if (correcting === row.id) event.preventDefault() }}>
+          <span><strong>{row.vaccine_name}</strong> · <time dateTime={row.administered_on}>{formatPortalDate(row.administered_on, true)}</time></span>
+          <span className="portal-record-status">{row.voided_at ? 'Entered in error' : sourceLabels[row.source]}</span>
+        </summary>
         <dl className="immunization-details">
+          {row.voided_at && <div><dt>Source</dt><dd>{sourceLabels[row.source]}</dd></div>}
+          {staff && <div><dt>CVX code</dt><dd>{row.cvx_code}</dd></div>}
+          {row.dose_number && <div><dt>Dose</dt><dd>{row.dose_number}</dd></div>}
           <div><dt>Manufacturer</dt><dd>{row.manufacturer_name || 'Not recorded'}</dd></div>
           <div><dt>Lot number</dt><dd>{row.lot_number || 'Not recorded'}</dd></div>
           <div><dt>Route / site</dt><dd>{[row.route, row.site].filter(Boolean).join(' · ') || 'Not recorded'}</dd></div>
@@ -181,6 +184,7 @@ export default function Immunizations({ patientId, staff = false, archived = fal
             aria-label={'Mark entered in error: ' + row.vaccine_name + ' on ' + row.administered_on}
             data-editor-trigger={'immunization-' + row.id}
             onClick={() => { rememberTrigger('immunization-' + row.id); setCorrecting(row.id); setMessage('') }}>Mark entered in error</button>)}
+        </details>
       </li>)}
     </ul>}
   </section>

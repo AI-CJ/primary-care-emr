@@ -174,35 +174,6 @@ function PatientForm({
           />
         </label>
 
-
-        <label className="form-field">
-          <span>Preferred name</span>
-
-          <input
-            name="preferred_name"
-            type="text"
-            maxLength={100}
-            defaultValue={
-              patient?.preferred_name ?? ''
-            }
-          />
-        </label>
-
-
-        <label className="form-field">
-          <span>Middle name</span>
-
-          <input
-            name="middle_name"
-            type="text"
-            maxLength={100}
-            defaultValue={
-              patient?.middle_name ?? ''
-            }
-          />
-        </label>
-
-
         <label className="form-field">
           <span>Last name *</span>
 
@@ -217,22 +188,6 @@ function PatientForm({
           />
         </label>
 
-
-        <label className="form-field">
-          <span>Suffix</span>
-
-          <input
-            name="suffix"
-            type="text"
-            maxLength={20}
-            placeholder="Jr., Sr., III..."
-            defaultValue={
-              patient?.suffix ?? ''
-            }
-          />
-        </label>
-
-
         <label className="form-field">
           <span>Date of birth *</span>
 
@@ -245,7 +200,6 @@ function PatientForm({
             }
           />
         </label>
-
 
         <label className="form-field">
           <span>
@@ -287,67 +241,110 @@ function PatientForm({
             </option>
           </select>
         </label>
+      </div>
 
-
-        <label className="form-field">
-          <span>Pronouns</span>
-
-          <select
-            name="pronouns"
-            value={pronouns}
-            onChange={(event) =>
-              setPronouns(
-                event.target
-                  .value as PronounSelection
-              )
-            }
-          >
-            <option value="">
-              Not recorded
-            </option>
-
-            <option value="he/him">
-              He / him
-            </option>
-
-            <option value="she/her">
-              She / her
-            </option>
-
-            <option value="they/them">
-              They / them
-            </option>
-
-            <option value="other">
-              Other
-            </option>
-
-            <option value="prefer_not_to_answer">
-              Prefer not to answer
-            </option>
-          </select>
-        </label>
-
-
-        {pronouns === 'other' && (
+      <fieldset className="patient-optional-fields">
+        <legend>Optional names and pronouns</legend>
+        <div className="form-grid">
           <label className="form-field">
-            <span>
-              Custom pronouns *
-            </span>
+            <span>Preferred name</span>
 
             <input
-              name="custom_pronouns"
+              name="preferred_name"
               type="text"
-              required
               maxLength={100}
               defaultValue={
-                patient?.custom_pronouns ??
-                ''
+                patient?.preferred_name ?? ''
               }
             />
           </label>
-        )}
-      </div>
+
+          <label className="form-field">
+            <span>Middle name</span>
+
+            <input
+              name="middle_name"
+              type="text"
+              maxLength={100}
+              defaultValue={
+                patient?.middle_name ?? ''
+              }
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Suffix</span>
+
+            <input
+              name="suffix"
+              type="text"
+              maxLength={20}
+              placeholder="Jr., Sr., III..."
+              defaultValue={
+                patient?.suffix ?? ''
+              }
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Pronouns</span>
+
+            <select
+              name="pronouns"
+              value={pronouns}
+              onChange={(event) =>
+                setPronouns(
+                  event.target
+                    .value as PronounSelection
+                )
+              }
+            >
+              <option value="">
+                Not recorded
+              </option>
+
+              <option value="he/him">
+                He / him
+              </option>
+
+              <option value="she/her">
+                She / her
+              </option>
+
+              <option value="they/them">
+                They / them
+              </option>
+
+              <option value="other">
+                Other
+              </option>
+
+              <option value="prefer_not_to_answer">
+                Prefer not to answer
+              </option>
+            </select>
+          </label>
+
+          {pronouns === 'other' && (
+            <label className="form-field">
+              <span>
+                Custom pronouns *
+              </span>
+
+              <input
+                name="custom_pronouns"
+                type="text"
+                required
+                maxLength={100}
+                defaultValue={
+                  patient?.custom_pronouns ??
+                  ''
+                }
+              />
+            </label>
+          )}
+        </div>
+      </fieldset>
 
 
       {error && (

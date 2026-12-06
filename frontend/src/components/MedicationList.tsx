@@ -73,7 +73,7 @@ function MedicationList({ patientId }: MedicationListProps) {
   }
 
   return (
-    <section className="overview-card medication-card" ref={containerRef} aria-labelledby={headingId}>
+    <section id="chart-medications" className="overview-card medication-card" ref={containerRef} aria-labelledby={headingId}>
       <div className="overview-card-header">
         <h2 id={headingId}>Medications</h2>
 

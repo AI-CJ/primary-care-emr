@@ -20,26 +20,6 @@
   text-transform: uppercase;
 }
 
-.lifecycle-status {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0.3rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 800;
-}
-
-.lifecycle-status-active {
-  color: #195843;
-  background: #dff1e9;
-}
-
-.lifecycle-status-archived {
-  color: #7c362c;
-  background: #f5ddd7;
-}
-
 .lifecycle-date,
 .lifecycle-permission-note {
   color: #66737a;

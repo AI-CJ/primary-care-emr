@@ -38,7 +38,7 @@ function Unavailable({ retry }: { retry: () => void }) {
 
 const limit = 4
 
-export default function ClinicalSnapshot({ patientId, onReview }: { patientId: number; onReview: () => void }) {
+export default function ClinicalSnapshot({ patientId }: { patientId: number }) {
   const problems = useRecords<Problem>(patientId, 'problems')
   const medications = useRecords<Medication>(patientId, 'medications')
   const vitals = useRecords<Vital>(patientId, 'vitals')
@@ -47,10 +47,9 @@ export default function ClinicalSnapshot({ patientId, onReview }: { patientId: n
   const vital = vitals.state.status === 'ready' ? latestRecordedVital(vitals.state.records) : undefined
   const readings = vital ? formatPortalVitalReadings({ ...vital, systolic_bp: null, diastolic_bp: null }) : []
   return <section className="clinical-snapshot" aria-label="Clinical snapshot">
-    <div className="clinical-snapshot-heading"><div><h3>Clinical snapshot</h3><p>Current chart entries and the most recent dated vital record.</p></div><button className="secondary-action-button" type="button" onClick={onReview}>Open full health record</button></div>
     <div className="clinical-snapshot-grid">
       <section className="overview-card snapshot-card" aria-labelledby="snapshot-conditions">
-        <h4 id="snapshot-conditions">Active conditions</h4>
+        <h3 id="snapshot-conditions">Active conditions</h3>
         {problems.state.status === 'loading' && <p role="status">Loading conditions…</p>}
         {problems.state.status === 'error' && <Unavailable retry={problems.retry} />}
         {problems.state.status === 'ready' && (activeProblems.length ? <>
@@ -60,7 +59,7 @@ export default function ClinicalSnapshot({ patientId, onReview }: { patientId: n
         </> : <p>No active conditions recorded.</p>)}
       </section>
       <section className="overview-card snapshot-card" aria-labelledby="snapshot-medications">
-        <h4 id="snapshot-medications">Active medications</h4>
+        <h3 id="snapshot-medications">Active medications</h3>
         {medications.state.status === 'loading' && <p role="status">Loading medications…</p>}
         {medications.state.status === 'error' && <Unavailable retry={medications.retry} />}
         {medications.state.status === 'ready' && (activeMedications.length ? <>
@@ -70,7 +69,7 @@ export default function ClinicalSnapshot({ patientId, onReview }: { patientId: n
         </> : <p>No active medications recorded.</p>)}
       </section>
       <section className="overview-card snapshot-card" aria-labelledby="snapshot-vitals">
-        <h4 id="snapshot-vitals">Latest vital record</h4>
+        <h3 id="snapshot-vitals">Latest vital record</h3>
         {vitals.state.status === 'loading' && <p role="status">Loading vital signs…</p>}
         {vitals.state.status === 'error' && <Unavailable retry={vitals.retry} />}
         {vitals.state.status === 'ready' && (vital ? <>

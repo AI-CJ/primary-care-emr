@@ -4,12 +4,14 @@ import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
 import type { Appointment, AppointmentStatus, PatientAppointment } from '../types'
 import AppointmentForm from './AppointmentForm'
 import AppointmentStatusHistory from './AppointmentStatusHistory'
+import { formatPortalDate, formatPortalTime } from '../portalAppointments'
 import { localDate } from '../date'
 import { useInlineEditorFocus } from '../useInlineEditorFocus'
 
 type AppointmentListProps = {
   patientId: number
   highlightAppointmentId?: number | null
+  source: string
   onOpenVisitNote: (noteId: number) => void
   onStartVisitNote: (appointmentId: number) => void
   notesRefreshCount: number
@@ -26,6 +28,7 @@ const statusLabels: Record<AppointmentStatus, string> = {
 function AppointmentList({
   patientId,
   highlightAppointmentId = null,
+  source,
   onOpenVisitNote,
   onStartVisitNote,
   notesRefreshCount,
@@ -41,7 +44,7 @@ function AppointmentList({
     action: 'check-in' | 'complete' | 'cancel' | 'no-show'
   } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const reviewAppointmentRef = useRef<HTMLElement | null>(null)
+  const reviewAppointmentRef = useRef<HTMLHeadingElement | null>(null)
   const focusedReviewId = useRef<number | null>(null)
   const [message, setMessage] = useState('')
   const headingId = useId()
@@ -165,7 +168,7 @@ function AppointmentList({
 
   return (
     <section className="overview-card appointment-card" ref={containerRef} aria-labelledby={headingId}>
-      <div className="overview-card-header">
+      <div className="overview-card-header chart-section-heading">
         <h2 id={headingId}>Appointments</h2>
         {!isAdding && !editing && (
           <button
@@ -221,23 +224,22 @@ function AppointmentList({
                   ? 'appointment-row appointment-row-review'
                   : 'appointment-row'}
                 key={appointment.id}
-                ref={appointment.id === highlightAppointmentId ? reviewAppointmentRef : undefined}
-                tabIndex={appointment.id === highlightAppointmentId ? -1 : undefined}
               >
                 <div>
-                  <strong>{appointment.reason_for_visit}</strong>
+                  <h3 className="appointment-title"
+                    ref={appointment.id === highlightAppointmentId ? reviewAppointmentRef : undefined}
+                    tabIndex={appointment.id === highlightAppointmentId ? -1 : undefined}>
+                    {appointment.reason_for_visit}
+                  </h3>
                   {appointment.id === highlightAppointmentId && (
-                    <p className="appointment-review-note" role="status">
-                      Appointment #{appointment.id} selected from the schedule or past appointments worklist.
-                      Review the visit before changing its status.
-                    </p>
+                    <p className="linked-record-source" role="status">From {source.toLowerCase()}</p>
                   )}
                   <p className="appointment-meta">
                     <time dateTime={appointment.scheduled_date}>
-                      {appointment.scheduled_date}
+                      {formatPortalDate(appointment.scheduled_date, true)}
                     </time>
                     {' at '}
-                    {appointment.start_time.slice(0, 5)}
+                    {formatPortalTime(appointment.start_time)}
                     {' · '}
                     {appointment.duration_minutes} min
                     {' · '}

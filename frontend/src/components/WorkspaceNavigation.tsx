@@ -10,12 +10,12 @@ const groups: { label: string; destinations: StaffDestination[] }[] = [
 
 type Props = {
   current: StaffDestination
-  chartOpen: boolean
+  chartLabel: string | null
   isAdmin: boolean
   onNavigate: (destination: StaffDestination) => void
 }
 
-export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNavigate }: Props) {
+export default function WorkspaceNavigation({ current, chartLabel, isAdmin, onNavigate }: Props) {
   const visible = groups.map(group => ({
     ...group,
     destinations: group.destinations.filter(id => isAdmin || !['desk', 'checkout', 'billing', 'audit'].includes(id)),
@@ -40,9 +40,9 @@ export default function WorkspaceNavigation({ current, chartOpen, isAdmin, onNav
       </nav>
       <label className="workspace-mobile-nav">
         <span>Workspace</span>
-        <select aria-label="Staff workspace" value={chartOpen ? 'chart' : current}
+        <select aria-label="Staff workspace" value={chartLabel ? 'chart' : current}
           onChange={(event) => onNavigate(event.target.value as StaffDestination)}>
-          {chartOpen && <option value="chart" disabled>Patient chart</option>}
+          {chartLabel && <option value="chart" disabled>{chartLabel}</option>}
           {visible.map((group) => (
             <optgroup key={group.label} label={group.label}>
               {group.destinations.map((destination) => <option key={destination} value={destination}>{staffDestinationLabels[destination]}</option>)}

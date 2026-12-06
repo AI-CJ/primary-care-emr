@@ -60,7 +60,7 @@ function ProblemList({ patientId }: ProblemListProps) {
   }
 
   return (
-    <section className="overview-card problem-card" ref={containerRef} aria-labelledby={headingId}>
+    <section id="chart-problems" className="overview-card problem-card" ref={containerRef} aria-labelledby={headingId}>
       <div className="overview-card-header">
         <h2 id={headingId}>Problems</h2>
         {!isAdding && !editingProblem && (

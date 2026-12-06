@@ -190,6 +190,9 @@ def check_inline_editors(page):
     # Initial confirmation focus is the action that leaves the chart unchanged.
     expect(cancel).to_be_focused()
     assert_exposed(page, "group", "Confirm archive")
+    confirmation = page.get_by_role("group", name="Confirm archive")
+    expect(confirmation).to_contain_text("Jordan Lee")
+    expect(confirmation).to_contain_text("1984-03-12")
     page.keyboard.press("Enter")
     expect(archive).to_be_focused()
 
@@ -312,6 +315,7 @@ def check_additional_chart_editors(page):
     expect(vaccines.get_by_role("combobox", name="Vaccine *", exact=True)).to_be_focused()
     keyboard_click(page, vaccines.get_by_role("button", name="Cancel", exact=True))
     expect(add).to_be_focused()
+    keyboard_click(page, vaccines.locator("li:not(.immunization-voided) summary").first)
     correct = vaccines.get_by_role("button", name=re.compile("^Mark entered in error: ")).first
     expect(correct).to_be_visible()
     label = correct.get_attribute("aria-label")
@@ -336,7 +340,7 @@ def check_additional_chart_editors(page):
     expect(appointments.get_by_role("button", name=label, exact=True)).to_be_focused()
 
     keyboard_click(page, nav.get_by_role("button", name="Visit notes", exact=True))
-    notes = page.get_by_role("region", name="Visit Notes", exact=True)
+    notes = page.get_by_role("region", name="Visit notes", exact=True)
     add = notes.get_by_role("button", name="+ Add Visit Note", exact=True)
     keyboard_click(page, add)
     expect(notes.locator("form :focus")).to_have_count(1)
@@ -347,7 +351,7 @@ def check_additional_chart_editors(page):
     notes.get_by_role("textbox", name="Reason for visit *", exact=True).fill("Keyboard draft check")
     notes.get_by_role("textbox", name="Subjective", exact=True).fill("Fictional keyboard workflow check")
     keyboard_click(page, notes.get_by_role("button", name="Save Visit Note", exact=True))
-    expect(notes.get_by_role("heading", name="Visit Notes", exact=True)).to_be_focused()
+    expect(notes.get_by_role("heading", name="Visit notes", exact=True)).to_be_focused()
     edit = notes.get_by_role("button", name="Edit visit note from 2026-01-15: Keyboard draft check", exact=True)
     expect(edit).to_be_visible()
     keyboard_click(page, edit)
@@ -369,7 +373,8 @@ def check_reduced_motion_navigation(page):
     staff = page.get_by_role("navigation", name="Staff workspace")
     keyboard_click(page, staff.get_by_role("button", name="Clinic schedule", exact=True))
     keyboard_click(page, page.get_by_role("button", name="Jordan Lee", exact=True))
-    expect(page.locator(".appointment-row-review")).to_be_focused()
+    expect(page.locator(".appointment-row-review .appointment-title")).to_be_focused()
+    expect(page.locator(".appointment-row-review .linked-record-source")).to_have_text("From clinic schedule")
     keyboard_click(page, page.get_by_role("button", name=re.compile("^View signed note #")).first)
     expect(page.locator(".encounter-row-review .encounter-details > summary")).to_be_focused()
     calls = page.evaluate("window.__emrScrollCalls")

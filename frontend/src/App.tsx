@@ -26,6 +26,7 @@ import './ClinicalWorkspace.css'
 import './AmbulatoryWorkspace.css'
 import { BrandMark } from './components/BrandArtwork'
 import ScreenBoundary from './components/ScreenBoundary'
+import ChartSectionLinks from './components/ChartSectionLinks'
 import StaffDashboard from './components/StaffDashboard'
 
 const AppointmentChangeRequestsWorklist = lazy(() => import('./components/AppointmentChangeRequestsWorklist'))
@@ -65,6 +66,8 @@ const Documents = lazy(() => import('./components/Documents'))
 const PatientBackground = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.PatientBackground })))
 const ImagingHistory = lazy(() => import('./components/ChartHistory').then(module => ({ default: module.ImagingHistory })))
 
+
+type FocusTarget = 'page' | 'section' | 'allergies'
 
 const sexAtBirthLabels: Record<
   Patient['sex_at_birth'],
@@ -134,7 +137,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   const [showPortalPreview, setShowPortalPreview] = useState(false)
   const dirtyForms = useRef(new WeakSet<HTMLFormElement>())
   const workspaceRef = useRef<HTMLDivElement>(null)
-  const [focusRequest, setFocusRequest] = useState<{ target: 'page' | 'section'; revision: number }>({ target: 'page', revision: 0 })
+  const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget; revision: number }>({ target: 'page', revision: 0 })
   const openRequest = useRef(0)
   const [scheduleDay, setScheduleDay] =
     useState(localDate)
@@ -150,6 +153,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   const [noteToReview, setNoteToReview] = useState<{
     id: number
     request: number
+    source: string
   } | null>(null)
 
   const [noteToStart, setNoteToStart] = useState<{
@@ -186,7 +190,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
       return
     }
     if (focusRequest.revision === 0) return
-    const selector = focusRequest.target === 'section' ? '.chart-section-heading h2' : 'main h1'
+    const selector = { page: 'main h1', section: '.chart-section-heading h2', allergies: '#chart-allergies h2' }[focusRequest.target]
     const heading = workspaceRef.current?.querySelector<HTMLElement>(selector)
     if (heading) {
       heading.tabIndex = -1
@@ -194,7 +198,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     }
   }, [focusRequest, onReady])
 
-  function requestFocus(target: 'page' | 'section' = 'page') {
+  function requestFocus(target: FocusTarget = 'page') {
     setFocusRequest(current => ({ target, revision: current.revision + 1 }))
   }
 
@@ -249,7 +253,8 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     if (saved.destination === 'patients' && !saved.selectedPatient && !saved.isAddingPatient) {
       void searchPatients(saved.directoryQuery, saved.directoryPage)
     }
-    requestFocus(saved.selectedPatient ? 'section' : 'page')
+    const restoringChart = saved.selectedPatient && !saved.isEditingPatient && !saved.showPortalPreview
+    requestFocus(restoringChart ? 'section' : 'page')
   })
   useEffect(() => () => cancelFocusRestore.current?.(), [])
 
@@ -288,14 +293,20 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
     requestFocus()
   }
 
-  function selectChartSection(next: ChartSection) {
-    if (next === chartSection || !confirmNavigation()) return
+  function selectChartSection(next: ChartSection, focus: FocusTarget = 'section') {
+    if (next === chartSection) {
+      if (focus === 'allergies') requestFocus(focus)
+      return
+    }
+    if (!confirmNavigation()) return
     setChartSection(next)
     setSelectedApplication(null)
     setNoteToReview(null)
     setNoteToStart(null)
     setAppointmentToReview(null)
-    requestFocus('section')
+    setSelectedTask(null)
+    setSelectedSubmission(null)
+    requestFocus(focus)
   }
 
   function returnToDirectory() {
@@ -356,7 +367,7 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
       setAppointmentToReview(appointmentId)
       setNoteToReview(
         target?.kind === 'open'
-          ? { id: target.id, request: 1 }
+          ? { id: target.id, request: 1, source: staffDestinationLabels[destination] }
           : null
       )
       setNoteToStart(
@@ -446,7 +457,8 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
               <h1>Edit Patient</h1>
 
               <p className="patient-meta">
-                Update demographic information.
+                <strong>{selectedPatient.first_name} {selectedPatient.last_name}</strong>
+                {' · '}<PatientDob value={selectedPatient.date_of_birth} />
               </p>
             </div>
           </header>
@@ -489,47 +501,49 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
 
 
           <aside className="patient-context" aria-label="Patient identification and allergies">
-          <header className="patient-header chart-identity">
-            <div>
-              <div className="chart-context-label">
-                <span className="chart-initials" aria-hidden="true">{selectedPatient.first_name.slice(0, 1)}{selectedPatient.last_name.slice(0, 1)}</span>
-                <p className="eyebrow">Patient chart</p>
+            <header className="patient-header chart-identity">
+              <div className="chart-identity-line">
+                <h1>{[selectedPatient.first_name, selectedPatient.preferred_name && `(${selectedPatient.preferred_name})`,
+                  selectedPatient.middle_name, selectedPatient.last_name, selectedPatient.suffix].filter(Boolean).join(' ')}</h1>
+                <span className={`chart-state ${selectedPatient.archived_at ? 'chart-state-archived' : ''}`}>
+                  {selectedPatient.archived_at ? 'Archived' : 'Active'}
+                </span>
               </div>
-              <h1>{[selectedPatient.first_name, selectedPatient.preferred_name && `(${selectedPatient.preferred_name})`,
-                selectedPatient.middle_name, selectedPatient.last_name, selectedPatient.suffix].filter(Boolean).join(' ')}</h1>
               <dl className="chart-demographics">
+                <div><dt>DOB</dt><dd><time dateTime={selectedPatient.date_of_birth}>{selectedPatient.date_of_birth}</time></dd></div>
                 <div><dt>Chart</dt><dd>#{String(selectedPatient.id).padStart(6, '0')}</dd></div>
-                <div><dt>DOB</dt><dd>{selectedPatient.date_of_birth}</dd></div>
-                <div><dt>Pronouns</dt><dd>{patientPronouns(selectedPatient)}</dd></div>
-                <div><dt>Sex at birth</dt><dd>{sexAtBirthLabels[selectedPatient.sex_at_birth]}</dd></div>
               </dl>
-            </div>
-            <div className="chart-identity-actions">
-              <span className={`chart-state ${selectedPatient.archived_at ? 'chart-state-archived' : ''}`}>
-                {selectedPatient.archived_at ? 'Archived' : 'Active'}
-              </span>
-              <button className="secondary-action-button" type="button"
-                disabled={Boolean(selectedPatient.archived_at)}
-                onClick={() => { if (confirmNavigation()) { setIsEditingPatient(true); requestFocus() } }}>Edit Patient</button>
-              <button className="secondary-action-button" type="button"
-                onClick={() => { if (confirmNavigation()) { setShowPortalPreview(true); requestFocus() } }}>Preview Patient Portal</button>
-            </div>
-          </header>
-
-
-          <ChartAllergyContext key={selectedPatient.id + ':' + chartSection + ':' + allergyRevision}
-            patientId={selectedPatient.id} onReview={() => selectChartSection('health')} />
+              <details className="chart-more" key={selectedPatient.id}>
+                <summary>Chart actions</summary>
+                <dl className="chart-demographics">
+                  <div><dt>Pronouns</dt><dd>{patientPronouns(selectedPatient)}</dd></div>
+                  <div><dt>Sex at birth</dt><dd>{sexAtBirthLabels[selectedPatient.sex_at_birth]}</dd></div>
+                </dl>
+                <div className="chart-identity-actions">
+                  <button className="secondary-action-button" type="button" disabled={Boolean(selectedPatient.archived_at)}
+                    onClick={() => { if (confirmNavigation()) { setIsEditingPatient(true); requestFocus() } }}>Edit Patient</button>
+                  <button className="secondary-action-button" type="button"
+                    onClick={() => { if (confirmNavigation()) { setShowPortalPreview(true); requestFocus() } }}>Preview Patient Portal</button>
+                </div>
+              </details>
+            </header>
+            <ChartAllergyContext key={selectedPatient.id + ':' + chartSection + ':' + allergyRevision}
+              patientId={selectedPatient.id} onReview={() => selectChartSection('health', 'allergies')} />
           </aside>
           <div className="chart-activity">
-          <SectionNavigation label="Patient chart sections" options={isAdmin ? chartSections : chartSections.filter(option => option.id !== 'billing')}
+          <SectionNavigation label="Patient chart sections" compactLabel="Chart section"
+            options={isAdmin ? chartSections : chartSections.filter(option => option.id !== 'billing')}
             current={chartSection} onChange={selectChartSection} />
-
-          <div className="chart-section-heading">
-            <h2>{chartSections.find((item) => item.id === chartSection)?.label}</h2>
-          </div>
+          {chartSection !== 'appointments' && chartSection !== 'notes' && <div className="chart-section-heading">
+            <h2>{chartSections.find(item => item.id === chartSection)?.label}</h2>
+            {chartSection === 'summary' && <button className="secondary-action-button" type="button"
+              onClick={() => selectChartSection('health')}>Open full health record</button>}
+          </div>}
+          {(chartSection === 'health' || chartSection === 'orders' || chartSection === 'care') &&
+            <ChartSectionLinks section={chartSection} />}
           <div className="overview-grid" key={selectedPatient.id + ':' + chartSection}>
             {chartSection === 'summary' && <>
-              <ClinicalSnapshot patientId={selectedPatient.id} onReview={() => selectChartSection('health')} />
+              <ClinicalSnapshot patientId={selectedPatient.id} />
               <PatientTimeline key={selectedPatient.id} patientId={selectedPatient.id} />
               <PatientLifecycleControls key={selectedPatient.id} patientId={selectedPatient.id}
                 onChanged={(patient) => {
@@ -541,11 +555,11 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
             {chartSection === 'documents' && <Documents selectedSubmission={selectedSubmission} patientId={selectedPatient.id} staff isAdmin={isAdmin} archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'health' && <>
               <PatientBackground key={selectedPatient.id} patientId={selectedPatient.id} />
-              <OutsideRecords patientId={selectedPatient.id} />
               <ProblemList patientId={selectedPatient.id} />
               <MedicationList patientId={selectedPatient.id} />
               <AllergyList patientId={selectedPatient.id} onChanged={() => setAllergyRevision(n => n + 1)} />
               <VitalList patientId={selectedPatient.id} />
+              <OutsideRecords patientId={selectedPatient.id} />
             </>}
             {chartSection === 'immunizations' && <Immunizations key={selectedPatient.id} patientId={selectedPatient.id} staff archived={Boolean(selectedPatient.archived_at)} />}
             {chartSection === 'care' && <>
@@ -568,11 +582,12 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
               key={selectedPatient.id}
               patientId={selectedPatient.id}
               highlightAppointmentId={appointmentToReview}
+              source={staffDestinationLabels[destination]}
               notesRefreshCount={notesRefreshCount}
               onOpenVisitNote={(id) => {
                 if (!confirmNavigation()) return
                 setNoteToStart(null)
-                setNoteToReview((current) => ({ id, request: (current?.request ?? 0) + 1 }))
+                setNoteToReview((current) => ({ id, request: (current?.request ?? 0) + 1, source: 'Appointments' }))
                 setChartSection('notes')
               }}
               onStartVisitNote={(appointmentId) => {
@@ -822,7 +837,8 @@ function StaffApp({ isAdmin, signOutGuard, homeAction, onReady }: { homeAction: 
   return (
     <div className="staff-workspace">
       <WorkspaceNavigation current={selectedPatient || isAddingPatient ? 'patients' : destination}
-        chartOpen={Boolean(selectedPatient) || isAddingPatient} isAdmin={isAdmin} onNavigate={navigate} />
+        chartLabel={isAddingPatient ? 'Add Patient' : selectedPatient ? 'Patient chart' : null}
+        isAdmin={isAdmin} onNavigate={navigate} />
       <div className="workspace-content" ref={workspaceRef}
         onReset={event => {
           if (!event.defaultPrevented && event.target instanceof HTMLFormElement) dirtyForms.current.delete(event.target)

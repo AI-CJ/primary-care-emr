@@ -77,7 +77,7 @@ function AllergyList({ patientId, onChanged }: AllergyListProps) {
   }
 
   return (
-    <section className="overview-card allergy-card" ref={containerRef} aria-labelledby={headingId}>
+    <section id="chart-allergies" className="overview-card allergy-card" ref={containerRef} aria-labelledby={headingId}>
       <div className="overview-card-header">
         <h2 id={headingId}>Allergies</h2>
 

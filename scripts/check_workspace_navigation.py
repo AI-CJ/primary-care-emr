@@ -15,6 +15,26 @@ def open_staff_destination(page, label):
         page.get_by_role("navigation", name="Staff workspace").get_by_role("button", name=label, exact=True).click()
 
 
+def open_chart_section(page, label):
+    nav = page.get_by_role("navigation", name="Patient chart sections")
+    expect(nav).to_be_visible()
+    menu = nav.get_by_role("combobox", name="Chart section", exact=True)
+    if menu.is_visible():
+        menu.select_option(label=label)
+    else:
+        nav.get_by_role("button", name=label, exact=True).click()
+
+
+def expect_chart_section(page, label):
+    nav = page.get_by_role("navigation", name="Patient chart sections")
+    expect(nav).to_be_visible()
+    menu = nav.get_by_role("combobox", name="Chart section", exact=True)
+    if menu.is_visible():
+        expect(menu.locator("option:checked")).to_have_text(label)
+    else:
+        expect(nav.get_by_role("button", name=label, exact=True)).to_have_attribute("aria-current", "page")
+
+
 def open_billing_view(page, label):
     menu = page.get_by_role("combobox", name="Billing view", exact=True)
     tabs = page.get_by_role("group", name="Billing views")
@@ -109,7 +129,7 @@ def exercise_workspace_navigation(page, *, phone=None):
     first = ready.locator(".draw-patient").first
     name = first.get_by_role("heading", level=3).inner_text()
     first.get_by_role("button", name="Open chart", exact=True).click()
-    page.get_by_role("button", name="Documents", exact=True).click()
+    open_chart_section(page, "Documents")
     expect(page.get_by_role("region", name="Chart documents")).to_be_visible()
     page.get_by_role("button", name="Back to lab checkout", exact=False).click()
     first.get_by_role("button", name="Check out", exact=True).click()
@@ -161,8 +181,17 @@ def exercise_workspace_navigation(page, *, phone=None):
                 page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
                 page.get_by_role("button", name="Search", exact=True).click()
                 page.get_by_role("button", name="Lee, Jordan", exact=False).click()
-                page.get_by_role("button", name=chart_view, exact=True).click()
+                if chart_view == "Documents":
+                    open_chart_section(page, chart_view)
+                else:
+                    page.get_by_text("Chart actions", exact=True).click()
+                    page.get_by_role("button", name=chart_view, exact=True).click()
                 expect(page.locator("main h1")).to_be_visible()
+                if chart_view in ("Edit Patient", "Preview Patient Portal"):
+                    page.go_back()
+                    expect(page.locator(".chart-section-heading h2")).to_be_focused()
+                    page.go_forward()
+                    expect(page.locator("main h1")).to_be_focused()
                 return_home("Dashboard")
         page.get_by_role("button", name="Sign out", exact=True).click()
     print("Workspace home passed across all three workspaces, all staff destinations, chart views, patient sections, lab checkout and unsaved forms.")

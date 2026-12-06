@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from scripts.check_browser_emr import URL as LOCAL_URL, TIMEOUT
 
-from scripts.check_workspace_navigation import open_billing_view, open_portal_destination, open_staff_destination
+from scripts.check_workspace_navigation import open_chart_section, expect_chart_section, open_billing_view, open_portal_destination, open_staff_destination
 from scripts.check_patient_communications import verify_patient_communications
 
 PUBLIC_URL = "https://ai-cj.github.io/primary-care-emr/"
@@ -60,7 +60,7 @@ CASE_REASON = "Office follow-up for billing verification"
 
 
 def sign_billing_visit(page):
-    page.get_by_role("button", name="Visit notes", exact=True).click()
+    open_chart_section(page, "Visit notes")
     page.get_by_role("button", name="+ Add Visit Note").click()
     page.get_by_label("Visit date *").fill(date.today().isoformat())
     page.get_by_label("Reason for visit *").fill(CASE_REASON)
@@ -448,8 +448,7 @@ def verify_workspace(url, revision, *, phone=None):
         roster_link.click()
         context = page.get_by_role("complementary", name="Patient identification and allergies")
         expect(context.get_by_role("heading", name="Jordan Lee")).to_be_visible()
-        expect(page.get_by_role("navigation", name="Patient chart sections")
-               .get_by_role("button", name="Appointments", exact=True)).to_have_attribute("aria-current", "page")
+        expect_chart_section(page, "Appointments")
         page.get_by_role("button", name="Back to dashboard", exact=False).click()
         requests = page.locator(".dashboard-queue").filter(has_text="Appointment requests")
         expect(requests.locator("strong")).to_have_text("4")
@@ -489,7 +488,7 @@ def verify_workspace(url, revision, *, phone=None):
         expect(page.get_by_role("region", name="Active conditions")).to_contain_text(
             "Essential hypertension"
         )
-        page.get_by_role("button", name="Health record", exact=True).click()
+        open_chart_section(page, "Health record")
         expect(page.get_by_role("region", name="Patient background")).to_contain_text("Remote wrist fracture")
         vitals = page.get_by_role("region", name="Vitals", exact=True)
         vitals.get_by_role("button", name="+ Record Vitals").click()
@@ -502,13 +501,13 @@ def verify_workspace(url, revision, *, phone=None):
         expect(vitals.get_by_label("Height (inches)")).to_have_value("70.25")
         expect(vitals.get_by_label("Weight (pounds)")).to_have_value("185.5")
         vitals.get_by_role("button", name="Cancel", exact=True).click()
-        page.get_by_role("button", name="Labs & referrals", exact=True).click()
+        open_chart_section(page, "Labs & referrals")
         expect(page.get_by_role("region", name="Prior imaging reports")).to_contain_text("Wrist radiographs")
-        page.get_by_role("button", name="Immunizations", exact=True).click()
+        open_chart_section(page, "Immunizations")
         expect(page.get_by_role("region", name="Vaccination history")).to_contain_text("influenza virus vaccine", ignore_case=True)
         sign_billing_visit(page)
         # An urgent order stays in the chart until its result is ready for review.
-        page.get_by_role("button", name="Labs & referrals", exact=True).click()
+        open_chart_section(page, "Labs & referrals")
         panel = page.locator(".patient-lab-row").filter(has_text="Basic metabolic panel")
         panel.get_by_role("button", name="Flag urgent", exact=True).click()
         expect(panel.get_by_role("button", name="Set routine", exact=True)).to_be_visible()
@@ -529,7 +528,7 @@ def verify_workspace(url, revision, *, phone=None):
         page.get_by_role("searchbox", name="Name or chart number").fill("Jordan")
         page.get_by_role("button", name="Search", exact=True).click()
         page.get_by_role("button", name=re.compile("Lee, Jordan")).click()
-        page.get_by_role("button", name="Labs & referrals", exact=True).click()
+        open_chart_section(page, "Labs & referrals")
         panel.get_by_role("button", name="Record result", exact=True).click()
         collected_on = panel.get_by_label("Collection date *")
         collected_on.fill(collected_on.get_attribute("max"))

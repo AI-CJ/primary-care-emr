@@ -77,6 +77,13 @@ export default function Documents({ selectedSubmission = null, active = true, pa
     const text = [row.title, row.kind, row.source, row.status, row.day, ...Object.values(row.fields)].join(' ').toLowerCase()
     return (!kind || row.kind === kind) && words.every(word => text.includes(word))
   })
+  const groups = new Map<string, DocumentRow[]>()
+  for (const row of matches.slice(0, limit)) {
+    const month = staff ? row.day?.slice(0, 7) || 'undated' : ''
+    const group = groups.get(month)
+    if (group) group.push(row)
+    else groups.set(month, [row])
+  }
   return <section className="document-library overview-card" aria-labelledby={heading}>
     <header className="overview-card-header"><h2 id={heading}>{staff ? 'Chart documents' : 'My documents'}</h2>
       {staff && isAdmin && !archived && <button type="button" className="secondary-action-button" onClick={() => setAdding(!adding)}>{adding ? 'Close form' : 'Add financial document'}</button>}</header>
@@ -97,8 +104,12 @@ export default function Documents({ selectedSubmission = null, active = true, pa
     </div>
     {loading ? <p role="status">Loading documents…</p> : loadError ? <><p role="alert">{loadError}</p><button className="secondary-action-button" onClick={() => setRevision(n => n + 1)}>Retry</button></> : <>
       <p role="status">{matches.length} matching {matches.length === 1 ? 'document' : 'documents'}</p>
-      <ul className="document-list">{matches.slice(0, limit).map(row => <li key={row.kind + row.id}>
-        <details ref={row.kind === 'Patient submissions' && row.id === selectedSubmission ? targetDetails : undefined}><summary><span><strong>{row.title}</strong><small>{row.kind} · {row.source} · {row.status}</small></span>
+      {[...groups].map(([month, documents]) => <div key={month}>
+        {staff && <h3 className="document-month">{month === 'undated' ? 'Date not recorded' :
+          new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(month + '-01T12:00:00Z'))}</h3>}
+        <ul className="document-list">{documents.map(row => <li key={row.kind + row.id}>
+        <details ref={row.kind === 'Patient submissions' && row.id === selectedSubmission ? targetDetails : undefined}><summary><span><strong>{row.title}</strong><small>{row.kind} · {row.source}</small></span>
+          <small className="document-status">{row.status}</small>
           <time dateTime={row.day ?? undefined}>{row.day ? formatPortalDate(row.day) : 'Date not recorded'}</time></summary>
           <dl>{Object.entries(row.fields).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           {row.kind === 'Patient submissions' && <RecordActions patientId={patientId} id={row.id}
@@ -109,7 +120,7 @@ export default function Documents({ selectedSubmission = null, active = true, pa
               base + '/' + (row.kind === 'Financial' ? 'financial' : 'outside') + '/' + row.id + '/sharing',
               'PUT', { shared: row.status !== 'Shared' }, 'Patient visibility updated.')}>{row.status === 'Shared' ? 'Stop sharing' : 'Share with patient'}</button>}
         </details>
-      </li>)}</ul>
+      </li>)}</ul></div>)}
       {matches.length > limit && <button type="button" className="secondary-action-button" onClick={() => setLimit(n => n + 20)}>Show more documents</button>}
     </>}
   </section>

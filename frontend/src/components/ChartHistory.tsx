@@ -68,7 +68,7 @@ export function PatientBackground({ patientId }: { patientId: number }) {
   const validate = useCallback((data: Background | null) =>
     data === null || (data.patient_id === patientId && labels.every(([field]) => typeof data[field] === 'string')), [patientId])
   const { state, retry } = useHistory<Background | null>('/patients/' + patientId + '/background', validate)
-  return <section className="overview-card chart-history-card" aria-labelledby={heading}>
+  return <section id="chart-background" className="overview-card chart-history-card" aria-labelledby={heading}>
     <div className="overview-card-header"><h2 id={heading}>Patient background</h2></div>
     {!state && <p role="status">Loading patient background…</p>}
     {state?.status === 'error' && <HistoryError retry={retry} />}
@@ -95,7 +95,7 @@ export function ImagingHistory({ patientId, staff = false }: { patientId?: numbe
   const validate = useCallback((data: Imaging[]) => validReports(data) &&
     (!staff || data.every(report => report.patient_id === patientId)), [patientId, staff])
   const { state, retry } = useHistory<Imaging[]>(path, validate)
-  return <section className={staff ? 'overview-card chart-history-card' : 'portal-card chart-history-card'} aria-labelledby={heading}>
+  return <section id={staff ? 'chart-imaging' : undefined} className={staff ? 'overview-card chart-history-card' : 'portal-card chart-history-card'} aria-labelledby={heading}>
     <h2 id={heading}>{staff ? 'Prior imaging reports' : 'My shared imaging reports'}</h2>
     <p className={staff ? 'encounter-meta' : 'portal-help'}>
       {staff ? 'Historical report text, with findings and the recorded impression. Image files are not stored here.'
@@ -151,7 +151,7 @@ export function OutsideRecords({ patientId }: { patientId: number }) {
     data.patient_id === patientId && Number.isInteger(data.visit_count) &&
     Array.isArray(data.documents) && data.documents.every(doc => doc.patient_id === patientId), [patientId])
   const { state, retry } = useHistory<RecordHistory>('/patients/' + patientId + '/outside-records', validate)
-  return <section className="overview-card chart-history-card" aria-labelledby={heading}>
+  return <section id="chart-outside-records" className="overview-card chart-history-card" aria-labelledby={heading}>
     <h2 id={heading}>Outside records</h2>
     {!state && <p role="status">Loading outside records…</p>}
     {state?.status === 'error' && <HistoryError retry={retry} />}

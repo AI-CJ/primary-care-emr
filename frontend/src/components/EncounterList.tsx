@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { apiFetch, API_BASE_URL, getApiErrorMessage } from '../api'
+import { formatPortalDate } from '../portalAppointments'
 import type { Encounter } from '../types'
 import EncounterForm from './EncounterForm'
 import EncounterAddenda, { type AddendumDraft, type AddendumEditorProps } from './EncounterAddenda'
@@ -13,7 +14,7 @@ import { useInlineEditorFocus } from '../useInlineEditorFocus'
 
 type EncounterListProps = {
   patientId: number
-  noteToReview?: { id: number; request: number } | null
+  noteToReview?: { id: number; request: number; source: string } | null
   noteToStart?: { appointmentId: number; request: number } | null
   onNoteSaved?: () => void
 }
@@ -51,7 +52,7 @@ function EncounterDetails({
 
     details.open = true
     summary.focus({ preventScroll: true })
-    details.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+    summary.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
   }, [focusRequest])
 
   return (
@@ -62,6 +63,15 @@ function EncounterDetails({
     >
       <summary ref={summaryRef}>View note</summary>
       <div className="encounter-sections">
+        {(encounter.appointment_id !== null || encounter.finalized_at !== null) && <p className="encounter-meta">
+          {encounter.appointment_id !== null && <>Linked appointment #{encounter.appointment_id}</>}
+          {encounter.appointment_id !== null && encounter.finalized_at !== null && ' · '}
+          {encounter.finalized_at !== null && <>
+            {encounter.signer_name ? `Signed by ${encounter.signer_name}` : 'Signer not recorded'} · <time dateTime={encounter.finalized_at}>
+              {new Date(encounter.finalized_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+            </time>
+          </>}
+        </p>}
         {noteSections.map(({ key, heading }) =>
           encounter[key] && (
             <section className="encounter-section" key={key}>
@@ -256,8 +266,8 @@ function EncounterList({
 
   return (
     <section className="overview-card encounter-card" data-unsaved-addenda={Object.keys(drafts).length > 0} ref={containerRef} aria-labelledby={headingId}>
-      <div className="overview-card-header">
-        <h2 id={headingId}>Visit Notes</h2>
+      <div className="overview-card-header chart-section-heading">
+        <h2 id={headingId}>Visit notes</h2>
         {!isAdding && !editing && (
           <button
             className="secondary-action-button"
@@ -343,16 +353,13 @@ function EncounterList({
                 <div className="encounter-row-header">
                   <div>
                     <div className="encounter-title-line"><strong>{encounter.reason_for_visit}</strong><span className={encounter.finalized_at ? 'note-state note-state-final' : 'note-state'}>{encounter.finalized_at ? 'Finalized' : 'Draft'}</span></div>
+                    {encounter.id === noteToReview?.id && (
+                      <p className="linked-record-source">From {noteToReview.source.toLowerCase()}</p>
+                    )}
                     <p className="encounter-meta">
-                      Visit date: <time dateTime={encounter.visit_date}>
-                        {encounter.visit_date}
+                      <time dateTime={encounter.visit_date}>
+                        {formatPortalDate(encounter.visit_date, true)}
                       </time>
-                      {encounter.appointment_id !== null && (
-                        <span> · Linked appointment #{encounter.appointment_id}</span>
-                      )}
-                      {encounter.finalized_at !== null && (
-                        <span> · {encounter.signer_name ? `Signed by ${encounter.signer_name}` : 'Signer not recorded'} · <time dateTime={encounter.finalized_at}>{new Date(encounter.finalized_at).toLocaleString()}</time></span>
-                      )}
                     </p>
                   </div>
                   {encounter.finalized_at === null && (

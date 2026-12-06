@@ -9,6 +9,7 @@ import {
   type PatientLifecycleAction,
 } from '../patientLifecycle'
 import './PatientLifecycleControls.css'
+import PatientDob from './PatientDob'
 import type { Patient } from '../types'
 import { useInlineEditorFocus } from '../useInlineEditorFocus'
 
@@ -17,10 +18,7 @@ type PatientLifecycleControlsProps = {
   onChanged?: (patient: Patient) => void
 }
 
-type LifecyclePatient = {
-  id: number
-  archived_at: string | null
-}
+type LifecyclePatient = Pick<Patient, 'id' | 'archived_at' | 'first_name' | 'last_name' | 'date_of_birth'>
 
 export default function PatientLifecycleControls({ patientId, onChanged }: PatientLifecycleControlsProps) {
   const [account, setAccount] = useState<LifecycleAccount | null>(null)
@@ -114,9 +112,6 @@ export default function PatientLifecycleControls({ patientId, onChanged }: Patie
             {status === 'archived' ? 'Archived chart' : 'Active chart'}
           </h2>
         </div>
-        <span className={`lifecycle-status lifecycle-status-${status}`}>
-          {status === 'archived' ? 'Archived' : 'Active'}
-        </span>
       </div>
 
       <p className="patient-timeline-help">
@@ -142,6 +137,8 @@ export default function PatientLifecycleControls({ patientId, onChanged }: Patie
 
       {canManage && confirming !== null && (
         <div className="lifecycle-confirmation" role="group" aria-label={`Confirm ${confirming}`}>
+          <p><strong>{patient.first_name} {patient.last_name}</strong>
+            {' · '}<PatientDob value={patient.date_of_birth} /></p>
           <p>
             {confirming === 'archive'
               ? 'Archive this chart without deleting its clinical history? Scheduled or checked-in visits must be resolved first.'

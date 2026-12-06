@@ -10,6 +10,7 @@ type CareGoalsProps = {
 
 function CareGoals({ patientId }: CareGoalsProps) {
   const [goals, setGoals] = useState<CareGoal[]>([])
+  const [showHistory, setShowHistory] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -120,6 +121,7 @@ function CareGoals({ patientId }: CareGoalsProps) {
       if (!response.ok) {
         throw new Error(await getApiErrorMessage(response))
       }
+      setShowHistory(true)
       setCompletingId(null)
       setCompletionNote('')
       setReloadCount((count) => count + 1)
@@ -156,6 +158,7 @@ function CareGoals({ patientId }: CareGoalsProps) {
       if (!response.ok) {
         throw new Error(await getApiErrorMessage(response))
       }
+      setShowHistory(true)
       setDiscontinuingId(null)
       setDiscontinuationReason('')
       setReloadCount((count) => count + 1)
@@ -170,6 +173,9 @@ function CareGoals({ patientId }: CareGoalsProps) {
     }
   }
 
+  const activeGoals = goals.filter(goal => goal.status === 'active')
+  const historicalGoals = goals.filter(goal => goal.status !== 'active')
+  const visibleGoals = showHistory ? [...activeGoals, ...historicalGoals] : activeGoals
   return (
     <section className="overview-card care-goal-card" aria-labelledby="care-goals-heading">
       <div className="overview-card-header">
@@ -246,9 +252,14 @@ function CareGoals({ patientId }: CareGoalsProps) {
       {!isLoading && !loadError && goals.length === 0 && (
         <p>No care goals recorded yet.</p>
       )}
-      {!isLoading && !loadError && goals.length > 0 && (
+      {!isLoading && !loadError && historicalGoals.length > 0 && <button className="secondary-action-button" type="button"
+        aria-expanded={showHistory} onClick={() => setShowHistory(value => !value)}>
+        {showHistory ? 'Hide' : 'Show'} previous goals ({historicalGoals.length})
+      </button>}
+      {!isLoading && !loadError && !activeGoals.length && historicalGoals.length > 0 && <p>No active care goals.</p>}
+      {!isLoading && !loadError && visibleGoals.length > 0 && (
         <ul className="care-goal-list">
-          {goals.map((goal) => (
+          {visibleGoals.map((goal) => (
             <li className="care-goal-row" key={goal.id}>
               <div className="care-goal-header">
                 <strong className="care-goal-title">{goal.title}</strong>
