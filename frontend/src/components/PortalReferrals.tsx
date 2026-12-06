@@ -1,3 +1,4 @@
+import { formatPortalDate } from '../portalAppointments'
 import type { PortalReferralSummary } from '../types'
 import { portalReferralsPath } from '../portalReferralRoutes'
 import PortalHistoryPage, { type HistoryPageProps } from './PortalHistoryPage'
@@ -23,14 +24,14 @@ export default function PortalReferrals({ patientId, offset, onPage, focusId }: 
           <span>Status: {statusLabels[referral.status]}</span>
           <span>
             Recorded at visit on <time dateTime={referral.visit_date}>
-              {referral.visit_date}
+              {formatPortalDate(referral.visit_date, true)}
             </time>
           </span>
           {referral.priority === 'urgent' && <span>Marked urgent in this chart</span>}
           {referral.status === 'completed' && referral.seen_on && (
             <span>
               Specialist visit recorded on <time dateTime={referral.seen_on}>
-                {referral.seen_on}
+                {formatPortalDate(referral.seen_on, true)}
               </time>
             </span>
           )}

@@ -3,7 +3,7 @@ import PracticeContacts from './PracticeContacts'
 import Documents from './Documents'
 import SectionNavigation from './SectionNavigation'
 import { useSessionHistory } from '../useSessionHistory'
-import { portalHome, type PortalSection, type MessageLocation, portalSections, portalSectionDescriptions } from '../portalNavigation'
+import { portalHome, type PortalSection, type MessageLocation, portalSections } from '../portalNavigation'
 import PortalAppointments from './PortalAppointments'
 import PortalHome from './PortalHome'
 import PortalProblemList from './PortalProblemList'
@@ -17,7 +17,6 @@ import PortalReferrals from './PortalReferrals'
 import { ImagingHistory } from './ChartHistory'
 import Immunizations from './Immunizations'
 import PortalCommunicationPreferences from './PortalCommunicationPreferences'
-import PortalAppointmentChangeRequests from './PortalAppointmentChangeRequests'
 import './PatientPortalPreview.css'
 
 const MessageCenter = lazy(() => import('./MessageCenter'))
@@ -35,14 +34,19 @@ export default function PatientPortal({ goHomeRef }: {
   const { section, messages } = history.route
   const [visited, setVisited] = useState<PortalSection[]>(['home'])
   const pageHeading = useRef<HTMLHeadingElement>(null)
-  const sectionHeading = useRef<HTMLHeadingElement>(null)
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const uploadButton = useRef<HTMLButtonElement>(null)
   const previousSection = useRef(section)
+  const previousUpload = useRef(false)
+  useLayoutEffect(() => {
+    if (!uploadOpen && previousUpload.current) uploadButton.current?.focus()
+    previousUpload.current = uploadOpen
+  }, [uploadOpen])
 
   useEffect(() => {
     if (previousSection.current === section) return
     previousSection.current = section
-    const heading = section === 'home' ? pageHeading.current : sectionHeading.current
-    heading?.focus()
+    pageHeading.current?.focus()
   }, [section])
 
   function navigate(next: PortalSection) {
@@ -83,15 +87,14 @@ export default function PatientPortal({ goHomeRef }: {
   return (
     <main ref={scope} className="portal-preview patient-workspace">
       <div className={section === 'home' ? 'portal-shell' : 'portal-shell portal-reading-room'}>
-        <header className={section === 'home' ? 'portal-header portal-home-title' : 'portal-header'}>
-          <h1 ref={pageHeading} tabIndex={-1}>{section === 'health' ? 'My health summary' : 'Your patient portal'}</h1>
-        </header>
         {section !== 'home' && navigation}
         <div className="portal-reading-content">
-        {section !== 'home' && <div className="portal-section-heading">
-          <h2 ref={sectionHeading} tabIndex={-1}>{portalSections.find((item) => item.id === section)?.label}</h2>
-          <p>{portalSectionDescriptions[section]}</p>
-        </div>}
+          <header className="portal-header portal-home-title portal-page-title">
+            <h1 ref={pageHeading} tabIndex={-1}>{section === 'home' ? 'Your patient portal' : portalSections.find(item => item.id === section)?.label}</h1>
+            {section === 'documents' && <button ref={uploadButton} type="button" className="secondary-action-button"
+              hidden={uploadOpen} aria-expanded={uploadOpen} aria-controls="patient-record-upload"
+              onClick={() => setUploadOpen(true)}>Upload a record</button>}
+          </header>
         {section === 'home' && <><PortalHome onNavigate={navigate} onReport={openReport} onThread={thread => openMessage({ thread, composing: false })} /><PracticeContacts /></>}
         {section === 'health' && <div className="portal-grid">
           <PortalProblemList />
@@ -101,8 +104,7 @@ export default function PatientPortal({ goHomeRef }: {
           <PortalVitals />
         </div>}
         {visited.includes('visits') && <div className="portal-grid portal-visits-grid" hidden={section !== 'visits'}>
-          {section === 'visits' && <PortalAppointments />}
-          <PortalAppointmentChangeRequests />
+          <PortalAppointments active={section === 'visits'} />
           {section === 'visits' && <PortalVisits focusId={history.route.source?.kind === 'visit' ? history.route.source.id : undefined} offset={history.route.visitsOffset ?? 0}
             onPage={offset => history.navigate({ ...history.route, source: undefined, visitsOffset: offset })} />}
         </div>}
@@ -116,7 +118,7 @@ export default function PatientPortal({ goHomeRef }: {
         {visited.includes('messages') && <div hidden={section !== 'messages'}><MessageCenter active={section === 'messages'} location={messages}
           onNavigate={(next, replace) => history.navigate({ ...history.route, section: 'messages', messages: next }, replace)}/></div>}
         {visited.includes('documents') && <div hidden={section !== 'documents'}>
-          <Documents active={section === 'documents'} />
+          <Documents active={section === 'documents'} uploadOpen={uploadOpen} onCloseUpload={() => setUploadOpen(false)} />
         </div>}
         {section === 'immunizations' && <div className="portal-grid"><Immunizations /></div>}
         {section === 'care' && <div className="portal-grid">

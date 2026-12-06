@@ -104,9 +104,9 @@ export default function PortalMedications({ medications, patientId, onThread, on
               {active.map((medication) => (
                 <li key={medication.id}>
                   <strong>{medication.name}{medication.strength ? ' · ' + medication.strength : ''}</strong>
-                  <PrescriptionDate date={medication.prescribed_on} />
                   {medication.dose && <span>Dose: {medication.dose}</span>}
                   {medication.frequency && <span>How often: {medication.frequency}</span>}
+                  <PrescriptionDate date={medication.prescribed_on} />
                   {medication.instructions && <span>Instructions: {medication.instructions}</span>}
                   {renewal(medication)}
                 </li>
@@ -120,6 +120,7 @@ export default function PortalMedications({ medications, patientId, onThread, on
                 {past.map((medication) => (
                   <li key={medication.id}>
                     <strong>{medication.name}{medication.strength ? ' · ' + medication.strength : ''}</strong>
+                    {medication.dose && <span>Dose: {medication.dose}</span>}
                     <PrescriptionDate date={medication.prescribed_on} />
                     <span>Status: {medication.status === 'completed' ? 'Completed' : 'Discontinued'}</span>
                     {renewal(medication)}
@@ -127,12 +128,12 @@ export default function PortalMedications({ medications, patientId, onThread, on
                       onClick={() => onQuestion(('Question about ' + medication.name).slice(0, 120))}>Ask about this medication</button>}
                     {medication.start_date && (
                       <span>Recorded start: <time dateTime={medication.start_date}>
-                        {medication.start_date}
+                        {formatPortalDate(medication.start_date)}
                       </time></span>
                     )}
                     {medication.end_date && (
                       <span>Recorded end: <time dateTime={medication.end_date}>
-                        {medication.end_date}
+                        {formatPortalDate(medication.end_date)}
                       </time></span>
                     )}
                   </li>

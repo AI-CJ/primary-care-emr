@@ -3,7 +3,7 @@ import { API_BASE_URL, apiFetch, getApiErrorMessage } from './api'
 
 type ReadResult<T> = { path: string; data: T | null; error: string }
 
-export function useResource<T>(path: string, revision: number, fallback: string, active = true) {
+export function useResource<T>(path: string, revision: number, fallback: string, active = true, { keepDataOnError = false } = {}) {
   const [result, setResult] = useState<ReadResult<T> | null>(null)
 
   useEffect(() => {
@@ -21,13 +21,15 @@ export function useResource<T>(path: string, revision: number, fallback: string,
         const message = error instanceof Error && !(error instanceof TypeError)
           ? error.message
           : fallback
-        setResult({ path, data: null, error: message })
+        setResult(previous => ({
+          path, data: keepDataOnError && previous?.path === path ? previous.data : null, error: message,
+        }))
       }
     }
 
     void read()
     return () => controller.abort()
-  }, [path, revision, fallback, active])
+  }, [path, revision, fallback, active, keepDataOnError])
 
   return result?.path === path ? result : { data: null, error: '' }
 }

@@ -1,5 +1,5 @@
 import PatientDob from './PatientDob'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { API_BASE_URL, apiFetch, getApiErrorMessage } from '../api'
 import { useResource } from '../useResource'
 import { localDate } from '../date'
@@ -15,8 +15,9 @@ function encode(file: File): Promise<string> {
   })
 }
 
-export function RecordUpload({onSaved}: {onSaved: () => void}) {
-  const [open, setOpen] = useState(false)
+export function RecordUpload({onSaved, onClose}: {onSaved: () => void; onClose: () => void}) {
+  const title = useRef<HTMLInputElement>(null)
+  useEffect(() => { title.current?.focus() }, [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [dirty,setDirty] = useState(false)
@@ -37,22 +38,20 @@ export function RecordUpload({onSaved}: {onSaved: () => void}) {
         filename:file.name, content:await encode(file), reference:reference.current}
       const res = await apiFetch(API_BASE_URL + '/portal/records', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
       if (!res.ok) throw new Error(await getApiErrorMessage(res))
-      setOpen(false); setDirty(false); reference.current = ''; onSaved()
+      onSaved()
     } catch (e) { setError(e instanceof Error ? e.message : 'The record could not be submitted.') }
     finally {running.current = false; setBusy(false)}
   }
-  return <div className="record-submit"><div className="comm-toolbar"><div><h3>Submit outside medical records</h3>
-    <p>Send a fictional record to the practice for review. Track its status in My documents.</p></div>
-    {!open && <button className="record-control" onClick={() => {setError('');setOpen(true)}}>Upload a record</button>}</div>
-    {open && <form onSubmit={submit} data-unsaved={dirty || undefined} onChange={() => {setDirty(true);reference.current = ''}}>
+  return <form className="record-submit" onSubmit={submit} data-unsaved={dirty || undefined}
+    onChange={() => {setDirty(true); reference.current = ''}}>
       <fieldset disabled={busy}><legend>Record details</legend>
-        <label>Record title<input name="title" maxLength={160} required/></label>
+        <label>Record title<input ref={title} name="title" maxLength={160} required/></label>
         <label>Previous provider or facility (optional)<input name="organization" maxLength={160}/></label>
         <label>Record date (optional)<input name="date" type="date" max={localDate()}/></label>
         <label>Fictional file (PDF, JPEG or PNG, up to 5 MB)<input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png"/></label>
         <div className="comm-actions"><button type="submit">{busy ? 'Submitting…' : 'Submit record'}</button>
-        <button type="button" onClick={() => {setOpen(false);setDirty(false);reference.current = ''}}>Cancel</button></div></fieldset>
-      {error && <p role="alert">{error}</p>}</form>}</div>
+        <button type="button" onClick={onClose}>Cancel</button></div></fieldset>
+      {error && <p role="alert">{error}</p>}</form>
 }
 
 export function RecordActions({id, patientId, review, onReviewed}: {id: number; patientId?: number; review: boolean; onReviewed: () => void}) {

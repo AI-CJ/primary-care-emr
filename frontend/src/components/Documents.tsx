@@ -5,9 +5,9 @@ import { RecordUpload, RecordActions } from './RecordIntake'
 import { localDate } from '../date'
 
 type DocumentRow = { kind: string; id: number; title: string; source: string; status: string; day: string | null; fields: Record<string, string> }
-type Props = { selectedSubmission?: number | null; active?: boolean; patientId?: number; staff?: boolean; isAdmin?: boolean; archived?: boolean }
+type Props = { uploadOpen?: boolean; onCloseUpload?: () => void; selectedSubmission?: number | null; active?: boolean; patientId?: number; staff?: boolean; isAdmin?: boolean; archived?: boolean }
 
-export default function Documents({ selectedSubmission = null, active = true, patientId, staff = false, isAdmin = false, archived = false }: Props) {
+export default function Documents({ uploadOpen = false, onCloseUpload, selectedSubmission = null, active = true, patientId, staff = false, isAdmin = false, archived = false }: Props) {
   const heading = useId()
   const [rows, setRows] = useState<DocumentRow[]>([])
   const [revision, setRevision] = useState(0)
@@ -84,11 +84,18 @@ export default function Documents({ selectedSubmission = null, active = true, pa
     if (group) group.push(row)
     else groups.set(month, [row])
   }
-  return <section className="document-library overview-card" aria-labelledby={heading}>
-    <header className="overview-card-header"><h2 id={heading}>{staff ? 'Chart documents' : 'My documents'}</h2>
-      {staff && isAdmin && !archived && <button type="button" className="secondary-action-button" onClick={() => setAdding(!adding)}>{adding ? 'Close form' : 'Add financial document'}</button>}</header>
-    {!patientId && !staff && <RecordUpload onSaved={() => {setSearch('');setKind('Patient submissions');setLimit(20);
-      setMessage('Record submitted for review.');setRevision(n => n + 1)}}/>}
+  const patientView = !patientId && !staff
+  return <section className="document-library overview-card" aria-label={patientView ? 'My documents' : undefined} aria-labelledby={patientView ? undefined : heading}>
+    {!patientView && <header className="overview-card-header"><h2 id={heading}>{staff ? 'Chart documents' : 'My documents'}</h2>
+      {staff && isAdmin && !archived && <button type="button" className="secondary-action-button" onClick={() => setAdding(!adding)}>{adding ? 'Close form' : 'Add financial document'}</button>}</header>}
+    {patientView && <div id="patient-record-upload">{uploadOpen && <RecordUpload onClose={() => onCloseUpload?.()} onSaved={() => {
+      setSearch('')
+      setKind('Patient submissions')
+      setLimit(20)
+      setMessage('Record submitted for review.')
+      setRevision(n => n + 1)
+      onCloseUpload?.()
+    }}/>}</div>}
     {adding && <form className="document-form" onSubmit={addStatement}>
       <label className="form-field">Document title<input name="title" required maxLength={160} /></label>
       <label className="form-field">Issue date<input name="issued" type="date" required defaultValue={localDate()} max={localDate()} /></label>

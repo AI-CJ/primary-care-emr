@@ -22,6 +22,8 @@ const actions: { section: PortalSection; title: string; description: string; ico
   { section: 'preferences', title: 'Settings', description: 'Choose how you receive clinic updates', icon: 'settings' },
 ]
 
+const shortcuts = new Set<PortalSection>(['messages', 'documents', 'billing'])
+
 function LatestSharedResult({ patientId, onOpen }: { patientId?: number; onOpen: (id?: number) => void }) {
   const [latest, setLatest] = useState<PortalLabOrder | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -104,23 +106,25 @@ export default function PortalHome({ onNavigate, onReport, onThread, patientId }
     </section>
     {onThread && reply && <button type="button" className="portal-reply-shortcut"
       onClick={() => onThread(reply.id)}>Care team replied · {reply.subject}</button>}
-    {patientId === undefined && <nav className="portal-shortcuts" aria-label="Patient shortcuts">
-      {actions.filter(action => ['messages', 'documents', 'billing'].includes(action.section)).map(action =>
-        <button key={action.section} type="button" aria-label={'Open ' + action.title} onClick={() => onNavigate(action.section)}>
-          <WorkspaceIcon name={action.icon} size={21} />{action.title}
-        </button>)}
-    </nav>}
-    {patientId === undefined && <img className="portal-home-photo" src={clinicWelcome} alt="" loading="lazy" />}
     <LatestSharedResult key={patientId ?? 'self'} patientId={patientId} onOpen={onReport} />
     </div>
-    <div className="portal-directory"><h2 className="portal-home-heading">Explore your portal</h2>
-    <nav className="portal-task-grid" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>{actions.filter(action => patientId === undefined || !['preferences', 'billing', 'messages'].includes(action.section)).map(action =>
-      <button className="portal-task" type="button" key={action.section}
-        aria-labelledby={taskId + action.section + "-title"} aria-describedby={taskId + action.section + "-description"}
-        onClick={() => onNavigate(action.section)}>
-        <span className="portal-task-icon"><WorkspaceIcon name={action.icon} size={26} /></span>
-        <span><strong id={taskId + action.section + "-title"}>{action.title}</strong><small id={taskId + action.section + "-description"}>{action.description}</small></span><span className="portal-task-arrow" aria-hidden="true">›</span>
-      </button>)}</nav></div>
+    <nav className="portal-directory" aria-label={patientId === undefined ? 'Patient portal sections' : 'Patient portal preview sections'}>
+      <h2 className="portal-home-heading">Explore your portal</h2>
+      {patientId === undefined && <div className="portal-shortcuts">
+        {actions.filter(action => shortcuts.has(action.section)).map(action =>
+          <button key={action.section} type="button" onClick={() => onNavigate(action.section)}>
+            <WorkspaceIcon name={action.icon} size={21} />{action.title}
+          </button>)}
+      </div>}
+      <div className="portal-task-grid">{actions.filter(action => patientId === undefined ? !shortcuts.has(action.section) : !['preferences', 'billing', 'messages'].includes(action.section)).map(action =>
+        <button className="portal-task" type="button" key={action.section}
+          aria-labelledby={taskId + action.section + "-title"} aria-describedby={taskId + action.section + "-description"}
+          onClick={() => onNavigate(action.section)}>
+          <span className="portal-task-icon"><WorkspaceIcon name={action.icon} size={26} /></span>
+          <span><strong id={taskId + action.section + "-title"}>{action.title}</strong><small id={taskId + action.section + "-description"}>{action.description}</small></span><span className="portal-task-arrow" aria-hidden="true">›</span>
+        </button>)}</div>
+    </nav>
+    {patientId === undefined && <img className="portal-home-photo" src={clinicWelcome} alt="" loading="lazy" />}
     </div>
   </>
 }

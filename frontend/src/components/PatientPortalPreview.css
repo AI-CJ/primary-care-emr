@@ -187,7 +187,6 @@
 }
 .portal-change-form button { min-height: 44px; justify-self: start; }
 .portal-change-history { margin: 20px 0; }
-.portal-change-history h3 { font-size: 1rem; margin: 0 0 8px; }
 
 .staff-preview-strip {
   position: sticky;
@@ -211,3 +210,8 @@
 .staff-preview-strip .back-button { margin: 0; min-height: 44px; }
 .portal-preview:has(.staff-preview-strip) :where(button,select,summary,a,h2):focus { scroll-margin-top: 6rem; }
 @media (max-height: 550px) { .staff-preview-strip { position: static; } }
+
+.portal-change-history summary { cursor: pointer; font-weight: 600; }
+.portal-change-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.portal-request-status { font-weight: 600; }
+.portal-records > li > .secondary-action-button { justify-self: start; }

@@ -120,10 +120,10 @@
 .patient-billing-overview .bill-balance small { color: #c3e8d8; }
 .patient-billing-overview .bill-balance h3 { color: white; font-weight: 500; font-size: 1rem; }
 .patient-billing-overview .bill-balance strong { font: 500 clamp(2.5rem,4vw,4.5rem)/1 Georgia,serif; letter-spacing: -.055em; overflow-wrap: anywhere; }
-.visit-costs { padding: clamp(1rem,2vw,1.7rem); color: #193f33; min-width: 0; }
+.visit-costs { padding: clamp(1rem,2vw,1.7rem); color: #193f33; min-width: 0; overflow-x: clip; }
 .visit-cost-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .visit-costs h3 { margin: 0; font: 500 clamp(1.35rem,2vw,1.85rem)/1.2 Georgia,serif; }
-.visit-costs label { color: #435d52; font-size: .78rem; }
+.visit-costs label { min-width: 0; max-width: 100%; color: #435d52; font-size: .78rem; }
 .visit-costs p { margin-block: .7rem; }
 .visit-cost-ruler,.visit-costs li { display: flex; align-items: center; gap: .5rem; }
 .visit-cost-ruler { justify-content: space-between; font-size: .85rem; margin-top: 1rem; }

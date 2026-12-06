@@ -75,6 +75,54 @@ def assert_no_overflow(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Horizontal overflow"
 
 
+def verify_change_request_refresh(page):
+    """A concurrent update must release the editor, while a failed refresh preserves the draft."""
+    visits = [dict(id=i, scheduled_date="2099-07-20", start_time="10:00:00",
+                   reason_for_visit=reason, status="scheduled")
+              for i, reason in enumerate(("First visit", "Second visit"), start=1)]
+    requests = []
+    offline = False
+    schedule = "**/portal/appointments"
+    changes = "**/portal/appointment-change-requests"
+
+    def respond(route):
+        if offline:
+            route.fulfill(status=503, json={"detail": "Refresh unavailable"})
+        elif route.request.method == "POST":
+            visits[1]["status"] = "cancelled"
+            route.fulfill(status=409, json={"detail": "This visit was cancelled."})
+        else:
+            route.fulfill(json=requests if route.request.url.endswith("change-requests") else visits)
+
+    page.route(schedule, respond)
+    page.route(changes, respond)
+    picker = page.get_by_role("combobox", name="Portal section")
+    try:
+        picker.select_option(label="Appointments & visits")
+        first = page.get_by_role("listitem").filter(has_text="First visit")
+        first.get_by_role("button", name="Request change").click()
+        page.get_by_label("Requested change").select_option("cancel")
+        picker.select_option(label="Settings")
+        offline = True
+        picker.select_option(label="Appointments & visits")
+        expect(page.get_by_text("Showing the last loaded schedule.", exact=False)).to_be_visible()
+        expect(page.get_by_label("Requested change")).to_have_value("cancel")
+        offline = False
+        requests.append(dict(id=1, appointment_id=1, kind="cancel", status="pending",
+                             created_at="2026-01-01T12:00:00", reviewed_at=None))
+        page.get_by_role("button", name="Refresh requests").click()
+        expect(first).to_contain_text("Cancellation requested")
+        second = page.get_by_role("listitem").filter(has_text="Second visit")
+        second.get_by_role("button", name="Request change").click()
+        page.get_by_role("button", name="Request reschedule").click()
+        expect(page.get_by_text("This visit was cancelled.")).to_be_visible()
+        expect(page.get_by_role("button", name="Request change")).to_have_count(0)
+    finally:
+        picker.select_option(label="Settings")
+        page.unroute(schedule, respond)
+        page.unroute(changes, respond)
+
+
 def run():
     create_smoke_accounts()
     with sync_playwright() as p:
@@ -132,8 +180,8 @@ def run():
         health_nav = mobile.get_by_role("navigation", name="Patient portal sections").get_by_role("button", name="My health", exact=True)
         health_nav.focus()
         health_nav.press("Enter")
-        expect(mobile.get_by_role("heading", name="My health summary")).to_be_visible()
-        expect(mobile.locator(".portal-section-heading h2")).to_be_focused()
+        expect(mobile.get_by_role("heading", name="My health", exact=True)).to_be_visible()
+        expect(mobile.locator(".patient-workspace .portal-page-title h1")).to_be_focused()
         assert_no_overflow(mobile)
         picker = mobile.get_by_role("combobox", name="Portal section")
         expect(picker).to_be_visible()
@@ -148,11 +196,12 @@ def run():
         # The form is hidden but its draft still exists; signing out must ask first.
         mobile.once("dialog", lambda dialog: dialog.dismiss())
         mobile.get_by_role("button", name="Sign out", exact=True).click()
-        expect(mobile.get_by_role("heading", name="My health summary")).to_be_visible()
+        expect(mobile.get_by_role("heading", name="My health", exact=True)).to_be_visible()
         picker.select_option(label="Settings")
         expect(channel).to_have_value("email")
         mobile.get_by_role("button", name="Save preferences", exact=True).click()
         expect(mobile.get_by_text("Your communication preferences were saved.")).to_be_visible()
+        verify_change_request_refresh(mobile)
         assert_no_overflow(mobile)
         mobile.set_viewport_size({"width": 320, "height": 800})
         assert_no_overflow(mobile)

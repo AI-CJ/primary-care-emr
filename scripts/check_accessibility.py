@@ -469,7 +469,7 @@ def run():
         health = assert_exposed(page, "button", "My health")[0]
         assert "Medications, conditions" in ax_value(health, "description")
         nav.get_by_role("button", name="Documents", exact=True).click()
-        section_heading = page.locator(".portal-section-heading h2")
+        section_heading = page.locator(".patient-workspace .portal-page-title h1")
         expect(section_heading).to_be_focused()
         expect(section_heading).to_have_css("outline-style", "none")
         docs = page.get_by_role("region", name="My documents", exact=True)
@@ -518,7 +518,7 @@ def run():
                         picker.select_option(label=section)
                 else:
                     keyboard_click(page, nav.get_by_role("button", name=section, exact=True))
-                expect(page.locator("main h1" if section == "Home" else ".portal-section-heading h2")).to_be_focused()
+                expect(page.locator(".patient-workspace .portal-page-title h1")).to_be_focused()
                 inspect_screen(page, f"Patient {section} at {width}px")
                 for button in nav.get_by_role("button").all():
                     assert button.bounding_box()["height"] >= 44, "Navigation target below 44 CSS px"

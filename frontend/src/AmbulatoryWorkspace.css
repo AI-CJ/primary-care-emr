@@ -115,7 +115,7 @@
   .role-patient .portal-shell > .section-nav button { flex: 1 1 auto; width: auto; padding-inline: .6rem; min-height: 44px; }
 }
 
-.role-workspace :is(.portal-section-heading h2, .portal-header h1, .chart-section-heading h2) { width: fit-content; max-width: 100%; }
+.role-workspace :is(.portal-header h1, .chart-section-heading h2) { width: fit-content; max-width: 100%; }
 .role-patient .portal-reading-content { min-width: 0; }
 .role-patient .portal-feed { position: relative; padding-left: 1.2rem; border-left: 1px solid #78998a; margin-left: .3rem; }
 .role-patient .portal-feed > section { position: relative; }
@@ -123,11 +123,9 @@
 .role-patient .portal-feed > section:last-child { border-left-width: 1px; }
 @media(min-width:1050px) {
   .role-patient .portal-reading-room { display: grid; grid-template-columns: 12.5rem minmax(0,1fr); align-items: start; gap: 1rem 1.6rem; }
-  .portal-reading-room > .portal-header { grid-column: 1/-1; margin-bottom: 0; }
   .role-patient .portal-reading-room > .section-nav { position: sticky; top: .8rem; display: grid; grid-template-columns: minmax(0,1fr); border: 0; border-left: 1px solid #c4d1c5; background: transparent; padding: .2rem 0 .2rem .5rem; gap: .15rem; }
   .role-patient .portal-reading-room > .section-nav button { justify-content: start; text-align: left; border: 0; border-radius: 0 .45rem .45rem 0; min-height: 44px; padding: .6rem; }
   .role-patient .portal-reading-room > .section-nav button[aria-current=page] { background: #174d40; color: white; box-shadow: inset 3px 0 #d5b58c; }
-  .portal-reading-room .portal-section-heading { margin-top: 0; }
 }
 .role-workspace .clinic-day-load { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px; border: 0; padding: 0; }
 .role-workspace .clinic-day-load button { min-height: 44px; width: 100%; padding: .55rem .7rem; background: var(--mist); border: 1px solid var(--border); border-radius: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font: inherit; font-size: .82rem; color: var(--text); cursor: pointer; }
@@ -144,7 +142,7 @@
 .role-workspace .dashboard-heading button { background: #fff; color: #263c41; }
 
 .section-picker { display: none; }
-@media (max-width: 600px) {
+@media (max-width: 1049px) {
   .portal-preview :is(.portal-reading-room, .preview-reading-room) > .section-nav { display: block; padding: 0; border: 0; background: transparent; }
   .portal-preview :is(.portal-reading-room, .preview-reading-room) > .section-nav > button { display: none; }
   :is(.portal-reading-room, .preview-reading-room) .section-picker { display: flex; align-items: center; gap: .7rem; color: #234d40; font-weight: 600; }
@@ -198,6 +196,9 @@
 
 .role-patient .portal-header.portal-home-title { min-height: 0; border: 0; padding: .5rem 0; background: transparent; }
 .role-patient .portal-header.portal-home-title h1 { color: #173c33; margin: 0; font-size: clamp(1.35rem, 3vw, 2rem); }
+.portal-page-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.portal-page-title > button { margin: 0; min-height: 44px; }
+.portal-reading-room > .portal-reading-content > .portal-page-title { margin-block: .25rem .65rem; }
 .portal-home-photo { width: 100%; max-height: 10rem; object-fit: cover; border-radius: .6rem; }
 .portal-reply-shortcut { text-align: left; padding: .7rem 1rem; min-height: 44px; border: 1px solid #608571; border-radius: .5rem; color: #163e35; background: #eef5ee; }
 .legal-notice summary { display: list-item; cursor: pointer; padding: .45rem .2rem; }

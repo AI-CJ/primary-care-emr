@@ -18,8 +18,8 @@ function ReleasedResults({ records, onAsk }: { records: ReleasedOrder[]; onAsk?:
   return <ul className="portal-records portal-released-results">{records.map(order =>
     <li key={order.id}>
       <strong>{order.test_name}</strong>
-      <span className="portal-record-status">Shared by the clinic</span>
       <span>Reported <time dateTime={order.result.reported_at}>{formatPortalDate(reportDay(order.result.reported_at))}</time></span>
+      <span className="portal-record-status">Shared by the clinic</span>
       <span>Collected <time dateTime={order.result.collected_on}>{formatPortalDate(order.result.collected_on)}</time></span>
       <div className="portal-result-text"><strong>Result as recorded</strong><p>{order.result.result_text}</p></div>
       {onAsk && <button type="button" className="secondary-action-button" onClick={() => onAsk({
@@ -84,8 +84,7 @@ function PortalLabResults({ patientId, reportId, onAsk, onList }: PortalLabResul
     <section className="portal-card" aria-labelledby="portal-lab-results">
       <h2 id="portal-lab-results">My lab requests and results</h2>
       <p className="portal-help">
-        Results are shown as recorded by your clinic. Ask your care team about what a result means for you.
-        Details appear only after clinic staff share them. A lab request does not confirm that a test has been scheduled or collected.
+        Ask your care team about a shared report. Pending tests show the latest collection or release status.
       </p>
 
       {isLoading && <p role="status">Loading lab records...</p>}
@@ -106,7 +105,7 @@ function PortalLabResults({ patientId, reportId, onAsk, onList }: PortalLabResul
       )}
       {!isLoading && !error && recentResults.length > 0 && (
         <div className="portal-lab-group">
-          <h3>Results shared by your clinic ({recentResults.length + olderResults.length})</h3>
+          <h3>Shared results ({recentResults.length + olderResults.length})</h3>
           <ReleasedResults records={recentResults} onAsk={onAsk} />
           {olderResults.length > 0 && <details>
             <summary>Earlier results ({olderResults.length})</summary>
@@ -116,7 +115,7 @@ function PortalLabResults({ patientId, reportId, onAsk, onList }: PortalLabResul
       )}
       {!isLoading && !error && pendingRequests.length > 0 && (
         <div className="portal-lab-group">
-          <h3>Requests without results ({pendingRequests.length})</h3>
+          <h3>Pending tests ({pendingRequests.length})</h3>
           <ul className="portal-records">
             {pendingRequests.map((order) => (
               <li key={order.id}>

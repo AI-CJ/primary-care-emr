@@ -106,7 +106,7 @@ def exercise_workspace_navigation(page, *, phone=None):
         portal_nav.get_by_role("button", name=label, exact=True).click()
         if label == "Settings":
             page.get_by_label("Preferred contact method").select_option("email")
-        expect(page.locator(".portal-section-heading h2")).to_be_focused()
+        expect(page.locator(".patient-workspace .portal-page-title h1")).to_be_focused()
         return_home("Your patient portal")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     portal_nav.get_by_role("button", name="Settings", exact=True).click()

@@ -1,3 +1,4 @@
+import { formatPortalDate } from '../portalAppointments'
 import type { PortalVisitSummary } from '../types'
 import { portalVisitsPath } from '../portalVisitRoutes'
 import PortalHistoryPage, { type HistoryPageProps } from './PortalHistoryPage'
@@ -13,17 +14,12 @@ export default function PortalVisits({ patientId, offset, onPage, focusId }: His
 
       <PortalHistoryPage<PortalVisitSummary> path={portalVisitsPath(patientId)} noun="visits"
         size={5} offset={offset} onPage={onPage} focusId={focusId} empty="No finalized visits are available in your chart.">
-        {visit => <>
-          <strong>{visit.reason_for_visit}</strong>
-          <span>
-            Visit on <time dateTime={visit.visit_date}>{visit.visit_date}</time>
-          </span>
-          {visit.patient_instructions && (
-            <span className="portal-patient-instructions">
-              <strong>Your care instructions</strong>{'\n'}{visit.patient_instructions}
-            </span>
-          )}
-        </>}
+        {visit => <details open={focusId === visit.id || undefined}>
+          <summary><time dateTime={visit.visit_date}>{formatPortalDate(visit.visit_date, true)}</time> · {visit.reason_for_visit}</summary>
+          {visit.patient_instructions
+            ? <p className="portal-patient-instructions"><strong>Your care instructions</strong>{'\n'}{visit.patient_instructions}</p>
+            : <p>No patient instructions recorded for this visit.</p>}
+        </details>}
       </PortalHistoryPage>
     </section>
   )
