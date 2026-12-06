@@ -8,7 +8,7 @@ const defaultView = {
   patient: 'patient-home',
 }
 
-function showView(viewName, focus = true) {
+function showView(viewName) {
   views.forEach((view) => {
     const active = view.dataset.view === viewName
     view.hidden = !active
@@ -22,10 +22,8 @@ function showView(viewName, focus = true) {
     else button.removeAttribute('aria-current')
   })
 
-  if (focus) {
-    document.querySelector('#main-content')?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0, behavior: 'auto' })
-  }
+  document.querySelector('#main-content')?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: 'auto' })
 }
 
 function setMode(mode) {
@@ -51,12 +49,7 @@ navButtons.forEach((button) => {
 })
 
 document.querySelectorAll('[data-go-view]').forEach((button) => {
-  button.addEventListener('click', () => {
-    const target = button.dataset.goView
-    if (target.startsWith('patient-')) setMode('patient')
-    if (target.startsWith('staff-')) setMode('staff')
-    showView(target)
-  })
+  button.addEventListener('click', () => showView(button.dataset.goView))
 })
 
 const chartTabs = [...document.querySelectorAll('[data-chart-tab]')]
