@@ -397,7 +397,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .patient-workspace .portal-card summary { display:list-item; padding:10px 0; cursor:pointer; color:#24594a; font-weight:650; }
 .patient-workspace .portal-card [role="alert"] { padding:12px; border-left:4px solid #9a4635; background:#fff2eb; color:#713324; border-radius:4px; }
 .patient-workspace .portal-card [role="status"] { overflow-wrap:anywhere; }
-.patient-workspace .portal-section-heading h2:focus, .patient-workspace .portal-header h1:focus { outline:3px solid #276954; outline-offset:5px; border-radius:3px; }
+.patient-workspace .portal-section-heading h2:focus-visible, .patient-workspace .portal-header h1:focus-visible { outline:3px solid #276954; outline-offset:5px; border-radius:3px; }
 .patient-workspace .portal-visits-grid > [aria-labelledby="portal-visits"] { grid-column:1 / -1; }
 .patient-workspace .portal-results-grid { grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); }
 @media(min-width:900px) { .patient-workspace .section-nav { grid-template-columns:repeat(6,minmax(0,1fr)); } }
@@ -419,16 +419,16 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .portal-preferences-group input { flex-shrink:0; accent-color:#1c6452; }
 
 /* Navigation focus and compact clinical history. */
-.workspace-content :is(h1,h2)[tabindex="-1"]:focus { outline:2px solid #287d91; outline-offset:5px; border-radius:3px; }
+.workspace-content :is(h1,h2)[tabindex="-1"]:focus-visible { outline:2px solid #287d91; outline-offset:5px; border-radius:3px; }
 .timeline-count { margin:10px 0 0; color:var(--text-muted); font-size:.85rem; }
 .timeline-expand { margin-top:12px; width:100%; min-height:40px; }
 .portal-card .portal-unsaved { margin:0; padding:8px 10px; background:#fbf1e6; color:#734b20; border-left:3px solid #bb8450; border-radius:4px; }
 @media(max-width:540px) { .directory-clear { order:3; flex:0 0 100%; } .directory-page .search-form { flex-wrap:wrap; } }
 
 /* Programmatic focus following account changes and keyboard bypass. */
-.sign-in-panel h1[tabindex="-1"]:focus,
-.staff-dashboard h1[tabindex="-1"]:focus,
-.portal-header h1[tabindex="-1"]:focus {
+.sign-in-panel h1[tabindex="-1"]:focus-visible,
+.staff-dashboard h1[tabindex="-1"]:focus-visible,
+.portal-header h1[tabindex="-1"]:focus-visible {
   outline: 2px solid #287d91;
   outline-offset: 5px;
   border-radius: 3px;
