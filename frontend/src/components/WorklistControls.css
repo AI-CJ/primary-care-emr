@@ -25,7 +25,7 @@
 
 .worklist-pagebar .schedule-count { margin: 0; color: var(--text-muted); }
 .worklist-pagebar nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .85rem; color: var(--text-muted); }
-.worklist-pagebar .schedule-count:focus { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 3px; }
+.worklist-pagebar .schedule-count:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 3px; }
 
 @media (max-width: 540px) {
   .worklist-search-toolbar { padding: 12px; gap: 8px; }
